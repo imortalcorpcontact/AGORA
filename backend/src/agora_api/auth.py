@@ -1,0 +1,152 @@
+from __future__ import annotations
+
+import hashlib
+import hmac
+import secrets
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, Header, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from agora_api.database import get_db
+from agora_api.models import PlatformRole, User, UserSession
+
+router = APIRouter(prefix="/auth", tags=["authentication"])
+DB = Depends(get_db)
+
+
+def _password_hash(password: str, salt: bytes | None = None) -> str:
+    actual_salt = salt or secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), actual_salt, 310_000)
+    return f"pbkdf2_sha256\u0024310000\u0024{actual_salt.hex()}\u0024{digest.hex()}"
+
+
+def _verify_password(password: str, stored: str) -> bool:
+    try:
+        algorithm, rounds, salt_hex, digest_hex = stored.split("$", 3)
+        if algorithm != "pbkdf2_sha256" or int(rounds) != 310_000:
+            return False
+        candidate = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt_hex), int(rounds))
+        return hmac.compare_digest(candidate.hex(), digest_hex)
+    except (ValueError, TypeError):
+        return False
+
+
+class RegisterInput(BaseModel):
+    email: str = Field(min_length=5, max_length=320)
+    username: str = Field(min_length=2, max_length=40)
+    handle: str = Field(min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_]+$")
+    account_type: str
+    password: str = Field(min_length=12, max_length=128)
+
+
+class LoginInput(BaseModel):
+    email: str = Field(min_length=5, max_length=320)
+    password: str = Field(min_length=1, max_length=128)
+
+
+def current_user(authorization: str | None = Header(default=None), db: Session = DB) -> User:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Authentification requise.")
+    token = authorization.removeprefix("Bearer ").strip()
+    if len(token) < 32 or len(token) > 512:
+        raise HTTPException(status_code=401, detail="Session invalide.")
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    now = datetime.now(UTC)
+    row = db.execute(
+        select(UserSession, User).join(User, User.id == UserSession.user_id).where(
+            UserSession.token_hash == digest, UserSession.revoked_at.is_(None), UserSession.expires_at > now
+        )
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=401, detail="Session invalide ou expirée.")
+    return row[1]
+
+
+def require_verified(user: User = Depends(current_user)) -> User:
+    if user.verification_status != "verified":
+        raise HTTPException(status_code=403, detail="Compte en attente de vérification.")
+    return user
+
+
+def platform_roles(user_id, db: Session) -> set[str]:
+    return set(db.scalars(select(PlatformRole.role).where(PlatformRole.user_id == user_id)).all())
+
+
+def require_staff(user: User, db: Session) -> set[str]:
+    roles = platform_roles(user.id, db)
+    if not roles.intersection({"moderator", "admin", "founder"}):
+        raise HTTPException(status_code=403, detail="Accès réservé à l'équipe AGORA.")
+    return roles
+
+
+@router.post("/register", status_code=201)
+def register(payload: RegisterInput, db: Session = DB) -> dict[str, str]:
+    if payload.account_type not in {"student", "teacher"}:
+        raise HTTPException(status_code=422, detail="Type de compte invalide.")
+    email = payload.email.strip().lower()
+    handle = payload.handle.lower()
+    if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
+        raise HTTPException(status_code=422, detail="Adresse e-mail invalide.")
+    if db.scalar(select(User.id).where((User.email == email) | (User.handle == handle))):
+        raise HTTPException(status_code=409, detail="Adresse e-mail ou identifiant déjà utilisé.")
+    user = User(
+        id=uuid4(), email=email, username=payload.username.strip(), handle=handle,
+        account_type=payload.account_type, verification_status="pending",
+        password_hash=_password_hash(payload.password),
+    )
+    db.add(user)
+    db.commit()
+    return {"id": str(user.id), "verification_status": "pending", "message": "Compte créé. La vérification est nécessaire avant l'accès à la communauté."}
+
+
+@router.post("/login")
+def login(payload: LoginInput, db: Session = DB) -> dict[str, str]:
+    user = db.scalar(select(User).where(User.email == payload.email.strip().lower()))
+    if user is None or not _verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Identifiants incorrects.")
+    if user.verification_status == "rejected":
+        raise HTTPException(status_code=403, detail="La vérification de ce compte a été refusée.")
+    token = secrets.token_urlsafe(48)
+    db.add(UserSession(
+        id=uuid4(), user_id=user.id, token_hash=hashlib.sha256(token.encode()).hexdigest(),
+        expires_at=datetime.now(UTC) + timedelta(days=14),
+    ))
+    db.commit()
+    return {"access_token": token, "token_type": "bearer", "expires_in": str(14 * 24 * 3600), "verification_status": user.verification_status}
+
+
+@router.get("/me")
+def me(user: User = Depends(current_user), db: Session = DB) -> dict[str, object]:
+    return {"id": str(user.id), "email": user.email, "username": user.username, "handle": user.handle,
+            "account_type": user.account_type, "verification_status": user.verification_status,
+            "platform_roles": sorted(platform_roles(user.id, db))}
+
+
+@router.post("/logout")
+def logout(authorization: str | None = Header(default=None), user: User = Depends(current_user), db: Session = DB):
+    token = authorization.removeprefix("Bearer ").strip() if authorization else ""
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    session = db.scalar(select(UserSession).where(UserSession.token_hash == digest, UserSession.user_id == user.id))
+    if session:
+        session.revoked_at = datetime.now(UTC)
+        db.commit()
+    return {"status": "logged_out"}
+
+
+@router.post("/verification/{user_id}")
+def set_verification(user_id: str, status: str, user: User = Depends(current_user), db: Session = DB):
+    roles = require_staff(user, db)
+    if not roles.intersection({"admin", "founder"}):
+        raise HTTPException(status_code=403, detail="Seuls les administrateurs peuvent valider les comptes.")
+    if status not in {"verified", "rejected"}:
+        raise HTTPException(status_code=422, detail="Statut invalide.")
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Compte introuvable.")
+    target.verification_status = status
+    db.commit()
+    return {"user_id": str(target.id), "verification_status": status}
