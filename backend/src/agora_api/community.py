@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from agora_api.auth import require_verified
 from agora_api.database import get_db
-from agora_api.models import AppNotification, Message, Server, ServerJoinRequest, ServerMember, User, UserSanction
+from agora_api.models import Message, Server, ServerJoinRequest, ServerMember, User, UserSanction
 from agora_api.social import can, notify
 
 router = APIRouter(tags=["community"])
