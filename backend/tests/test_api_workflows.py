@@ -1,5 +1,7 @@
 from collections.abc import Generator
 
+from datetime import UTC, datetime
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
@@ -53,6 +55,7 @@ def create_account(client: TestClient, factory: sessionmaker[Session], email: st
             user = db.get(User, user_id)
             assert user is not None
             user.verification_status = "verified"
+            user.email_verified_at = datetime.now(UTC)
             db.commit()
     login = client.post("/api/v1/auth/login", json={
         "email": email,
