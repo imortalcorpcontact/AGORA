@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
-type PendingUser = { id: string; email: string; username: string; handle: string; account_type: string; created_at: string; email_verified: boolean };
+type PendingUser = { id: string; email: string; username: string; handle: string; account_type: string; created_at: string; email_verified: boolean; school_card_uploaded: boolean };
 
 export function VerificationQueue({ token }: { token: string }) {
   const [users, setUsers] = useState<PendingUser[]>([]);
@@ -18,6 +18,31 @@ export function VerificationQueue({ token }: { token: string }) {
   useEffect(() => {
     void load().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Erreur."));
   }, [token]);
+
+  async function previewSchoolCard(userId: string) {
+    const previewWindow = window.open("about:blank", "_blank");
+    if (!previewWindow) {
+      setError("Autorise les fenêtres contextuelles pour afficher la carte.");
+      return;
+    }
+    previewWindow.opener = null;
+    setError("");
+    try {
+      const response = await fetch(`${API}/api/v1/admin/users/${userId}/school-card`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.detail ?? "Impossible d'afficher la carte scolaire.");
+      }
+      const objectUrl = URL.createObjectURL(await response.blob());
+      previewWindow.location.replace(objectUrl);
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    } catch (cause) {
+      previewWindow.close();
+      setError(cause instanceof Error ? cause.message : "Erreur réseau.");
+    }
+  }
 
   async function decide(userId: string, status: "verified" | "rejected") {
     setBusy(userId);
@@ -42,8 +67,17 @@ export function VerificationQueue({ token }: { token: string }) {
     <div className="verification-list">
       {users.length === 0 && <p>Aucun compte en attente.</p>}
       {users.map((item) => <article key={item.id}>
-        <div><strong>{item.username} · @{item.handle}</strong><p>{item.email}</p><small>{item.email_verified ? "E-mail vérifié" : "E-mail non vérifié"} · {item.account_type === "teacher" ? "Professeur" : "Élève / étudiant"} · {new Date(item.created_at).toLocaleString("fr-FR")}</small></div>
-        <div><button disabled={busy === item.id || !item.email_verified} onClick={() => void decide(item.id, "verified")}>Valider</button><button className="reject" disabled={busy === item.id} onClick={() => void decide(item.id, "rejected")}>Refuser</button></div>
+        <div>
+          <strong>{item.username} · @{item.handle}</strong>
+          <p>{item.email}</p>
+          <small>{item.email_verified ? "E-mail vérifié" : "E-mail non vérifié"} · Élève / étudiant · {new Date(item.created_at).toLocaleString("fr-FR")}</small>
+          <p><small>{item.school_card_uploaded ? "Carte scolaire reçue" : "Carte scolaire manquante"}</small></p>
+        </div>
+        <div>
+          <button type="button" disabled={!item.school_card_uploaded} onClick={() => void previewSchoolCard(item.id)}>Voir la carte</button>
+          <button disabled={busy === item.id || !item.email_verified || !item.school_card_uploaded} onClick={() => void decide(item.id, "verified")}>Valider</button>
+          <button className="reject" disabled={busy === item.id} onClick={() => void decide(item.id, "rejected")}>Refuser</button>
+        </div>
       </article>)}
     </div>
   </section>;
