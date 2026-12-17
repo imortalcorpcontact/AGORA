@@ -1,7 +1,7 @@
 """Create private school card verification evidence."""
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0010_school_card_verification"
 down_revision = "0009_server_directory_metadata"
