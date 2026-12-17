@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from agora_api.auth import current_user, require_verified
 from agora_api.database import get_db
-from agora_api.models import Message, Server, ServerMember, User, UserSanction
+from agora_api.models import Message, Server, ServerJoinRequest, ServerMember, User, UserSanction
 
 router = APIRouter(tags=["community"])
 DB = Depends(get_db)
@@ -67,9 +67,19 @@ def join_server(server_id: UUID, user: User = Depends(require_verified), db: Ses
     server = db.get(Server, server_id)
     if server is None or server.visibility == "private":
         raise HTTPException(status_code=404, detail="Serveur introuvable ou privé.")
-    if db.get(ServerMember, (server_id, user.id)) is None:
-        db.add(ServerMember(server_id=server_id, user_id=user.id, role="member"))
-        db.commit()
+    if db.get(ServerMember, (server_id, user.id)) is not None:
+        return {"server_id": str(server_id), "joined": True}
+    if server.visibility == "request":
+        pending = db.scalar(select(ServerJoinRequest).where(
+            ServerJoinRequest.server_id == server_id, ServerJoinRequest.user_id == user.id,
+            ServerJoinRequest.status == "pending",
+        ))
+        if pending is None:
+            db.add(ServerJoinRequest(server_id=server_id, user_id=user.id, status="pending"))
+            db.commit()
+        return {"server_id": str(server_id), "joined": False, "request_pending": True}
+    db.add(ServerMember(server_id=server_id, user_id=user.id, role="member"))
+    db.commit()
     return {"server_id": str(server_id), "joined": True}
 
 
