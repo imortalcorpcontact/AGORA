@@ -21,7 +21,7 @@ async function api<T>(path: string, token: string, init?: RequestInit): Promise<
 type Person = { id: string; username: string; handle: string };
 type ChatMessage = { id: string; sender_id: string; content: string; created_at: string; attachments?: {id:string;filename:string;url:string}[] };
 
-export function ProfileFriends({ token, user }: { token: string; user: Person }) {
+export function ProfileFriends({ token, user, mode }: { token: string; user: Person; mode: "profile" | "friends" }) {
   const [profile, setProfile] = useState({ username: user.username, bio: "", status: "online", theme: "system", pronouns: "" });
   const [avatarUrl,setAvatarUrl]=useState("");const [bannerUrl,setBannerUrl]=useState("");
   const [friends, setFriends] = useState<Person[]>([]);
@@ -81,26 +81,30 @@ export function ProfileFriends({ token, user }: { token: string; user: Person })
   }
 
   return <section className="community-hub">
-    <div className="intro"><p>TON COMPTE</p><h1>Profil et amis</h1><label>Personnalise ton profil et retrouve tes amis.</label></div>
+    <div className="intro"><p>{mode === "profile" ? "TON COMPTE" : "TA COMMUNAUTÉ"}</p><h1>{mode === "profile" ? "Mon profil" : "Amis et messages"}</h1><label>{mode === "profile" ? "Personnalise ton identité et la présentation de ton profil." : "Gère tes amitiés et retrouve tes conversations privées."}</label></div>
     {error && <p className="form-error">{error}</p>}{message && <p className="success-note">{message}</p>}
-    <div className="community-columns">
-      <form className="feature-panel" onSubmit={saveProfile}><h2>Mon profil</h2>{bannerUrl&&<img className="profile-banner-preview" src={`${API}${bannerUrl}`} alt="Bannière du profil"/>}{avatarUrl&&<img className="profile-avatar-preview" src={`${API}${avatarUrl}`} alt="Avatar du profil"/>}
-        <label>Nom affiché</label><input value={profile.username} onChange={e => setProfile({...profile, username:e.target.value})} minLength={2} maxLength={40} required/>
-        <label>Photo de profil</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const f=e.target.files?.[0];if(f)void uploadProfileAsset("avatar",f);}}/>
-        <label>Bannière</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const f=e.target.files?.[0];if(f)void uploadProfileAsset("banner",f);}}/>
-        <label>À propos</label><textarea value={profile.bio} onChange={e => setProfile({...profile, bio:e.target.value})} maxLength={500}/>
-        <label>Pronoms (facultatif)</label><input value={profile.pronouns} onChange={e => setProfile({...profile, pronouns:e.target.value})} maxLength={40}/>
-        <label>Statut</label><select value={profile.status} onChange={e => setProfile({...profile,status:e.target.value})}><option value="online">En ligne</option><option value="away">Absent</option><option value="dnd">Ne pas déranger</option><option value="invisible">Invisible</option></select>
-        <label>Thème</label><select value={profile.theme} onChange={e => setProfile({...profile,theme:e.target.value})}><option value="system">Système</option><option value="dark">Sombre</option><option value="light">Clair</option></select>
-        <button type="submit">Enregistrer le profil</button>
-      </form>
-      <section className="feature-panel"><h2>Amis · {friends.length}</h2>
+    {mode === "profile" && <form className="feature-panel profile-editor" onSubmit={saveProfile}>
+      <h2>Informations du profil</h2>
+      {bannerUrl && <img className="profile-banner-preview" src={`${API}${bannerUrl}`} alt="Bannière du profil"/>}
+      {avatarUrl && <img className="profile-avatar-preview" src={`${API}${avatarUrl}`} alt="Avatar du profil"/>}
+      <label>Nom affiché</label><input value={profile.username} onChange={e => setProfile({...profile, username:e.target.value})} minLength={2} maxLength={40} required/>
+      <label>Photo de profil</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const file=e.target.files?.[0];if(file)void uploadProfileAsset("avatar",file);}}/>
+      <label>Bannière</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const file=e.target.files?.[0];if(file)void uploadProfileAsset("banner",file);}}/>
+      <label>À propos</label><textarea value={profile.bio} onChange={e => setProfile({...profile, bio:e.target.value})} maxLength={500}/>
+      <label>Pronoms (facultatif)</label><input value={profile.pronouns} onChange={e => setProfile({...profile, pronouns:e.target.value})} maxLength={40}/>
+      <label>Statut</label><select value={profile.status} onChange={e => setProfile({...profile,status:e.target.value})}><option value="online">En ligne</option><option value="away">Absent</option><option value="dnd">Ne pas déranger</option><option value="invisible">Invisible</option></select>
+      <label>Thème du profil</label><select value={profile.theme} onChange={e => setProfile({...profile,theme:e.target.value})}><option value="system">Système</option><option value="dark">Sombre</option><option value="light">Clair</option></select>
+      <button type="submit">Enregistrer le profil</button>
+    </form>}
+    {mode === "friends" && <>
+      <section className="feature-panel"><h2>Mes amis · {friends.length}</h2>
         <form className="inline-form" onSubmit={addFriend}><input placeholder="Identifiant, ex. alex_42" value={handle} onChange={e=>setHandle(e.target.value)} required/><button>Ajouter</button></form>
-        {requests.map(r=><article className="friend-row" key={r.id}><span>@{r.handle}</span><button onClick={()=>void decide(r.id,"accept")}>Accepter</button><button className="quiet" onClick={()=>void decide(r.id,"reject")}>Refuser</button></article>)}
-        {friends.map(f=><div className="friend-row" key={f.id}><button className="friend-select" onClick={()=>setSelected(f.id)}><span>{f.username} · @{f.handle}</span><small>{selected===f.id?"Conversation ouverte":"Message privé"}</small></button><button className="quiet" onClick={async()=>{try{await api(`/friends/${f.id}/block`,token,{method:"POST"});await refreshFriends();setMessage("Utilisateur bloqué.");}catch(cause){setError(cause instanceof Error?cause.message:"Blocage impossible.");}}}>Bloquer</button></div>)}
+        {requests.length > 0 && <><h3>Demandes reçues</h3>{requests.map(r=><article className="friend-row" key={r.id}><span>@{r.handle}</span><button onClick={()=>void decide(r.id,"accept")}>Accepter</button><button className="quiet" onClick={()=>void decide(r.id,"reject")}>Refuser</button></article>)}</>}
+        {friends.length === 0 && requests.length === 0 && <p className="quiet">Tu n'as pas encore d'amis. Ajoute quelqu'un avec son identifiant AGORA.</p>}
+        {friends.map(friend=><div className="friend-row" key={friend.id}><button className="friend-select" onClick={()=>setSelected(friend.id)}><span>{friend.username} · @{friend.handle}</span><small>{selected===friend.id?"Conversation ouverte":"Ouvrir la conversation"}</small></button><button className="quiet" onClick={async()=>{try{await api(`/friends/${friend.id}/block`,token,{method:"POST"});await refreshFriends();setMessage("Utilisateur bloqué.");if(selected===friend.id)setSelected("");}catch(cause){setError(cause instanceof Error?cause.message:"Blocage impossible.");}}}>Bloquer</button></div>)}
       </section>
-    </div>
-    {selected && <section className="feature-panel dm-panel"><h2>Messages privés</h2><div className="dm-history">{messages.map(m=><article key={m.id} className={m.sender_id===user.id?"mine":""}><p>{m.content}</p>{m.attachments?.map((a:{id:string;filename:string;url:string})=><button key={a.id} className="attachment-link" onClick={()=>void downloadProtectedFile(token,a.url,a.filename).catch(cause=>setError(cause instanceof Error?cause.message:"Téléchargement impossible."))}>{a.filename}</button>)}<small>{new Date(m.created_at).toLocaleString("fr-FR")}</small></article>)}</div><form className="inline-form" onSubmit={sendDm}><input value={dmText} onChange={e=>setDmText(e.target.value)} placeholder="Écrire un message privé…" maxLength={10000}/><input type="file" onChange={e=>setDmFile(e.target.files?.[0]??null)}/><button>Envoyer</button></form></section>}
+      {selected && <section className="feature-panel dm-panel"><h2>Conversation privée</h2><div className="dm-history">{messages.map(item=><article key={item.id} className={item.sender_id===user.id?"mine":""}><p>{item.content}</p>{item.attachments?.map(attachment=><button key={attachment.id} className="attachment-link" onClick={()=>void downloadProtectedFile(token,attachment.url,attachment.filename).catch(cause=>setError(cause instanceof Error?cause.message:"Téléchargement impossible."))}>{attachment.filename}</button>)}<small>{new Date(item.created_at).toLocaleString("fr-FR")}</small></article>)}</div><form className="inline-form" onSubmit={sendDm}><input value={dmText} onChange={e=>setDmText(e.target.value)} placeholder="Écrire un message privé…" maxLength={10000}/><input type="file" onChange={e=>setDmFile(e.target.files?.[0]??null)}/><button>Envoyer</button></form></section>}
+    </>}
   </section>;
 }
 
