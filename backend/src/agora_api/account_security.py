@@ -14,12 +14,12 @@ from uuid import uuid4
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from agora_api.auth import _password_hash, _verify_password, current_user
 from agora_api.database import get_db
-from agora_api.models import EmailAction, TwoFactorSecret, User, UserSession
+from agora_api.models import EmailAction, LoginChallenge, TwoFactorSecret, User, UserSession
 from agora_api.settings import settings
 
 router = APIRouter(tags=["account-security"])
@@ -83,28 +83,6 @@ def _verify_totp(secret: bytes, code: str) -> bool:
     return any(hmac.compare_digest(_totp(secret, int(time.time()) + shift * 30), code) for shift in (-1, 0, 1))
 
 
-def _challenge(user_id: str) -> str:
-    expires = str(int(time.time()) + 300)
-    payload = f"{user_id}.{expires}"
-    key = settings.setup_secret.encode()
-    if len(key) < 32:
-        raise HTTPException(status_code=503, detail="AGORA_SETUP_SECRET doit contenir au moins 32 caractères.")
-    signature = hmac.new(key, payload.encode(), hashlib.sha256).hexdigest()
-    return base64.urlsafe_b64encode(f"{payload}.{signature}".encode()).decode().rstrip("=")
-
-
-def _read_challenge(token: str) -> str:
-    try:
-        raw = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)).decode()
-        user_id, expires, signature = raw.split(".")
-        payload = f"{user_id}.{expires}"
-        expected = hmac.new(settings.setup_secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
-        if int(expires) < int(time.time()) or not hmac.compare_digest(signature, expected):
-            raise ValueError
-        return user_id
-    except (ValueError, TypeError, UnicodeDecodeError):
-        raise HTTPException(status_code=401, detail="Code de connexion expiré ou invalide.") from None
-
 
 class EmailInput(BaseModel):
     email: str = Field(min_length=5, max_length=320)
@@ -124,7 +102,7 @@ class CodeInput(BaseModel):
 
 
 class Login2FAInput(BaseModel):
-    challenge_token: str
+    challenge_token: str = Field(min_length=32, max_length=128)
     code: str = Field(pattern=r"^\d{6}$")
 
 
@@ -239,9 +217,13 @@ def disable_2fa(payload: dict, user: User = CURRENT, db: Session = DB):
 
 @router.post("/auth/2fa/login")
 def complete_2fa_login(payload: Login2FAInput, db: Session = DB):
-    user_id = _read_challenge(payload.challenge_token)
-    user = db.get(User, user_id)
-    item = db.get(TwoFactorSecret, user_id)
+    challenge_hash = hashlib.sha256(payload.challenge_token.encode()).hexdigest()
+    challenge = db.scalar(select(LoginChallenge).where(LoginChallenge.token_hash == challenge_hash))
+    now = datetime.now(UTC)
+    if challenge is None or challenge.used_at is not None or _is_expired(challenge.expires_at):
+        raise HTTPException(status_code=401, detail="Code de connexion expiré ou déjà utilisé.")
+    user = db.get(User, challenge.user_id)
+    item = db.get(TwoFactorSecret, challenge.user_id)
     if user is None or item is None or not item.enabled:
         raise HTTPException(status_code=401, detail="Connexion invalide.")
     try:
@@ -251,8 +233,21 @@ def complete_2fa_login(payload: Login2FAInput, db: Session = DB):
         raise HTTPException(status_code=500, detail="Secret 2FA illisible.") from None
     if not _verify_totp(secret, payload.code):
         raise HTTPException(status_code=401, detail="Code incorrect.")
+    # Consume atomically so concurrent requests cannot redeem the same challenge twice.
+    consumed = db.execute(
+        update(LoginChallenge)
+        .where(
+            LoginChallenge.id == challenge.id,
+            LoginChallenge.used_at.is_(None),
+            LoginChallenge.expires_at > now,
+        )
+        .values(used_at=now)
+    )
+    if consumed.rowcount != 1:
+        db.rollback()
+        raise HTTPException(status_code=401, detail="Code de connexion expiré ou déjà utilisé.")
     token = secrets.token_urlsafe(48)
     db.add(UserSession(id=uuid4(), user_id=user.id, token_hash=hashlib.sha256(token.encode()).hexdigest(),
-                       expires_at=datetime.now(UTC) + timedelta(days=14)))
+                       expires_at=now + timedelta(days=14)))
     db.commit()
     return {"access_token": token, "token_type": "bearer", "expires_in": str(14 * 24 * 3600)}
