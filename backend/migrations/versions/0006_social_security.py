@@ -44,6 +44,7 @@ def upgrade() -> None:
         sa.Column("uploader_id", uid, sa.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False),
         sa.Column("server_id", uid, sa.ForeignKey("servers.id", ondelete="CASCADE")),
         sa.Column("message_id", uid, sa.ForeignKey("messages.id", ondelete="CASCADE")),
+        sa.Column("direct_message_id", uid, sa.ForeignKey("direct_messages.id", ondelete="CASCADE")),
         sa.Column("filename", sa.String(255), nullable=False), sa.Column("storage_key", sa.String(128), nullable=False, unique=True),
         sa.Column("mime_type", sa.String(120), nullable=False), sa.Column("byte_size", sa.Integer, nullable=False),
         sa.Column("sha256", sa.String(64), nullable=False), sa.Column("created_at", now, nullable=False),

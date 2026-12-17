@@ -273,6 +273,7 @@ class Attachment(Base):
     uploader_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
     server_id: Mapped[UUID | None] = mapped_column(UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), nullable=True)
     message_id: Mapped[UUID | None] = mapped_column(UUIDType(), ForeignKey("messages.id", ondelete="CASCADE"), nullable=True)
+    direct_message_id: Mapped[UUID | None] = mapped_column(UUIDType(), ForeignKey("direct_messages.id", ondelete="CASCADE"), nullable=True)
     filename: Mapped[str] = mapped_column(String(255), nullable=False)
     storage_key: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
     mime_type: Mapped[str] = mapped_column(String(120), nullable=False)
