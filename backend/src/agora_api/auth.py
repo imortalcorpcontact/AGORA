@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora_api.database import get_db
-from agora_api.models import PlatformRole, TwoFactorSecret, User, UserSanction, UserSession
+from agora_api.models import LoginChallenge, PlatformRole, TwoFactorSecret, User, UserSanction, UserSession
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 DB = Depends(get_db)
@@ -139,8 +139,15 @@ def login(payload: LoginInput, db: Session = DB) -> dict[str, str]:
         raise HTTPException(status_code=403, detail="La vérification de ce compte a été refusée.")
     two_factor = db.get(TwoFactorSecret, user.id)
     if two_factor is not None and two_factor.enabled:
-        from agora_api.account_security import _challenge
-        return {"requires_2fa": "true", "challenge_token": _challenge(str(user.id))}
+        challenge_token = secrets.token_urlsafe(40)
+        db.add(LoginChallenge(
+            id=uuid4(),
+            user_id=user.id,
+            token_hash=hashlib.sha256(challenge_token.encode()).hexdigest(),
+            expires_at=datetime.now(UTC) + timedelta(minutes=5),
+        ))
+        db.commit()
+        return {"requires_2fa": "true", "challenge_token": challenge_token}
     token = secrets.token_urlsafe(48)
     db.add(UserSession(
         id=uuid4(), user_id=user.id, token_hash=hashlib.sha256(token.encode()).hexdigest(),
