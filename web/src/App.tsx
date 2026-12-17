@@ -11,6 +11,13 @@ type Server = { id: string; name: string; description: string; visibility: strin
 type Message = { id: string; author_id: string; content: string; created_at: string; attachments?: {id:string;filename:string;url:string}[] };
 type Category = { slug: string; name: string; subcategories: string[] };
 
+async function downloadProtectedFile(token:string,url:string,filename:string) {
+  const response=await fetch(`${API}${url}`,{headers:{Authorization:`Bearer ${token}`}});
+  if(!response.ok) throw new Error("Téléchargement refusé.");
+  const objectUrl=URL.createObjectURL(await response.blob());
+  const anchor=document.createElement("a");anchor.href=objectUrl;anchor.download=filename;anchor.click();URL.revokeObjectURL(objectUrl);
+}
+
 async function request<T>(path: string, token?: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API}/api/v1${path}`, {
     ...init,
@@ -387,7 +394,7 @@ export default function App() {
               <div className="message-list">{messages.map((message) => <article key={message.id}>
                 <div><strong>{message.author_id === user.id ? "Toi" : message.author_id.slice(0, 8)}</strong><small>{new Date(message.created_at).toLocaleString("fr-FR")}</small></div>
                 <p>{message.content}</p>
-                {message.attachments?.map(a=><a key={a.id} href={`${API}${a.url}`} target="_blank" rel="noreferrer">{a.filename}</a>)}
+                {message.attachments?.map(a=><button key={a.id} className="attachment-link" onClick={()=>void downloadProtectedFile(token,a.url,a.filename).catch(cause=>setError(cause instanceof Error?cause.message:"Téléchargement impossible."))}>{a.filename}</button>)}
                 {message.author_id !== user.id && <button className="report-link" onClick={() => setReportMessage(message.id)}>Signaler</button>}
               </article>)}</div>
               <form className="message-composer" onSubmit={sendMessage}><input value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder="Écrire un message…" maxLength={10000} /><input type="file" onChange={e=>setMessageFile(e.target.files?.[0]??null)}/><button type="submit">Envoyer</button></form>

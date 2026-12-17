@@ -121,7 +121,7 @@ def update_profile(payload: ProfileInput, user: User = VERIFIED, db: Session = D
 
 
 @router.get("/profiles/{handle}/assets/{kind}")
-def get_profile_asset(handle: str, kind: str, user: User = VERIFIED, db: Session = DB):
+def get_profile_asset(handle: str, kind: str, db: Session = DB):
     target = db.scalar(select(User).where(User.handle == handle.lower()))
     if target is None or kind not in {"avatar", "banner"}:
         raise HTTPException(status_code=404, detail="Image de profil introuvable.")

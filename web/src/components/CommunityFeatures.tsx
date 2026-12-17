@@ -1,6 +1,12 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 
 const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
+async function downloadProtectedFile(token:string,url:string,filename:string) {
+  const response=await fetch(`${API}${url}`,{headers:{Authorization:`Bearer ${token}`}});
+  if(!response.ok) throw new Error("Téléchargement refusé.");
+  const objectUrl=URL.createObjectURL(await response.blob());
+  const anchor=document.createElement("a");anchor.href=objectUrl;anchor.download=filename;anchor.click();URL.revokeObjectURL(objectUrl);
+}
 async function api<T>(path: string, token: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API}/api/v1${path}`, {
     ...init,
@@ -93,7 +99,7 @@ export function ProfileFriends({ token, user }: { token: string; user: Person })
         {friends.map(f=><div className="friend-row" key={f.id}><button className="friend-select" onClick={()=>setSelected(f.id)}><span>{f.username} · @{f.handle}</span><small>{selected===f.id?"Conversation ouverte":"Message privé"}</small></button><button className="quiet" onClick={async()=>{try{await api(`/friends/${f.id}/block`,token,{method:"POST"});await refreshFriends();setMessage("Utilisateur bloqué.");}catch(cause){setError(cause instanceof Error?cause.message:"Blocage impossible.");}}}>Bloquer</button></div>)}
       </section>
     </div>
-    {selected && <section className="feature-panel dm-panel"><h2>Messages privés</h2><div className="dm-history">{messages.map(m=><article key={m.id} className={m.sender_id===user.id?"mine":""}><p>{m.content}</p>{m.attachments?.map((a:{id:string;filename:string;url:string})=><a key={a.id} href={`${API}${a.url}`} target="_blank" rel="noreferrer">{a.filename}</a>)}<small>{new Date(m.created_at).toLocaleString("fr-FR")}</small></article>)}</div><form className="inline-form" onSubmit={sendDm}><input value={dmText} onChange={e=>setDmText(e.target.value)} placeholder="Écrire un message privé…" maxLength={10000}/><input type="file" onChange={e=>setDmFile(e.target.files?.[0]??null)}/><button>Envoyer</button></form></section>}
+    {selected && <section className="feature-panel dm-panel"><h2>Messages privés</h2><div className="dm-history">{messages.map(m=><article key={m.id} className={m.sender_id===user.id?"mine":""}><p>{m.content}</p>{m.attachments?.map((a:{id:string;filename:string;url:string})=><button key={a.id} className="attachment-link" onClick={()=>void downloadProtectedFile(token,a.url,a.filename).catch(cause=>setError(cause instanceof Error?cause.message:"Téléchargement impossible."))}>{a.filename}</button>)}<small>{new Date(m.created_at).toLocaleString("fr-FR")}</small></article>)}</div><form className="inline-form" onSubmit={sendDm}><input value={dmText} onChange={e=>setDmText(e.target.value)} placeholder="Écrire un message privé…" maxLength={10000}/><input type="file" onChange={e=>setDmFile(e.target.files?.[0]??null)}/><button>Envoyer</button></form></section>}
   </section>;
 }
 
