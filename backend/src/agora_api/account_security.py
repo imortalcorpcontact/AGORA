@@ -180,6 +180,12 @@ def confirm_password_reset(payload: ResetInput, db: Session = DB):
     return {"password_changed": True}
 
 
+@router.get("/auth/2fa/status")
+def two_factor_status(user: User = CURRENT, db: Session = DB):
+    item = db.get(TwoFactorSecret, user.id)
+    return {"enabled": bool(item and item.enabled)}
+
+
 @router.post("/auth/2fa/setup")
 def setup_2fa(user: User = CURRENT, db: Session = DB):
     existing = db.get(TwoFactorSecret, user.id)
@@ -219,6 +225,13 @@ def disable_2fa(payload: dict, user: User = CURRENT, db: Session = DB):
     item = db.get(TwoFactorSecret, user.id)
     if item is None or not item.enabled or not _verify_password(str(payload.get("password", "")), user.password_hash):
         raise HTTPException(status_code=400, detail="Mot de passe incorrect ou 2FA inactive.")
+    try:
+        encoded = _fernet().decrypt(item.secret_encrypted.encode()).decode()
+        secret = base64.b32decode(encoded + "=" * (-len(encoded) % 8))
+    except (InvalidToken, ValueError):
+        raise HTTPException(status_code=500, detail="Secret 2FA illisible.") from None
+    if not _verify_totp(secret, str(payload.get("code", ""))):
+        raise HTTPException(status_code=400, detail="Code 2FA incorrect.")
     db.delete(item)
     db.commit()
     return {"enabled": False}

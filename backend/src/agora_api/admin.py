@@ -28,7 +28,7 @@ def pending_users(actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
     return [{
         "id": str(item.id), "email": item.email, "username": item.username,
         "handle": item.handle, "account_type": item.account_type,
-        "created_at": item.created_at.isoformat(),
+        "created_at": item.created_at.isoformat(), "email_verified": item.email_verified_at is not None,
     } for item in users]
 
 

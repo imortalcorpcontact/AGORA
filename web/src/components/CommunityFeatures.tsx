@@ -214,17 +214,18 @@ export function RealtimeNotifications({token}:{token:string}){
 
 export function AccountSecurity({token}:{token:string}){
   const [secret,setSecret]=useState("");const [code,setCode]=useState("");const [password,setPassword]=useState("");
-  const [notice,setNotice]=useState("");const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");const [error,setError]=useState("");const [enabled,setEnabled]=useState(false);const [disableCode,setDisableCode]=useState("");
+  useEffect(()=>{void api<{enabled:boolean}>("/auth/2fa/status",token).then(r=>setEnabled(r.enabled)).catch(()=>undefined);},[token]);
   async function setup(){setError("");try{const result=await api<{secret:string;otpauth_uri:string}>("/auth/2fa/setup",token,{method:"POST"});setSecret(result.secret);setNotice("Scanne le QR code via l'URI ou saisis le secret dans ton application d'authentification.");}catch(cause){setError(cause instanceof Error?cause.message:"Configuration impossible.");}}
-  async function enable(){setError("");try{await api("/auth/2fa/enable",token,{method:"POST",body:JSON.stringify({code})});setSecret("");setCode("");setNotice("Double authentification activée.");}catch(cause){setError(cause instanceof Error?cause.message:"Code invalide.");}}
-  async function disable(){setError("");try{await api("/auth/2fa/disable",token,{method:"POST",body:JSON.stringify({password})});setPassword("");setNotice("Double authentification désactivée.");}catch(cause){setError(cause instanceof Error?cause.message:"Désactivation impossible.");}}
+  async function enable(){setError("");try{await api("/auth/2fa/enable",token,{method:"POST",body:JSON.stringify({code})});setSecret("");setCode("");setEnabled(true);setNotice("Double authentification activée.");}catch(cause){setError(cause instanceof Error?cause.message:"Code invalide.");}}
+  async function disable(){setError("");try{await api("/auth/2fa/disable",token,{method:"POST",body:JSON.stringify({password,code:disableCode})});setPassword("");setDisableCode("");setEnabled(false);setNotice("Double authentification désactivée.");}catch(cause){setError(cause instanceof Error?cause.message:"Désactivation impossible.");}}
   async function resend(){setError("");try{await api("/auth/resend-verification",token,{method:"POST"});setNotice("Si ton adresse n'est pas encore vérifiée, un e-mail a été envoyé.");}catch(cause){setError(cause instanceof Error?cause.message:"Envoi impossible.");}}
   return <section className="community-hub"><div className="intro"><p>COMPTE ET PROTECTION</p><h1>Sécurité</h1><label>Protège ton compte AGORA.</label></div>
     {error&&<p className="form-error">{error}</p>}{notice&&<p className="success-note">{notice}</p>}
     <article className="feature-panel"><h2>Double authentification</h2><p>Ajoute un code temporaire depuis une application compatible TOTP (Aegis, 2FAS, Google Authenticator…).</p>
-      {!secret?<button onClick={()=>void setup()}>Configurer la double authentification</button>:<><p className="secret-value">Secret de configuration : <strong>{secret}</strong></p><label>Code à 6 chiffres</label><input value={code} onChange={e=>setCode(e.target.value)} inputMode="numeric" pattern="[0-9]{6}" maxLength={6}/><button onClick={()=>void enable()}>Activer</button></>}
+      {!secret&&!enabled?<button onClick={()=>void setup()}>Configurer la double authentification</button>:<><p className="secret-value">Secret de configuration : <strong>{secret}</strong></p><label>Code à 6 chiffres</label><input value={code} onChange={e=>setCode(e.target.value)} inputMode="numeric" pattern="[0-9]{6}" maxLength={6}/><button onClick={()=>void enable()}>Activer</button></>}
       <hr/>
-      <h3>Désactiver la double authentification</h3><label>Mot de passe actuel</label><input type="password" value={password} onChange={e=>setPassword(e.target.value)}/><button className="quiet" onClick={()=>void disable()}>Désactiver avec mon mot de passe</button>
+      <h3>{enabled?"Double authentification activée":"Désactiver la double authentification"}</h3>{enabled&&<><label>Mot de passe actuel</label><input type="password" value={password} onChange={e=>setPassword(e.target.value)}/><label>Code actuel de l’application</label><input inputMode="numeric" maxLength={6} value={disableCode} onChange={e=>setDisableCode(e.target.value)}/><button className="quiet" onClick={()=>void disable()}>Désactiver</button></>}
     </article>
     <article className="feature-panel"><h2>Adresse e-mail</h2><p>Tu peux demander un nouvel e-mail de vérification si nécessaire.</p><button onClick={()=>void resend()}>Renvoyer l'e-mail de vérification</button></article>
   </section>;
