@@ -157,7 +157,7 @@ export function ServerFeatures({ token, serverId }: { token: string; serverId: s
     <div className="server-extra-grid">
       <article className="feature-panel"><h3>Invitations</h3><button onClick={()=>void makeInvite()}>Créer un lien d'invitation</button>{invite&&<p className="invite-url"><a href={invite}>{invite}</a></p>}</article>
       <article className="feature-panel"><h3>Fichiers</h3><input type="file" onChange={e=>setFile(e.target.files?.[0]??null)}/><button disabled={!file} onClick={()=>void upload()}>Envoyer le fichier</button><small>25 Mo maximum · formats autorisés contrôlés par le serveur.</small></article>
-      <article className="feature-panel"><h3>Permissions du serveur</h3><label>Rôle</label><select value={role} onChange={e=>setRole(e.target.value)}><option value="member">Membre</option><option value="moderator">Modérateur</option><option value="guest">Invité</option><option value="teacher">Professeur</option></select>
+      <article className="feature-panel"><h3>Permissions du serveur</h3><label>Rôle</label><select value={role} onChange={e=>setRole(e.target.value)}><option value="member">Membre</option><option value="moderator">Modérateur</option><option value="guest">Invité</option></select>
         <label>Permission</label><select value={permission} onChange={e=>setPermission(e.target.value)}>{["view_channels","read_messages","send_messages","upload_files","manage_messages","manage_channels","manage_roles","invite_members","kick_members","join_voice","manage_voice"].map(p=><option key={p} value={p}>{p}</option>)}</select>
         <label><input type="checkbox" checked={allowed} onChange={e=>setAllowed(e.target.checked)}/> Autorisée</label><button onClick={()=>void savePermission()}>Enregistrer</button>
       </article>
