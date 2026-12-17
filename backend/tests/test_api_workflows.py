@@ -35,6 +35,7 @@ def test_client(tmp_path, monkeypatch) -> Generator[tuple[TestClient, sessionmak
 
     app.dependency_overrides[get_db] = override_db
     monkeypatch.setattr(settings, "report_evidence_dir", tmp_path / "evidence")
+    monkeypatch.setattr(settings, "attachment_dir", tmp_path / "attachments")
     with TestClient(app) as client:
         yield client, factory
     app.dependency_overrides.clear()
