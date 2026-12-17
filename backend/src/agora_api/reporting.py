@@ -11,7 +11,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora_api.database import get_db
-from agora_api.settings import settings
 from agora_api.models import (
     ModerationAction,
     ModerationAuditLog,
@@ -21,8 +20,11 @@ from agora_api.models import (
     User,
     UserSession,
 )
+from agora_api.settings import settings
 
 router = APIRouter(tags=["reports", "moderation"])
+DB_DEPENDENCY = Depends(get_db)
+SCREENSHOT_FILE = File(...)
 
 MAX_EVIDENCE_BYTES = 5 * 1024 * 1024
 ALLOWED_REASONS = {
@@ -47,7 +49,7 @@ STAFF_ROLES = {"moderator", "admin", "founder"}
 
 def _current_user(
     authorization: str | None = Header(default=None),
-    db: Session = Depends(get_db),
+    db: Session = DB_DEPENDENCY,
 ) -> User:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Authentification requise.")
@@ -71,6 +73,9 @@ def _current_user(
     if user.verification_status != "verified":
         raise HTTPException(status_code=403, detail="Compte non vérifié.")
     return user
+
+
+USER_DEPENDENCY = Depends(_current_user)
 
 
 def _require_staff(user: User, db: Session) -> set[str]:
@@ -97,8 +102,8 @@ async def create_report(
     message_id: str = Form(min_length=1, max_length=64),
     reason: str = Form(min_length=2, max_length=40),
     description: str = Form(default="", max_length=2000),
-    screenshot: UploadFile = File(...),
-    user: User = Depends(_current_user),
+    screenshot: UploadFile = SCREENSHOT_FILE,
+    user: User = USER_DEPENDENCY,
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
     if reason not in ALLOWED_REASONS:
