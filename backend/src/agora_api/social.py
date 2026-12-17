@@ -161,8 +161,8 @@ async def upload_profile_asset(kind: str, file: UploadFile = File(...),  # noqa:
     if not data or len(data) > 5 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Image vide ou supérieure à 5 Mo.")
     mime = file.content_type or ""
-    valid = ((mime == "image/png" and data.startswith(b"\\x89PNG\\r\\n\\x1a\\n")) or
-             (mime == "image/jpeg" and data.startswith(b"\\xff\\xd8\\xff")) or
+    valid = ((mime == "image/png" and data.startswith(b"\x89PNG\r\n\x1a\n")) or
+             (mime == "image/jpeg" and data.startswith(b"\xff\xd8\xff")) or
              (mime == "image/webp" and data.startswith(b"RIFF") and data[8:12] == b"WEBP"))
     if not valid:
         raise HTTPException(status_code=415, detail="Seules les images PNG, JPEG et WebP sont autorisées.")
