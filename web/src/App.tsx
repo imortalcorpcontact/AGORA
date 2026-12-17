@@ -375,7 +375,7 @@ export default function App() {
       <button className={page === "suggestions" ? "active" : ""} onClick={() => setPage("suggestions")}>Suggestions</button>
       <button className={page === "profile" ? "active" : ""} onClick={() => setPage("profile")}>Profil</button>
       <button className={page === "friends" ? "active" : ""} onClick={() => setPage("friends")}>Amis et messages</button>
-      <button className={page === "settings" ? "active" : ""} onClick={() => setPage("settings")}>Sécurité</button>
+      <button className={page === "settings" ? "active" : ""} onClick={() => setPage("settings")}>Paramètres</button>
       {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <>
         <button onClick={() => setPage("staff")}>Centre du personnel</button><button onClick={() => setPage("moderation")}>Modération</button>
         <button className={page === "support" ? "active" : ""} onClick={() => setPage("support")}>Assistance</button>
@@ -420,7 +420,16 @@ export default function App() {
         </div>
       </>}
       {(page === "profile" || page === "friends") && <ProfileFriends token={token} user={user}/>}
-      {page === "settings" && <AccountSecurity token={token}/>}
+      {page === "settings" && <>
+        <div className="intro"><p>PERSONNALISATION</p><h1>Paramètres</h1><label>Gère l’apparence et la sécurité de ton compte AGORA.</label></div>
+        <section className="settings-grid">
+          <article className="feature-panel"><h2>Apparence</h2><p>Choisis le thème utilisé sur AGORA. Ton choix est conservé sur cet appareil.</p>
+            <div className="settings-theme-actions"><button type="button" className={theme==="dark"?"selected":""} onClick={()=>setTheme("dark")}>☾ Thème sombre</button><button type="button" className={theme==="light"?"selected":""} onClick={()=>setTheme("light")}>☀︎ Thème clair</button></div>
+          </article>
+          <article className="feature-panel"><h2>Identité du profil</h2><p>Pour modifier ton nom affiché et ta présentation, ouvre les paramètres de ton profil.</p><button type="button" onClick={()=>setPage("profile")}>Modifier mon profil</button></article>
+        </section>
+        <AccountSecurity token={token}/>
+      </>}
       {page === "support" && user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <SupportInbox token={token} />}
       {page === "verification" && user.platform_roles.some((role) => ["admin", "founder"].includes(role)) && <VerificationQueue token={token} />}
       {page === "suggestions" && <>
