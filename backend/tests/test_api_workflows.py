@@ -1,3 +1,4 @@
+# ruff: noqa: I001
 import base64
 from collections.abc import Generator
 from datetime import UTC, datetime
