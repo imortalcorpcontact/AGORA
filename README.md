@@ -15,7 +15,7 @@ AGORA est réservée aux élèves : aucun professeur ne peut rejoindre ou utilis
 - **Échanges** : messages dans les serveurs, conversations privées entre amis et pièces jointes.
 - **Vie étudiante** : profils personnalisables, amis, notifications et salons vocaux.
 - **Organisation** : rôles et permissions configurables selon le serveur.
-- **Sécurité et modération** : comptes soumis à vérification, signalements avec preuve, outils de modération et double authentification.
+- **Sécurité et modération** : comptes élèves vérifiés manuellement à partir d’une carte scolaire privée, signalements avec preuve, outils de modération et double authentification.
 - **Suggestions** : les membres peuvent proposer des matières, fonctionnalités et améliorations.
 
 ## Clients et plateformes
@@ -105,6 +105,7 @@ La procédure d'initialisation des deux comptes fondateurs est décrite dans la 
 - [Feuille de route](docs/roadmap.md)
 - [Architecture](docs/architecture.md)
 - [Fonctionnalités sociales et sécurité](docs/fonctionnalites-social-securite.md)
+- [Vérification des cartes scolaires et confidentialité](docs/verification-cartes-scolaires.md)
 - [Hébergement Raspberry Pi](docs/hebergement-raspberry-pi.md)
 
 ## Licence
