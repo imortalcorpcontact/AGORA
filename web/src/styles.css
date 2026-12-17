@@ -18,3 +18,5 @@
 @media(max-width:850px){.community-columns,.server-extra-grid{grid-template-columns:1fr}.realtime-notices{display:none}.inline-form{flex-wrap:wrap}}
 
 .attachment-link{display:inline-block;width:fit-content;padding:5px 8px;border:1px solid #554d70;border-radius:4px;background:#292633;color:#d4caff;text-align:left;cursor:pointer;font:inherit;font-size:12px}
+
+.profile-banner-preview{width:100%;max-height:120px;object-fit:cover;border-radius:5px;border:1px solid #44414f}.profile-avatar-preview{width:72px;height:72px;object-fit:cover;border-radius:50%;border:2px solid #6d6598}

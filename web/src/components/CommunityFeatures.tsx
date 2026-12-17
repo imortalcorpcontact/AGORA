@@ -5,7 +5,7 @@ async function downloadProtectedFile(token:string,url:string,filename:string) {
   const response=await fetch(`${API}${url}`,{headers:{Authorization:`Bearer ${token}`}});
   if(!response.ok) throw new Error("Téléchargement refusé.");
   const objectUrl=URL.createObjectURL(await response.blob());
-  const anchor=document.createElement("a");anchor.href=objectUrl;anchor.download=filename;anchor.click();URL.revokeObjectURL(objectUrl);
+  const anchor=document.createElement("a");anchor.href=objectUrl;anchor.download=filename;anchor.click();setTimeout(()=>URL.revokeObjectURL(objectUrl),1000);
 }
 async function api<T>(path: string, token: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API}/api/v1${path}`, {
@@ -23,6 +23,7 @@ type ChatMessage = { id: string; sender_id: string; content: string; created_at:
 
 export function ProfileFriends({ token, user }: { token: string; user: Person }) {
   const [profile, setProfile] = useState({ username: user.username, bio: "", status: "online", theme: "system", pronouns: "" });
+  const [avatarUrl,setAvatarUrl]=useState("");const [bannerUrl,setBannerUrl]=useState("");
   const [friends, setFriends] = useState<Person[]>([]);
   const [requests, setRequests] = useState<{ id: string; handle: string }[]>([]);
   const [handle, setHandle] = useState("");
@@ -41,7 +42,7 @@ export function ProfileFriends({ token, user }: { token: string; user: Person })
     void Promise.all([
       api<Record<string, string>>(`/profiles/${user.handle}`, token),
       refreshFriends(),
-    ]).then(([p]) => setProfile({ username: p.username ?? user.username, bio: p.bio ?? "", status: p.status ?? "online", theme: p.theme ?? "system", pronouns: p.pronouns ?? "" }))
+    ]).then(([p]) => setProfile({ username: p.username ?? user.username, bio: p.bio ?? "", status: p.status ?? "online", theme: p.theme ?? "system", pronouns: p.pronouns ?? "" });setAvatarUrl(p.avatar_url??"");setBannerUrl(p.banner_url??""))
       .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Chargement impossible."));
   }, [token, user.handle]);
 
@@ -52,7 +53,7 @@ export function ProfileFriends({ token, user }: { token: string; user: Person })
 
   async function uploadProfileAsset(kind:"avatar"|"banner", file:File) {
     const form=new FormData();form.append("file",file);
-    try { await api(`/profiles/me/assets?kind=${kind}`,token,{method:"POST",body:form});setMessage(kind==="avatar"?"Photo de profil mise à jour.":"Bannière mise à jour."); }
+    try { const r=await api<{url:string}>(`/profiles/me/assets?kind=${kind}`,token,{method:"POST",body:form});if(kind==="avatar")setAvatarUrl(r.url);else setBannerUrl(r.url);setMessage(kind==="avatar"?"Photo de profil mise à jour.":"Bannière mise à jour."); }
     catch(cause){setError(cause instanceof Error?cause.message:"Image impossible à envoyer.");}
   }
   async function saveProfile(event: FormEvent) {
@@ -83,7 +84,7 @@ export function ProfileFriends({ token, user }: { token: string; user: Person })
     <div className="intro"><p>TON COMPTE</p><h1>Profil et amis</h1><label>Personnalise ton profil et retrouve tes amis.</label></div>
     {error && <p className="form-error">{error}</p>}{message && <p className="success-note">{message}</p>}
     <div className="community-columns">
-      <form className="feature-panel" onSubmit={saveProfile}><h2>Mon profil</h2>
+      <form className="feature-panel" onSubmit={saveProfile}><h2>Mon profil</h2>{bannerUrl&&<img className="profile-banner-preview" src={`${API}${bannerUrl}`} alt="Bannière du profil"/>}{avatarUrl&&<img className="profile-avatar-preview" src={`${API}${avatarUrl}`} alt="Avatar du profil"/>}
         <label>Nom affiché</label><input value={profile.username} onChange={e => setProfile({...profile, username:e.target.value})} minLength={2} maxLength={40} required/>
         <label>Photo de profil</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const f=e.target.files?.[0];if(f)void uploadProfileAsset("avatar",f);}}/>
         <label>Bannière</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const f=e.target.files?.[0];if(f)void uploadProfileAsset("banner",f);}}/>

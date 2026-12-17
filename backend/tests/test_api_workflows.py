@@ -342,9 +342,14 @@ def test_totp_two_factor_login(test_client, monkeypatch) -> None:
         "challenge_token": login.json()["challenge_token"], "code": _totp(raw_secret),
     })
     assert completed.status_code == 200
-    assert client.get("/api/v1/auth/me", headers={
-        "Authorization": f"Bearer {completed.json()['access_token']}",
-    }).status_code == 200
+    completed_headers = {"Authorization": f"Bearer {completed.json()['access_token']}"}
+    assert client.get("/api/v1/auth/me", headers=completed_headers).status_code == 200
+    assert client.get("/api/v1/auth/2fa/status", headers=completed_headers).json()["enabled"] is True
+    disabled = client.post("/api/v1/auth/2fa/disable", headers=completed_headers, json={
+        "password": "Strong-Test-Password-123", "code": _totp(raw_secret),
+    })
+    assert disabled.status_code == 200
+    assert client.get("/api/v1/auth/2fa/status", headers=completed_headers).json()["enabled"] is False
 
 
 def test_email_verification_and_password_recovery(test_client, monkeypatch) -> None:
