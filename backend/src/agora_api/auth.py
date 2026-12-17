@@ -74,7 +74,10 @@ def current_user(authorization: str | None = Header(default=None), db: Session =
     ).first()
     if row is None:
         raise HTTPException(status_code=401, detail="Session invalide ou expirée.")
-    return row[1]
+    user = row[1]
+    if user.account_type == "teacher":
+        raise HTTPException(status_code=403, detail="AGORA est réservée aux élèves et étudiants.")
+    return user
 
 
 CURRENT_USER_DEPENDENCY = Depends(current_user)
