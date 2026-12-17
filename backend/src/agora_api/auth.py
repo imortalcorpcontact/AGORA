@@ -12,7 +12,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora_api.database import get_db
-from agora_api.models import LoginChallenge, PlatformRole, TwoFactorSecret, User, UserSanction, UserSession
+from agora_api.models import (
+    LoginChallenge,
+    PlatformRole,
+    TwoFactorSecret,
+    User,
+    UserSanction,
+    UserSession,
+)
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 DB = Depends(get_db)
