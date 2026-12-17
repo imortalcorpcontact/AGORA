@@ -9,7 +9,7 @@ Les dix étapes structurent le produit ; elles ne signifient pas que chaque éta
 | 3 | Inscription, connexion et vérification | À construire |
 | 4 | Assistance des comptes non vérifiés | À construire |
 | 5 | Amis, messages privés et profils | À construire |
-| 6 | Serveurs, salons textuels et vocaux | À construire |
+| 6 | Serveurs, salons textuels et vocaux | À construire |\n| 6a | Signalements API, preuves privées et décisions de modération | Première implémentation API ; intégration messagerie/UI et application effective des sanctions restantes |
 | 7 | Application Web | Socle initial |
 | 8 | Application Windows | À construire |
 | 9 | Installateur Windows | À construire |
