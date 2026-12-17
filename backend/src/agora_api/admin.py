@@ -62,3 +62,17 @@ def revoke_role(user_id: str, role: str, actor: User = CURRENT_USER_DEPENDENCY, 
         db.delete(assignment)
         db.commit()
     return {"user_id": str(target.id), "role": role, "revoked": True}
+
+
+@router.get("/users")
+def all_users(actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
+    roles = require_staff(actor, db)
+    if "founder" not in roles:
+        raise HTTPException(status_code=403, detail="Accès réservé aux fondateurs.")
+    users = db.scalars(select(User).order_by(User.created_at.desc()).limit(500)).all()
+    return [{
+        "id": str(item.id), "email": item.email, "username": item.username,
+        "handle": item.handle, "verification_status": item.verification_status,
+        "created_at": item.created_at.isoformat(),
+        "roles": sorted(db.scalars(select(PlatformRole.role).where(PlatformRole.user_id == item.id)).all()),
+    } for item in users]
