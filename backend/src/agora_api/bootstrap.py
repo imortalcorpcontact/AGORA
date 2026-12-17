@@ -36,8 +36,13 @@ def initialize_founders(payload: FounderSetup, x_setup_secret: str | None = Head
     founders = db.scalars(select(User).where(User.email.in_(emails))).all()
     if len(founders) != 2:
         raise HTTPException(status_code=404, detail="Crée d'abord les deux comptes, puis relance l'initialisation.")
-    # This one-time server-secret operation is the offline identity-verification
-    # checkpoint for the two founders. Never expose AGORA_SETUP_SECRET to clients.
+    if any(founder.account_type != "student" or founder.email_verified_at is None for founder in founders):
+        raise HTTPException(
+            status_code=409,
+            detail="Les deux comptes fondateurs doivent être des comptes élèves avec une adresse e-mail vérifiée.",
+        )
+    # This one-time server-secret operation is an offline founder-identity checkpoint.
+    # It must never bypass the student-only and email-verification requirements.
     for founder in founders:
         founder.verification_status = "verified"
         db.add(PlatformRole(user_id=founder.id, role="founder"))
