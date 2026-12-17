@@ -1,0 +1,10 @@
+{
+  "name": "AGORA",
+  "short_name": "AGORA",
+  "description": "Communauté, entraide et échanges entre élèves et étudiants.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#17171d",
+  "theme_color": "#17171d",
+  "icons": []
+}

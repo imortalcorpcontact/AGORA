@@ -1,0 +1,32 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "AGORA",
+  "version": "0.1.0",
+  "identifier": "fr.agora.desktop",
+  "build": {
+    "beforeDevCommand": "npm --prefix ../../web run dev -- --host 127.0.0.1",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm --prefix ../../web run build",
+    "frontendDist": "../../../web/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "AGORA",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 900,
+        "minHeight": 600
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' ipc: http://ipc.localhost; connect-src 'self' ipc: http://ipc.localhost http://localhost:8000 ws://localhost:8000 https: wss:; img-src 'self' asset: http://asset.localhost data: blob:; media-src 'self' blob:;"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi"],
+    "shortDescription": "Communauté et entraide étudiante",
+    "category": "SocialNetworking"
+  }
+}
