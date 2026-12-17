@@ -3,6 +3,7 @@ import { ModerationQueue } from "./components/ModerationQueue";
 import { ReportMessageDialog } from "./components/ReportMessageDialog";
 import { SupportInbox } from "./components/SupportInbox";
 import { VerificationQueue } from "./components/VerificationQueue";
+import { ProfileFriends, ServerFeatures, RealtimeNotifications, AccountSecurity } from "./components/CommunityFeatures";
 
 const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
 type User = { id: string; email: string; username: string; handle: string; account_type: string; verification_status: string; platform_roles: string[] };
@@ -30,6 +31,8 @@ export default function App() {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [challengeToken, setChallengeToken] = useState("");
+  const [twoFactorCode, setTwoFactorCode] = useState("");
   const [username, setUsername] = useState("");
   const [handle, setHandle] = useState("");
   const [accountType, setAccountType] = useState("student");
@@ -43,7 +46,7 @@ export default function App() {
   const [newServerName, setNewServerName] = useState("");
   const [newServerDescription, setNewServerDescription] = useState("");
   const [reportMessage, setReportMessage] = useState<string | null>(null);
-  const [page, setPage] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification">("directory");
+  const [page, setPage] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification" | "profile" | "friends" | "settings">("directory");
   const [supportMessages, setSupportMessages] = useState<{ id: string; sender_user_id: string; body: string; created_at: string }[]>([]);
   const [supportText, setSupportText] = useState("");
   const [suggestions, setSuggestions] = useState<{ id: string; title: string; category: string; description: string; status: string; votes: number; staff_response: string }[]>([]);
@@ -119,9 +122,20 @@ export default function App() {
         setMode("login");
         return;
       }
-      const result = await request<{ access_token: string }>("/auth/login", undefined, {
+      if (challengeToken) {
+        const result = await request<{ access_token: string }>("/auth/2fa/login", undefined, {
+          method: "POST", body: JSON.stringify({ challenge_token: challengeToken, code: twoFactorCode }),
+        });
+        sessionStorage.setItem("agora-token", result.access_token);
+        setToken(result.access_token);
+        setChallengeToken("");
+        return;
+      }
+      const result = await request<{ access_token?: string; requires_2fa?: string; challenge_token?: string }>("/auth/login", undefined, {
         method: "POST", body: JSON.stringify({ email, password }),
       });
+      if (result.requires_2fa && result.challenge_token) { setChallengeToken(result.challenge_token); setNotice("Saisis le code de ton application d'authentification."); return; }
+      if (!result.access_token) throw new Error("Réponse de connexion invalide.");
       sessionStorage.setItem("agora-token", result.access_token);
       setToken(result.access_token);
     } catch (cause) {
@@ -242,11 +256,13 @@ export default function App() {
           <input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           <label htmlFor="password">Mot de passe</label>
           <input id="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={mode === "register" ? 12 : 1} />
+          {challengeToken && <><label htmlFor="two-factor-code">Code de double authentification</label><input id="two-factor-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={twoFactorCode} onChange={e=>setTwoFactorCode(e.target.value)} required /></>}
           {error && <p className="form-error" role="alert">{error}</p>}
           {notice && <p className="success-note" role="status">{notice}</p>}
           <button type="submit">{mode === "login" ? "Connexion" : "Créer mon compte"}</button>
         </form>
-        <button className="text-button" onClick={() => { setMode(mode === "login" ? "register" : "login"); setError(""); setNotice(""); }}>
+        {mode === "login" && <button className="text-button" onClick={async()=>{try{await request("/auth/password-reset/request",undefined,{method:"POST",body:JSON.stringify({email})});setNotice("Si cette adresse existe, un e-mail de réinitialisation sera envoyé.");}catch(cause){setError(cause instanceof Error?cause.message:"Demande impossible.");}}}>Mot de passe oublié ?</button>}
+      <button className="text-button" onClick={() => { setMode(mode === "login" ? "register" : "login"); setChallengeToken(""); setError(""); setNotice(""); }}>
           {mode === "login" ? "Créer un compte" : "J'ai déjà un compte"}
         </button>
         <small>Les comptes doivent être vérifiés avant de rejoindre la communauté.</small>
@@ -288,6 +304,9 @@ export default function App() {
       <button className={page === "directory" ? "active" : ""} onClick={() => setPage("directory")}>Annuaire</button>
       <button className={page === "servers" ? "active" : ""} onClick={() => setPage("servers")}>Mes serveurs</button>
       <button className={page === "suggestions" ? "active" : ""} onClick={() => setPage("suggestions")}>Suggestions</button>
+      <button className={page === "profile" ? "active" : ""} onClick={() => setPage("profile")}>Profil</button>
+      <button className={page === "friends" ? "active" : ""} onClick={() => setPage("friends")}>Amis et messages</button>
+      <button className={page === "settings" ? "active" : ""} onClick={() => setPage("settings")}>Sécurité</button>
       {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <>
         <button onClick={() => setPage("moderation")}>Modération</button>
         <button className={page === "support" ? "active" : ""} onClick={() => setPage("support")}>Assistance</button>
@@ -296,7 +315,7 @@ export default function App() {
       <button onClick={logout}>Déconnexion</button>
     </nav><small>AGORA · {user.handle}</small></aside>
     <section className="content">
-      <header><span>ESPACE COMMUNAUTAIRE</span><span className="status">● {user.username}</span></header>
+      <header><span>ESPACE COMMUNAUTAIRE</span><span className="status">● {user.username}</span><RealtimeNotifications token={token}/></header>
       {error && <p className="form-error" role="alert">{error}</p>}
       {notice && <p className="success-note" role="status">{notice}</p>}
       {page === "directory" && <>
@@ -325,10 +344,13 @@ export default function App() {
                 {message.author_id !== user.id && <button className="report-link" onClick={() => setReportMessage(message.id)}>Signaler</button>}
               </article>)}</div>
               <form className="message-composer" onSubmit={sendMessage}><input value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder="Écrire un message…" maxLength={10000} /><button type="submit">Envoyer</button></form>
+              <ServerFeatures token={token} serverId={selectedServer}/>
             </> : <p>Sélectionne un serveur dans la liste.</p>}
           </section>
         </div>
       </>}
+      {(page === "profile" || page === "friends") && <ProfileFriends token={token} user={user}/>}
+      {page === "settings" && <AccountSecurity token={token}/>}
       {page === "support" && user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <SupportInbox token={token} />}
       {page === "verification" && user.platform_roles.some((role) => ["admin", "founder"].includes(role)) && <VerificationQueue token={token} />}
       {page === "suggestions" && <>
