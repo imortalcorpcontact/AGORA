@@ -1,25 +1,33 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from agora_api.admin import router as admin_router
+from agora_api.auth import router as auth_router
+from agora_api.bootstrap import router as bootstrap_router
+from agora_api.community import router as community_router
 from agora_api.reporting import router as reporting_router
 from agora_api.routes import router
 from agora_api.settings import settings
 
 app = FastAPI(
     title="AGORA API",
-    version="0.1.0",
-    description="API de la plateforme AGORA. Socle de développement, non destiné à la production.",
+    version="0.2.0",
+    description="API AGORA en développement. Vérifier la configuration et la sécurité avant toute ouverture publique.",
 )
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
 
 app.include_router(router, prefix=settings.api_prefix)
+app.include_router(auth_router, prefix=settings.api_prefix)
+app.include_router(bootstrap_router, prefix=settings.api_prefix)
+app.include_router(admin_router, prefix=settings.api_prefix)
+app.include_router(community_router, prefix=settings.api_prefix)
 app.include_router(reporting_router, prefix=settings.api_prefix)
 
 
