@@ -18,7 +18,7 @@ from agora_api.models import AppNotification, ServerMember, User, UserSession, V
 router = APIRouter(tags=["realtime"])
 DB = Depends(get_db)
 _tickets: dict[str, tuple[UUID, float]] = {}
-_voice_peers: dict[str, set[WebSocket]] = defaultdict(set)
+_voice_peers: dict[str, dict[WebSocket, str]] = defaultdict(dict)
 
 
 @router.post("/realtime/ticket")
@@ -86,9 +86,9 @@ async def voice_signaling_socket(websocket: WebSocket, room_id: str, ticket: str
     key = str(room_uuid)
     peers = _voice_peers[key]
     await websocket.send_json({"type": "joined", "peer_count": len(peers)})
-    peers.add(websocket)
+    peers[websocket] = str(user_id)
     try:
-        for peer in list(peers):
+        for peer, peer_id in list(peers.items()):
             if peer is not websocket:
                 await peer.send_json({"type": "peer_joined", "peer_id": str(user_id)})
         while True:
@@ -98,22 +98,24 @@ async def voice_signaling_socket(websocket: WebSocket, room_id: str, ticket: str
             if len(str(data)) > 16000:
                 continue
             payload = {"type": data["type"], "peer_id": str(user_id), "data": data.get("data")}
-            for peer in list(peers):
-                if peer is not websocket:
-                    try:
-                        await peer.send_json(payload)
-                    except RuntimeError:
-                        peers.discard(peer)
+            target_id = data.get("data", {}).get("to") if isinstance(data.get("data"), dict) else None
+            for peer, peer_id in list(peers.items()):
+                if peer is websocket or (target_id and peer_id != target_id):
+                    continue
+                try:
+                    await peer.send_json(payload)
+                except RuntimeError:
+                    peers.pop(peer, None)
             if data["type"] == "leave":
                 break
     except WebSocketDisconnect:
         pass
     finally:
-        peers.discard(websocket)
+        peers.pop(websocket, None)
         for peer in list(peers):
             try:
                 await peer.send_json({"type": "peer_left", "peer_id": str(user_id)})
             except RuntimeError:
-                peers.discard(peer)
+                peers.pop(peer, None)
         if not peers:
             _voice_peers.pop(key, None)

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from agora_api.auth import require_verified
 from agora_api.database import get_db
 from agora_api.models import Message, Server, ServerJoinRequest, ServerMember, User, UserSanction
+from agora_api.social import can
 
 router = APIRouter(tags=["community"])
 DB = Depends(get_db)
@@ -87,8 +88,8 @@ def join_server(server_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, db: Sess
 @router.get("/servers/{server_id}/messages")
 def list_messages(server_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
     enforce_not_banned(user, db)
-    if db.get(ServerMember, (server_id, user.id)) is None:
-        raise HTTPException(status_code=403, detail="Tu dois être membre de ce serveur.")
+    if not can(server_id, user.id, "read_messages", db):
+        raise HTTPException(status_code=403, detail="Permission de lecture manquante.")
     messages = db.scalars(select(Message).where(Message.server_id == server_id, Message.deleted_at.is_(None)).order_by(Message.created_at.asc()).limit(200)).all()
     return [{"id": str(m.id), "author_id": str(m.author_user_id), "content": m.content, "created_at": m.created_at.isoformat()} for m in messages]
 
@@ -98,8 +99,8 @@ def send_message(server_id: UUID, payload: MessageInput, user: User = VERIFIED_U
     enforce_not_banned(user, db)
     if any(item.sanction_type == "temporary_restriction" for item in active_sanctions(user.id, db)):
         raise HTTPException(status_code=403, detail="L'envoi de messages est temporairement restreint.")
-    if db.get(ServerMember, (server_id, user.id)) is None:
-        raise HTTPException(status_code=403, detail="Tu dois être membre de ce serveur.")
+    if not can(server_id, user.id, "send_messages", db):
+        raise HTTPException(status_code=403, detail="Permission d’envoi manquante.")
     message = Message(id=uuid4(), server_id=server_id, author_user_id=user.id, content=payload.content.strip())
     db.add(message)
     db.commit()

@@ -200,7 +200,7 @@ export function AccountSecurity({token}:{token:string}){
     {error&&<p className="form-error">{error}</p>}{notice&&<p className="success-note">{notice}</p>}
     <article className="feature-panel"><h2>Double authentification</h2><p>Ajoute un code temporaire depuis une application compatible TOTP (Aegis, 2FAS, Google Authenticator…).</p>
       {!secret?<button onClick={()=>void setup()}>Configurer la double authentification</button>:<><p className="secret-value">Secret de configuration : <strong>{secret}</strong></p><label>Code à 6 chiffres</label><input value={code} onChange={e=>setCode(e.target.value)} inputMode="numeric" pattern="[0-9]{6}" maxLength={6}/><button onClick={()=>void enable()}>Activer</button></>}
-      <divider/>
+      <hr/>
       <h3>Désactiver la double authentification</h3><label>Mot de passe actuel</label><input type="password" value={password} onChange={e=>setPassword(e.target.value)}/><button className="quiet" onClick={()=>void disable()}>Désactiver avec mon mot de passe</button>
     </article>
     <article className="feature-panel"><h2>Adresse e-mail</h2><p>Tu peux demander un nouvel e-mail de vérification si nécessaire.</p><button onClick={()=>void resend()}>Renvoyer l'e-mail de vérification</button></article>
