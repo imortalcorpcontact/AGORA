@@ -97,8 +97,8 @@ def get_profile(handle: str, user: User = VERIFIED, db: Session = DB):
     profile = db.get(UserProfile, target.id)
     return {"id": str(target.id), "username": target.username, "handle": target.handle,
             "account_type": target.account_type, "bio": profile.bio if profile else "",
-            "avatar_url": f"/api/v1/files/{profile.avatar_key}" if profile and profile.avatar_key else None,
-            "banner_url": f"/api/v1/files/{profile.banner_key}" if profile and profile.banner_key else None,
+            "avatar_url": f"/api/v1/profiles/{target.handle}/assets/avatar" if profile and profile.avatar_key else None,
+            "banner_url": f"/api/v1/profiles/{target.handle}/assets/banner" if profile and profile.banner_key else None,
             "status": profile.status if profile else "online", "theme": profile.theme if profile else "system",
             "pronouns": profile.pronouns if profile else "", "is_self": target.id == user.id}
 
@@ -117,6 +117,40 @@ def update_profile(payload: ProfileInput, user: User = VERIFIED, db: Session = D
 
 
 
+
+
+
+@router.get("/profiles/{handle}/assets/{kind}")
+def get_profile_asset(handle: str, kind: str, user: User = VERIFIED, db: Session = DB):
+    target = db.scalar(select(User).where(User.handle == handle.lower()))
+    if target is None or kind not in {"avatar", "banner"}:
+        raise HTTPException(status_code=404, detail="Image de profil introuvable.")
+    profile = db.get(UserProfile, target.id)
+    key = profile.avatar_key if profile and kind == "avatar" else profile.banner_key if profile else None
+    if not key:
+        raise HTTPException(status_code=404, detail="Image de profil introuvable.")
+    try:
+        attachment = db.get(Attachment, UUID(key))
+    except ValueError:
+        attachment = None
+    if attachment is None:
+        raise HTTPException(status_code=404, detail="Image indisponible.")
+    path = settings.attachment_dir / attachment.storage_key
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Image indisponible.")
+    return FileResponse(path, media_type=attachment.mime_type, headers={"Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff"})
+
+
+@router.get("/voice/ice-config")
+def voice_ice_config(user: User = VERIFIED):
+    import json
+    try:
+        servers = json.loads(settings.ice_servers_json)
+        if not isinstance(servers, list):
+            raise ValueError
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=503, detail="Configuration ICE invalide.") from None
+    return {"ice_servers": servers}
 
 @router.post("/profiles/me/assets", status_code=201)
 async def upload_profile_asset(kind: str, file: UploadFile = File(...),  # noqa: B008
