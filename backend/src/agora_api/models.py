@@ -141,6 +141,9 @@ class Server(Base):
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     description: Mapped[str] = mapped_column(String(1000), default="", nullable=False)
     visibility: Mapped[str] = mapped_column(String(12), nullable=False)
+    category: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    subcategory: Mapped[str] = mapped_column(String(100), default="", nullable=False)
+    tags: Mapped[str] = mapped_column(String(500), default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
