@@ -96,3 +96,8 @@ L'opération marque les deux comptes vérifiés et leur attribue le rôle fondat
 ## Licence
 
 Aucune licence open source n'est accordée pour le moment. Tous droits réservés jusqu'à décision explicite du propriétaire du projet.
+
+
+## Fonctionnalités sociales et clients natifs
+
+Voir [la documentation profils, amis, messages privés, voix et sécurité](docs/fonctionnalites-social-securite.md), [le client Windows](apps/desktop/README.md) et [le client Android](apps/android/README.md).

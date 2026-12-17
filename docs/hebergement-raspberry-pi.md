@@ -73,3 +73,12 @@ sudo systemctl status agora-api
 Le fichier d'environnement doit être créé séparément dans `/etc/agora/agora.env`,
 avec des permissions restrictives (`root:agora`, mode `0640`). Ne pas copier
 un fichier contenant des secrets dans le dépôt Git.
+
+
+## Modules sociaux et sécurité
+Suivre également `docs/fonctionnalites-social-securite.md` pour configurer SMTP, les clés Fernet/installation, le stockage privé des fichiers et les serveurs ICE/TURN. Ne pas publier l'API vocale sans configurer TURN. Appliquer les migrations Alembic avant de lancer le service :
+```bash
+cd /opt/agora
+source backend/.venv/bin/activate
+alembic -c alembic.ini upgrade head
+```
