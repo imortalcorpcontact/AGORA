@@ -168,9 +168,6 @@ async def upload_school_card(
     mime_type = _school_card_image_type(data)
     if mime_type is None:
         raise HTTPException(status_code=415, detail="Format refusé : utilise une image JPEG, PNG ou WebP.")
-    if file.content_type and file.content_type != mime_type:
-        raise HTTPException(status_code=415, detail="Le type du fichier ne correspond pas à son contenu.")
-
     root = settings.school_card_dir.resolve()
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(root, 0o700)
