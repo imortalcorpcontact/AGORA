@@ -461,7 +461,7 @@ def test_email_verification_and_password_recovery(test_client, monkeypatch) -> N
     target_card = client.post(
         "/api/v1/auth/school-card",
         headers={"Authorization": f"Bearer {target_login.json()['access_token']}"},
-        files={"file": ("carte.png", b"\\x89PNG\\r\\n\\x1a\\ncarte-test", "image/png")},
+        files={"file": ("carte.png", bytes.fromhex("89504e470d0a1a0a") + b"carte-test", "image/png")},
     )
     assert target_card.status_code == 201
 
