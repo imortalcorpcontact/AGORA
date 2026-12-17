@@ -419,7 +419,8 @@ export default function App() {
           </section>
         </div>
       </>}
-      {(page === "profile" || page === "friends") && <ProfileFriends token={token} user={user}/>}
+      {page === "profile" && <ProfileFriends token={token} user={user} mode="profile"/>}
+      {page === "friends" && <ProfileFriends token={token} user={user} mode="friends"/>}
       {page === "settings" && <>
         <div className="intro"><p>PERSONNALISATION</p><h1>Paramètres</h1><label>Gère l’apparence et la sécurité de ton compte AGORA.</label></div>
         <section className="settings-grid">
