@@ -35,6 +35,7 @@ def test_client(tmp_path, monkeypatch) -> Generator[tuple[TestClient, sessionmak
 
     app.dependency_overrides[get_db] = override_db
     monkeypatch.setattr(settings, "report_evidence_dir", tmp_path / "evidence")
+    monkeypatch.setattr(settings, "school_card_dir", tmp_path / "school-cards")
     monkeypatch.setattr(settings, "attachment_dir", tmp_path / "attachments")
     with TestClient(app) as client:
         yield client, factory
@@ -68,10 +69,38 @@ def create_account(client: TestClient, factory: sessionmaker[Session], email: st
     return login.json()["access_token"]
 
 
+def test_registration_rejects_teacher_accounts_and_school_card_rejects_non_images(test_client) -> None:
+    client, factory = test_client
+    teacher = client.post("/api/v1/auth/register", json={
+        "email": "teacher@example.test",
+        "username": "teacher_user",
+        "handle": "teacher_user",
+        "account_type": "teacher",
+        "password": "Strong-Test-Password-123",
+    })
+    assert teacher.status_code == 422
+
+    token = create_account(client, factory, "cardtest@example.test", "card_test", verified=False)
+    headers = {"Authorization": f"Bearer {token}"}
+    invalid_image = client.post(
+        "/api/v1/auth/school-card",
+        headers=headers,
+        files={"file": ("not-an-image.png", b"not an image", "image/png")},
+    )
+    assert invalid_image.status_code == 415
+
+
 def test_pending_user_can_only_use_support(test_client) -> None:
     client, factory = test_client
     token = create_account(client, factory, "pending@example.test", "pending_user", verified=False)
     headers = {"Authorization": f"Bearer {token}"}
+
+    card_upload = client.post(
+        "/api/v1/auth/school-card",
+        headers=headers,
+        files={"file": ("carte.png", b"\\x89PNG\\r\\n\\x1a\\ncarte-test", "image/png")},
+    )
+    assert card_upload.status_code == 201
     assert client.get("/api/v1/servers", headers=headers).status_code == 403
     sent = client.post("/api/v1/support/messages", headers=headers, json={"body": "Bonjour, je souhaite faire vérifier mon compte."})
     assert sent.status_code == 201
@@ -108,9 +137,25 @@ def test_pending_user_can_only_use_support(test_client) -> None:
     admin_headers = {"Authorization": f"Bearer {admin_token}"}
     pending_queue = client.get("/api/v1/admin/users/pending", headers=admin_headers)
     assert pending_queue.status_code == 200
-    assert any(item["id"] == pending_id for item in pending_queue.json())
+    pending_item = next(item for item in pending_queue.json() if item["id"] == pending_id)
+    assert pending_item["school_card_uploaded"] is True
+    assert client.get(
+        f"/api/v1/admin/users/{pending_id}/school-card",
+        headers=staff_headers,
+    ).status_code == 403
+    card_preview = client.get(
+        f"/api/v1/admin/users/{pending_id}/school-card",
+        headers=admin_headers,
+    )
+    assert card_preview.status_code == 200
+    assert card_preview.headers["cache-control"] == "private, no-store"
     verified = client.post(f"/api/v1/auth/verification/{pending_id}?status=verified", headers=admin_headers)
     assert verified.status_code == 200
+    assert verified.json()["school_card_deleted"] is True
+    assert client.get(
+        f"/api/v1/admin/users/{pending_id}/school-card",
+        headers=admin_headers,
+    ).status_code == 404
     assert client.get("/api/v1/servers", headers=headers).status_code == 200
 
 
