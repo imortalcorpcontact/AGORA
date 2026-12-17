@@ -1,31 +1,33 @@
-# Feuille de route
+# Feuille de route AGORA
 
-Les dix étapes structurent le produit ; elles ne signifient pas que chaque étape est terminée.
+| Domaine | État |
+|---|---|
+| Identité visuelle et cahier des charges | Spécifiés |
+| API, base de données et migrations | MVP en place, à tester sur PostgreSQL réel |
+| Inscription, connexion et sessions | Première version fonctionnelle, sécurité à renforcer |
+| Vérification des comptes | Validation manuelle par rôle autorisé et bootstrap fondateur ; justificatifs et vérification e-mail à construire |
+| Deux comptes fondateurs | Initialisation ponctuelle sécurisée ; protection du rôle implémentée |
+| Assistance des comptes en attente | API et interface de support disponibles |
+| Serveurs et adhésions | Serveurs publics/privés/sur demande ; gestion des demandes à tester |
+| Messages textuels de serveur | API et interface Web MVP |
+| Signalements | Capture obligatoire, preuve privée, notifications internes et file de modération |
+| Sanctions | Avertissement, suppression du message, restriction et bannissement appliqués aux contrôles API |
+| Suggestions | Création, votes et statuts persistés |
+| Profils, amis et messages privés | À construire |
+| Salons vocaux, pièces jointes et temps réel | À construire |
+| Client Web | MVP connecté ; build CI à vérifier |
+| Client Windows et installateur | À construire |
+| Client Android | À construire |
 
-| Étape | Livrable | État |
-|---|---|---|
-| 1 | Identité, profils et design system | Spécifié |
-| 2 | Backend, base de données et migrations | Socle à construire |
-| 3 | Inscription, connexion et vérification | À construire |
-| 4 | Assistance des comptes non vérifiés | À construire |
-| 5 | Amis, messages privés et profils | À construire |
-| 6 | Serveurs, salons textuels et vocaux | À construire |\n| 6a | Signalements API, preuves privées et décisions de modération | Première implémentation API ; intégration messagerie/UI et application effective des sanctions restantes |
-| 7 | Application Web | Socle initial |
-| 8 | Application Windows | À construire |
-| 9 | Installateur Windows | À construire |
-| 10 | Application Android | À construire |
+## Avant une bêta privée
 
-## Critères de sortie avant bêta
+- Ajouter limitation de débit, vérification e-mail, récupération de compte et 2FA.
+- Ajouter rôles et permissions détaillés par serveur, invitations et modération serveur.
+- Définir conservation/purge des preuves et analyse anti-malware.
+- Ajouter tests d'intégration PostgreSQL pour inscription, sessions, adhésions, messages, signalements, sanctions, support et suggestions.
+- Faire une revue de sécurité et tester la restauration des sauvegardes.
+- Tester sur le Raspberry Pi et sur des appareils réels.
 
-- Parcours élève et professeur testés.
-- Vérification et révocation testées.
-- Contrôles d'accès validés côté API.
-- Modération, blocage et signalement opérationnels.
-- Suggestions persistées en base avec votes et statuts.
-- Tests automatisés et revue de sécurité réussis.
-- Sauvegarde/restauration vérifiée.
-- Mentions, confidentialité et procédures de support prêtes.
+## Avant publication
 
-## Critères de sortie avant publication
-
-Tests sur navigateurs et appareils réels, installation Windows propre, tests Android, accessibilité, charge, sécurité, conformité et documentation d'exploitation.
+Finaliser profils, amis, messages privés, voix, notifications, applications Windows/Android, accessibilité, charge, sécurité, conformité et procédures de support.
