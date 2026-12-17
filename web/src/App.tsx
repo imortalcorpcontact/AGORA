@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { ModerationQueue } from "./components/ModerationQueue";
 import { ReportMessageDialog } from "./components/ReportMessageDialog";
+import { SupportInbox } from "./components/SupportInbox";
 
 const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
 type User = { id: string; email: string; username: string; handle: string; account_type: string; verification_status: string; platform_roles: string[] };
@@ -41,7 +42,7 @@ export default function App() {
   const [newServerName, setNewServerName] = useState("");
   const [newServerDescription, setNewServerDescription] = useState("");
   const [reportMessage, setReportMessage] = useState<string | null>(null);
-  const [page, setPage] = useState<"directory" | "servers" | "moderation" | "suggestions">("directory");
+  const [page, setPage] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support">("directory");
   const [supportMessages, setSupportMessages] = useState<{ id: string; sender_user_id: string; body: string; created_at: string }[]>([]);
   const [supportText, setSupportText] = useState("");
   const [suggestions, setSuggestions] = useState<{ id: string; title: string; category: string; description: string; status: string; votes: number; staff_response: string }[]>([]);
@@ -270,7 +271,10 @@ export default function App() {
       <button className={page === "directory" ? "active" : ""} onClick={() => setPage("directory")}>Annuaire</button>
       <button className={page === "servers" ? "active" : ""} onClick={() => setPage("servers")}>Mes serveurs</button>
       <button className={page === "suggestions" ? "active" : ""} onClick={() => setPage("suggestions")}>Suggestions</button>
-      {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <button onClick={() => setPage("moderation")}>Modération</button>}
+      {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <>
+        <button onClick={() => setPage("moderation")}>Modération</button>
+        <button className={page === "support" ? "active" : ""} onClick={() => setPage("support")}>Assistance</button>
+      </>}
       <button onClick={logout}>Déconnexion</button>
     </nav><small>AGORA · {user.handle}</small></aside>
     <section className="content">
@@ -307,6 +311,7 @@ export default function App() {
           </section>
         </div>
       </>}
+      {page === "support" && user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <SupportInbox token={token} />}
       {page === "suggestions" && <>
         <div className="intro"><p>FAIRE ÉVOLUER AGORA</p><h1>Suggestions</h1><label>Propose une matière, une fonctionnalité ou une amélioration.</label></div>
         <form className="suggestion-form" onSubmit={createSuggestion}>

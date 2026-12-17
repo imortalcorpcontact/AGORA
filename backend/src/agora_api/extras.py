@@ -42,6 +42,28 @@ class SuggestionDecision(BaseModel):
     staff_response: str = Field(default="", max_length=2000)
 
 
+
+@router.get("/support/conversations")
+def support_conversations(user: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
+    roles = platform_roles(user.id, db)
+    if not roles.intersection({"moderator", "admin", "founder"}):
+        raise HTTPException(status_code=403, detail="Accès réservé à l'équipe AGORA.")
+    rows = db.execute(
+        select(
+            SupportMessage.conversation_user_id,
+            func.max(SupportMessage.created_at).label("last_message_at"),
+            func.count(SupportMessage.id).label("message_count"),
+        ).group_by(SupportMessage.conversation_user_id)
+        .order_by(func.max(SupportMessage.created_at).desc())
+        .limit(200)
+    ).all()
+    return [{
+        "user_id": str(row.conversation_user_id),
+        "last_message_at": row.last_message_at.isoformat(),
+        "message_count": row.message_count,
+    } for row in rows]
+
+
 @router.get("/support/messages")
 def support_history(conversation_user_id: str | None = None, user: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
     roles = platform_roles(user.id, db)
