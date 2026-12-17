@@ -73,8 +73,15 @@ def initialize_first_founder(
     founder = db.scalar(select(User).where(func.lower(User.email) == email))
     if founder is None:
         raise HTTPException(status_code=404, detail="Compte introuvable. Crée d'abord le compte indiqué.")
-    if founder.email_verified_at is None or founder.verification_status != "verified":
-        raise HTTPException(status_code=409, detail="Le compte doit avoir une adresse e-mail vérifiée et un statut vérifié.")
+    if (
+        founder.account_type != "student"
+        or founder.email_verified_at is None
+        or founder.verification_status != "verified"
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="Le compte fondateur doit être un compte élève avec une adresse e-mail et un statut vérifiés.",
+        )
     db.add(PlatformRole(user_id=founder.id, role="founder"))
     db.commit()
     return {"founders_created": 1, "message": "Le premier compte fondateur est initialisé.", "email": founder.email}
