@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import secrets
 import os
+import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -26,6 +26,7 @@ from agora_api.models import (
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 DB = Depends(get_db)
+SCHOOL_CARD_UPLOAD = File(...)
 
 
 def _password_hash(password: str, salt: bytes | None = None) -> str:
@@ -152,7 +153,7 @@ def _school_card_image_type(data: bytes) -> str | None:
 
 @router.post("/school-card", status_code=201)
 async def upload_school_card(
-    file: UploadFile = File(...),
+    file: UploadFile = SCHOOL_CARD_UPLOAD,
     user: User = CURRENT_USER_DEPENDENCY,
     db: Session = DB,
 ) -> dict[str, object]:
