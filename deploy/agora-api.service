@@ -1,0 +1,22 @@
+[Unit]
+Description=AGORA API
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=agora
+Group=agora
+WorkingDirectory=/opt/agora/backend
+EnvironmentFile=/etc/agora/agora.env
+ExecStart=/opt/agora/backend/.venv/bin/uvicorn agora_api.main:app --host 127.0.0.1 --port 8100
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/agora
+
+[Install]
+WantedBy=multi-user.target
