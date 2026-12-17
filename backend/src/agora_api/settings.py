@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     smtp_from: str = "noreply@agora.local"
     smtp_starttls: bool = True
     public_web_url: str = "http://localhost:5173"
+    ice_servers_json: str = '[{"urls":"stun:stun.l.google.com:19302"}]'
     two_factor_encryption_key: str = ""
 
 
