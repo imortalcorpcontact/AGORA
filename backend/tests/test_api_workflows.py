@@ -263,11 +263,17 @@ def test_profiles_friends_dms_permissions_invites_uploads_and_voice(test_client)
     assert accepted.status_code == 200
     assert len(client.get("/api/v1/friends", headers=owner).json()) == 1
 
-    dm = client.post(f"/api/v1/dm/{client.get('/api/v1/auth/me', headers=friend).json()['id']}/messages",
-                     headers=owner, json={"content": "Salut en privé"})
+    friend_id = client.get("/api/v1/auth/me", headers=friend).json()["id"]
+    dm = client.post(f"/api/v1/dm/{friend_id}/messages", headers=owner, json={"content": "Salut en privé"})
     assert dm.status_code == 201
-    friend_id = client.get("/api/v1/auth/me", headers=owner).json()["id"]
-    assert client.get(f"/api/v1/dm/{friend_id}/messages", headers=friend).json()[0]["content"] == "Salut en privé"
+    dm_file = client.post("/api/v1/files", headers=owner, files={
+        "file": ("note.txt", b"Fichier prive", "text/plain"),
+    }, params={"direct_message_id": dm.json()["id"]})
+    assert dm_file.status_code == 201
+    dm_history = client.get(f"/api/v1/dm/{friend_id}/messages", headers=friend).json()
+    assert dm_history[0]["content"] == "Salut en privé"
+    assert dm_history[0]["attachments"][0]["filename"] == "note.txt"
+    assert client.get(dm_file.json()["url"], headers=friend).status_code == 200
 
     server = client.post("/api/v1/servers", headers=owner, json={
         "name": "Serveur permissions", "description": "", "visibility": "public",
@@ -282,7 +288,15 @@ def test_profiles_friends_dms_permissions_invites_uploads_and_voice(test_client)
     client.put(f"/api/v1/servers/{server_id}/permissions", headers=owner, json={
         "role": "member", "permission": "send_messages", "allowed": True,
     })
-    assert client.post(f"/api/v1/servers/{server_id}/messages", headers=friend, json={"content": "autorisé"}).status_code == 201
+    server_message = client.post(f"/api/v1/servers/{server_id}/messages", headers=friend, json={"content": "autorisé"})
+    assert server_message.status_code == 201
+    server_file = client.post("/api/v1/files", headers=friend, data={"server_id": server_id, "message_id": server_message.json()["id"]},
+        files={"file": ("server-note.txt", b"Document partage", "text/plain")})
+    assert server_file.status_code == 201
+    assert client.get(f"/api/v1/servers/{server_id}/messages", headers=owner).json()[0]["attachments"][0]["filename"] == "server-note.txt"
+    member_id = client.get("/api/v1/auth/me", headers=friend).json()["id"]
+    assigned = client.put(f"/api/v1/servers/{server_id}/members/{member_id}/role?role=moderator", headers=owner)
+    assert assigned.status_code == 200 and assigned.json()["role"] == "moderator"
 
     invite = client.post(f"/api/v1/servers/{server_id}/invites", headers=owner, json={
         "max_uses": 2, "expires_hours": 24,
