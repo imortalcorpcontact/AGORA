@@ -51,13 +51,13 @@ def create_account(client: TestClient, factory: sessionmaker[Session], email: st
     })
     assert response.status_code == 201
     user_id = response.json()["id"]
-    if verified:
-        with factory() as db:
-            user = db.get(User, user_id)
-            assert user is not None
+    with factory() as db:
+        user = db.get(User, user_id)
+        assert user is not None
+        user.email_verified_at = datetime.now(UTC)
+        if verified:
             user.verification_status = "verified"
-            user.email_verified_at = datetime.now(UTC)
-            db.commit()
+        db.commit()
     login = client.post("/api/v1/auth/login", json={
         "email": email,
         "password": "Strong-Test-Password-123",
