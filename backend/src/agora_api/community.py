@@ -4,9 +4,9 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from agora_api.auth import require_verified
@@ -36,6 +36,9 @@ class ServerInput(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     description: str = Field(default="", max_length=1000)
     visibility: str = "public"
+    category: str = Field(default="", max_length=80)
+    subcategory: str = Field(default="", max_length=100)
+    tags: list[str] = Field(default_factory=list, max_length=10)
 
 
 class MessageInput(BaseModel):
@@ -47,12 +50,20 @@ def create_server(payload: ServerInput, user: User = VERIFIED_USER_DEPENDENCY, d
     enforce_not_banned(user, db)
     if payload.visibility not in {"public", "private", "request"}:
         raise HTTPException(status_code=422, detail="Visibilité invalide.")
-    server = Server(id=uuid4(), owner_user_id=user.id, name=payload.name.strip(), description=payload.description.strip(), visibility=payload.visibility)
+    clean_tags = list(dict.fromkeys(tag.strip().lstrip("#")[:30] for tag in payload.tags if tag.strip()))
+    if len(clean_tags) > 10 or any(not tag for tag in clean_tags):
+        raise HTTPException(status_code=422, detail="Tags invalides : 10 maximum.")
+    server = Server(
+        id=uuid4(), owner_user_id=user.id, name=payload.name.strip(),
+        description=payload.description.strip(), visibility=payload.visibility,
+        category=payload.category.strip(), subcategory=payload.subcategory.strip(),
+        tags=",".join(clean_tags),
+    )
     db.add(server)
     db.flush()
     db.add(ServerMember(server_id=server.id, user_id=user.id, role="owner"))
     db.commit()
-    return {"id": str(server.id), "name": server.name, "visibility": server.visibility}
+    return {"id": str(server.id), "name": server.name, "description": server.description, "visibility": server.visibility, "category": server.category, "subcategory": server.subcategory, "tags": clean_tags, "creator": user.username}
 
 
 @router.get("/servers")
@@ -62,6 +73,21 @@ def list_servers(user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
         (Server.visibility == "public") | (Server.id.in_(select(ServerMember.server_id).where(ServerMember.user_id == user.id)))
     ).order_by(Server.created_at.desc()).limit(100)).all()
     return [{"id": str(s.id), "name": s.name, "description": s.description, "visibility": s.visibility} for s in servers]
+
+
+@router.get("/directory/servers")
+def search_public_servers(q: str = Query(default="", max_length=100), category: str = Query(default="", max_length=80), subcategory: str = Query(default="", max_length=100), user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
+    enforce_not_banned(user, db)
+    statement = select(Server, User).join(User, User.id == Server.owner_user_id).where(Server.visibility == "public")
+    if category:
+        statement = statement.where(Server.category == category)
+    if subcategory:
+        statement = statement.where(Server.subcategory == subcategory)
+    if q.strip():
+        pattern = f"%{q.strip()}%"
+        statement = statement.where(or_(Server.name.ilike(pattern), User.username.ilike(pattern), User.handle.ilike(pattern), Server.tags.ilike(pattern)))
+    rows = db.execute(statement.order_by(Server.created_at.desc()).limit(100)).all()
+    return [{"id": str(s.id), "name": s.name, "description": s.description, "visibility": s.visibility, "category": s.category, "subcategory": s.subcategory, "tags": [tag for tag in s.tags.split(",") if tag], "creator": owner.username, "creator_handle": owner.handle} for s, owner in rows]
 
 
 @router.post("/servers/{server_id}/join")
