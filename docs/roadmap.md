@@ -22,7 +22,7 @@ Dernière mise à jour : décembre 2026.
 | Pièces jointes et invitations | Implémentées avec contrôles d'accès ; analyse antivirus à ajouter |
 | Permissions par serveur | Rôles et permissions implémentés ; audit des scénarios à faire |
 | Notifications temps réel | Notifications persistées et WebSocket ; infrastructure mono-worker actuellement |
-| Récupération et 2FA | Flux e-mail et TOTP implémentés ; codes de secours et limitation de débit à ajouter |
+| Récupération et 2FA | Flux e-mail et TOTP ; défis de connexion 2FA à usage unique et stockés en base ; codes de secours et limitation de débit à ajouter |
 | Client Web | PWA ; build automatisé |
 | Client Windows | Projet Tauri et workflow de compilation ; installateur à générer et tester |
 | Client Android | Projet Capacitor et workflow de compilation ; APK à générer et tester |
