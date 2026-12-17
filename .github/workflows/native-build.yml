@@ -1,0 +1,71 @@
+name: Native apps
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "HTTPS URL of the deployed AGORA API (example: https://api.agora.example)"
+        required: true
+        type: string
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      VITE_API_URL: ${{ inputs.api_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Web dependencies
+        working-directory: web
+        run: npm install
+      - name: Install Tauri dependencies
+        working-directory: apps/desktop
+        run: npm install
+      - name: Build Windows installer
+        working-directory: apps/desktop
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AGORA-Windows
+          path: apps/desktop/src-tauri/target/release/bundle/**/*
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-latest
+    env:
+      VITE_API_URL: ${{ inputs.api_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install Web dependencies and build
+        working-directory: web
+        run: |
+          npm install
+          npm run build
+      - name: Install Capacitor dependencies
+        working-directory: apps/android
+        run: npm install
+      - name: Generate Android project
+        working-directory: apps/android
+        run: npx cap add android
+      - name: Sync Web assets
+        working-directory: apps/android
+        run: npx cap sync android
+      - name: Build debug APK
+        working-directory: apps/android/android
+        run: ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AGORA-Android-APK
+          path: apps/android/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

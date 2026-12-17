@@ -101,3 +101,8 @@ Aucune licence open source n'est accordée pour le moment. Tous droits réservé
 ## Fonctionnalités sociales et clients natifs
 
 Voir [la documentation profils, amis, messages privés, voix et sécurité](docs/fonctionnalites-social-securite.md), [le client Windows](apps/desktop/README.md) et [le client Android](apps/android/README.md).
+
+
+## Générer les applications natives
+
+Le workflow manuel **Native apps** construit un installateur Windows (NSIS/MSI) et un APK Android de débogage. Dans GitHub : Actions → Native apps → Run workflow, puis renseigner l'URL HTTPS de l'API AGORA déjà déployée. Les artefacts sont disponibles dans l'exécution du workflow. L'APK de débogage n'est pas une version Play Store ; une version AAB doit être signée avec une clé de publication protégée.
