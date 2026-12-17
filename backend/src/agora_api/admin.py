@@ -35,7 +35,7 @@ def grant_role(payload: RoleChange, actor: User = CURRENT_USER_DEPENDENCY, db: S
 
 
 @router.delete("/roles/{user_id}/{role}")
-def revoke_role(user_id: str, role: str, actor: User = Depends(current_user), db: Session = DB):
+def revoke_role(user_id: str, role: str, actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
     roles = require_staff(actor, db)
     if "founder" not in roles:
         raise HTTPException(status_code=403, detail="Seuls les fondateurs peuvent retirer les rôles du personnel.")

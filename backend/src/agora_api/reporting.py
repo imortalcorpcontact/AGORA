@@ -126,7 +126,7 @@ def list_reports(status: str | None = None, user: User = CURRENT_USER_DEPENDENCY
 
 
 @router.get("/moderation/reports/{report_id}/evidence")
-def get_report_evidence(report_id: UUID, user: User = Depends(current_user), db: Session = DB):
+def get_report_evidence(report_id: UUID, user: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
     require_staff(user, db)
     evidence = db.scalar(select(ReportEvidence).where(ReportEvidence.report_id == report_id))
     if evidence is None:
@@ -137,7 +137,7 @@ def get_report_evidence(report_id: UUID, user: User = Depends(current_user), db:
 
 
 @router.get("/moderation/evidence/{evidence_id}")
-def download_report_evidence(evidence_id: UUID, user: User = Depends(current_user), db: Session = DB):
+def download_report_evidence(evidence_id: UUID, user: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
     require_staff(user, db)
     evidence = db.get(ReportEvidence, evidence_id)
     if evidence is None:
@@ -152,7 +152,7 @@ def download_report_evidence(evidence_id: UUID, user: User = Depends(current_use
 
 
 @router.get("/moderation/notifications")
-def list_moderation_notifications(user: User = Depends(current_user), db: Session = DB):
+def list_moderation_notifications(user: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
     require_staff(user, db)
     rows = db.scalars(select(ModerationNotification).where(
         ModerationNotification.recipient_user_id == user.id
@@ -162,7 +162,7 @@ def list_moderation_notifications(user: User = Depends(current_user), db: Sessio
 
 
 @router.post("/moderation/notifications/{notification_id}/read")
-def mark_notification_read(notification_id: UUID, user: User = Depends(current_user), db: Session = DB):
+def mark_notification_read(notification_id: UUID, user: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
     require_staff(user, db)
     item = db.scalar(select(ModerationNotification).where(
         ModerationNotification.id == notification_id, ModerationNotification.recipient_user_id == user.id
@@ -180,7 +180,7 @@ def decide_report(
     decision: str = Form(...),
     reason: str = Form(min_length=5, max_length=2000),
     duration_hours: int | None = Form(default=None, ge=1, le=8760),
-    user: User = Depends(current_user),
+    user: User = CURRENT_USER_DEPENDENCY,
     db: Session = DB,
 ):
     roles = require_staff(user, db)

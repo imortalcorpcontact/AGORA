@@ -59,7 +59,7 @@ def support_history(conversation_user_id: str | None = None, user: User = CURREN
 
 
 @router.post("/support/messages", status_code=201)
-def send_support_message(payload: SupportInput, user: User = Depends(current_user), db: Session = DB):
+def send_support_message(payload: SupportInput, user: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
     roles = platform_roles(user.id, db)
     is_staff = bool(roles.intersection({"moderator", "admin", "founder"}))
     conversation_id = payload.conversation_user_id or str(user.id)
@@ -88,7 +88,7 @@ def list_suggestions(user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
 
 
 @router.post("/suggestions", status_code=201)
-def create_suggestion(payload: SuggestionInput, user: User = Depends(require_verified), db: Session = DB):
+def create_suggestion(payload: SuggestionInput, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
     item = Suggestion(
         id=uuid4(), author_user_id=user.id, title=payload.title.strip(),
         category=payload.category, description=payload.description.strip(),
@@ -99,7 +99,7 @@ def create_suggestion(payload: SuggestionInput, user: User = Depends(require_ver
 
 
 @router.post("/suggestions/{suggestion_id}/vote")
-def toggle_suggestion_vote(suggestion_id: UUID, user: User = Depends(require_verified), db: Session = DB):
+def toggle_suggestion_vote(suggestion_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
     item = db.get(Suggestion, suggestion_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Suggestion introuvable.")
@@ -116,7 +116,7 @@ def toggle_suggestion_vote(suggestion_id: UUID, user: User = Depends(require_ver
 
 
 @router.patch("/suggestions/{suggestion_id}")
-def update_suggestion(suggestion_id: UUID, payload: SuggestionDecision, user: User = Depends(current_user), db: Session = DB):
+def update_suggestion(suggestion_id: UUID, payload: SuggestionDecision, user: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
     require_staff(user, db)
     item = db.get(Suggestion, suggestion_id)
     if item is None:
@@ -129,7 +129,7 @@ def update_suggestion(suggestion_id: UUID, payload: SuggestionDecision, user: Us
 
 
 @router.post("/servers/{server_id}/join-requests/{request_id}")
-def decide_join_request(server_id: UUID, request_id: UUID, decision: str, user: User = Depends(require_verified), db: Session = DB):
+def decide_join_request(server_id: UUID, request_id: UUID, decision: str, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
     server = db.get(Server, server_id)
     if server is None:
         raise HTTPException(status_code=404, detail="Serveur introuvable.")
@@ -148,7 +148,7 @@ def decide_join_request(server_id: UUID, request_id: UUID, decision: str, user: 
 
 
 @router.get("/servers/{server_id}/join-requests")
-def list_join_requests(server_id: UUID, user: User = Depends(require_verified), db: Session = DB):
+def list_join_requests(server_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
     server = db.get(Server, server_id)
     if server is None or server.owner_user_id != user.id:
         raise HTTPException(status_code=403, detail="Accès réservé au propriétaire du serveur.")

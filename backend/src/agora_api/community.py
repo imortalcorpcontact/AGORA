@@ -54,7 +54,7 @@ def create_server(payload: ServerInput, user: User = VERIFIED_USER_DEPENDENCY, d
 
 
 @router.get("/servers")
-def list_servers(user: User = Depends(require_verified), db: Session = DB):
+def list_servers(user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
     enforce_not_banned(user, db)
     servers = db.scalars(select(Server).where(
         (Server.visibility == "public") | (Server.id.in_(select(ServerMember.server_id).where(ServerMember.user_id == user.id)))
@@ -63,7 +63,7 @@ def list_servers(user: User = Depends(require_verified), db: Session = DB):
 
 
 @router.post("/servers/{server_id}/join")
-def join_server(server_id: UUID, user: User = Depends(require_verified), db: Session = DB):
+def join_server(server_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
     enforce_not_banned(user, db)
     server = db.get(Server, server_id)
     if server is None or server.visibility == "private":
@@ -85,7 +85,7 @@ def join_server(server_id: UUID, user: User = Depends(require_verified), db: Ses
 
 
 @router.get("/servers/{server_id}/messages")
-def list_messages(server_id: UUID, user: User = Depends(require_verified), db: Session = DB):
+def list_messages(server_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
     enforce_not_banned(user, db)
     if db.get(ServerMember, (server_id, user.id)) is None:
         raise HTTPException(status_code=403, detail="Tu dois être membre de ce serveur.")
@@ -94,7 +94,7 @@ def list_messages(server_id: UUID, user: User = Depends(require_verified), db: S
 
 
 @router.post("/servers/{server_id}/messages", status_code=201)
-def send_message(server_id: UUID, payload: MessageInput, user: User = Depends(require_verified), db: Session = DB):
+def send_message(server_id: UUID, payload: MessageInput, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
     enforce_not_banned(user, db)
     if any(item.sanction_type == "temporary_restriction" for item in active_sanctions(user.id, db)):
         raise HTTPException(status_code=403, detail="L'envoi de messages est temporairement restreint.")
@@ -107,7 +107,7 @@ def send_message(server_id: UUID, payload: MessageInput, user: User = Depends(re
 
 
 @router.delete("/messages/{message_id}")
-def delete_own_message(message_id: UUID, user: User = Depends(require_verified), db: Session = DB):
+def delete_own_message(message_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
     message = db.get(Message, message_id)
     if message is None:
         raise HTTPException(status_code=404, detail="Message introuvable.")

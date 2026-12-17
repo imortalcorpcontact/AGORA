@@ -133,7 +133,7 @@ def me(user: User = CURRENT_USER_DEPENDENCY, db: Session = DB) -> dict[str, obje
 
 
 @router.post("/logout")
-def logout(authorization: str | None = Header(default=None), user: User = Depends(current_user), db: Session = DB):
+def logout(authorization: str | None = Header(default=None), user: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
     token = authorization.removeprefix("Bearer ").strip() if authorization else ""
     digest = hashlib.sha256(token.encode()).hexdigest()
     session = db.scalar(select(UserSession).where(UserSession.token_hash == digest, UserSession.user_id == user.id))
@@ -144,7 +144,7 @@ def logout(authorization: str | None = Header(default=None), user: User = Depend
 
 
 @router.post("/verification/{user_id}")
-def set_verification(user_id: str, status: str, user: User = Depends(current_user), db: Session = DB):
+def set_verification(user_id: str, status: str, user: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
     roles = require_staff(user, db)
     if not roles.intersection({"admin", "founder"}):
         raise HTTPException(status_code=403, detail="Seuls les administrateurs peuvent valider les comptes.")
