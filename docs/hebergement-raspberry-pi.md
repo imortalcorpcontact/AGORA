@@ -49,3 +49,27 @@ Le port 8100 ne doit pas être ouvert directement sur Internet.
 Configurer HTTPS, sauvegardes chiffrées et testées, mises à jour de sécurité,
 surveillance, limitation de débit et procédure de restauration. Faire vérifier la
 sécurité et les obligations de protection des données, en particulier pour les mineurs.
+
+## Migrations et service systemd
+
+Après avoir installé les dépendances Python dans l'environnement virtuel du backend,
+depuis `/opt/agora/backend` :
+
+```bash
+alembic -c /opt/agora/alembic.ini upgrade head
+```
+
+Le modèle de service fourni dans `deploy/agora-api.service` écoute uniquement sur
+`127.0.0.1:8100`. Adapter le chemin du fichier d'environnement si nécessaire,
+puis installer le service :
+
+```bash
+sudo install -D -m 0644 /opt/agora/deploy/agora-api.service /etc/systemd/system/agora-api.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now agora-api
+sudo systemctl status agora-api
+```
+
+Le fichier d'environnement doit être créé séparément dans `/etc/agora/agora.env`,
+avec des permissions restrictives (`root:agora`, mode `0640`). Ne pas copier
+un fichier contenant des secrets dans le dépôt Git.
