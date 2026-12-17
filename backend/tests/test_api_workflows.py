@@ -253,7 +253,13 @@ def test_profiles_friends_dms_permissions_invites_uploads_and_voice(test_client)
         "theme": "dark", "pronouns": "iel",
     })
     assert profile.status_code == 200
-    assert client.get("/api/v1/profiles/social_owner", headers=friend).json()["bio"] == "A test bio"
+    owner_profile = client.get("/api/v1/profiles/social_owner", headers=friend).json()
+    assert owner_profile["bio"] == "A test bio"
+    avatar = client.post("/api/v1/profiles/me/assets?kind=avatar", headers=owner,
+        files={"file": ("avatar.png", x)})
+    assert avatar.status_code == 201
+    avatar_url = client.get("/api/v1/profiles/social_owner", headers=friend).json()["avatar_url"]
+    assert client.get(avatar_url, headers=friend).status_code == 200
 
     sent = client.post("/api/v1/friends/requests", headers=owner, json={"handle": "social_friend"})
     assert sent.status_code == 201
@@ -262,6 +268,9 @@ def test_profiles_friends_dms_permissions_invites_uploads_and_voice(test_client)
     accepted = client.post(f"/api/v1/friends/requests/{incoming[0]['id']}/accept", headers=friend)
     assert accepted.status_code == 200
     assert len(client.get("/api/v1/friends", headers=owner).json()) == 1
+    notifications = client.get("/api/v1/notifications", headers=owner).json()
+    accepted_notice = next(item for item in notifications if item["kind"] == "friend_accepted")
+    assert client.post(f"/api/v1/notifications/{accepted_notice['id']}/read", headers=owner).status_code == 200
 
     friend_id = client.get("/api/v1/auth/me", headers=friend).json()["id"]
     dm = client.post(f"/api/v1/dm/{friend_id}/messages", headers=owner, json={"content": "Salut en privé"})
