@@ -1,4 +1,5 @@
 """Persist short-lived, single-use 2FA login challenges."""
+# ruff: noqa: I001
 from alembic import op
 import sqlalchemy as sa
 
