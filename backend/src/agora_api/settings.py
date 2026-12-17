@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     api_prefix: str = "/api/v1"
     allowed_origins: list[str] = ["http://localhost:5173"]
     report_evidence_dir: Path = Path("var/private/report-evidence")
+    school_card_dir: Path = Path("var/private/school-cards")
     setup_secret: str = ""
     attachment_dir: Path = Path("var/private/attachments")
     smtp_host: str = ""
