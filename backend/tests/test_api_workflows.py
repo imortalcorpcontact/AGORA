@@ -493,3 +493,21 @@ def test_email_verification_and_password_recovery(test_client, monkeypatch) -> N
     })
     assert old_login.status_code == 401
     assert new_login.status_code == 200
+
+
+def test_legacy_non_student_account_cannot_use_existing_session_or_login(test_client) -> None:
+    client, factory = test_client
+    token = create_account(client, factory, "legacy-admin@example.test", "legacy_admin")
+    with factory() as db:
+        user = db.scalar(select(User).where(User.email == "legacy-admin@example.test"))
+        assert user is not None
+        user.account_type = "admin"
+        db.commit()
+
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 403
+    login = client.post("/api/v1/auth/login", json={
+        "email": "legacy-admin@example.test",
+        "password": "Strong-Test-Password-123",
+    })
+    assert login.status_code == 403
