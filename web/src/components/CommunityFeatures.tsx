@@ -43,6 +43,11 @@ export function ProfileFriends({ token, user }: { token: string; user: Person })
       .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Messages indisponibles."));
   }, [selected, token]);
 
+  async function uploadProfileAsset(kind:"avatar"|"banner", file:File) {
+    const form=new FormData();form.append("file",file);
+    try { await api(`/profiles/me/assets?kind=${kind}`,token,{method:"POST",body:form});setMessage(kind==="avatar"?"Photo de profil mise à jour.":"Bannière mise à jour."); }
+    catch(cause){setError(cause instanceof Error?cause.message:"Image impossible à envoyer.");}
+  }
   async function saveProfile(event: FormEvent) {
     event.preventDefault(); setError(""); setMessage("");
     try { await api("/profiles/me", token, { method: "PUT", body: JSON.stringify(profile) }); setMessage("Profil enregistré."); }
@@ -69,6 +74,8 @@ export function ProfileFriends({ token, user }: { token: string; user: Person })
     <div className="community-columns">
       <form className="feature-panel" onSubmit={saveProfile}><h2>Mon profil</h2>
         <label>Nom affiché</label><input value={profile.username} onChange={e => setProfile({...profile, username:e.target.value})} minLength={2} maxLength={40} required/>
+        <label>Photo de profil</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const f=e.target.files?.[0];if(f)void uploadProfileAsset("avatar",f);}}/>
+        <label>Bannière</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const f=e.target.files?.[0];if(f)void uploadProfileAsset("banner",f);}}/>
         <label>À propos</label><textarea value={profile.bio} onChange={e => setProfile({...profile, bio:e.target.value})} maxLength={500}/>
         <label>Pronoms (facultatif)</label><input value={profile.pronouns} onChange={e => setProfile({...profile, pronouns:e.target.value})} maxLength={40}/>
         <label>Statut</label><select value={profile.status} onChange={e => setProfile({...profile,status:e.target.value})}><option value="online">En ligne</option><option value="away">Absent</option><option value="dnd">Ne pas déranger</option><option value="invisible">Invisible</option></select>
