@@ -14,6 +14,7 @@ from agora_api.database import get_db
 from agora_api.models import (
     ModerationAction,
     ModerationAuditLog,
+    ModerationNotification,
     PlatformRole,
     Report,
     ReportEvidence,
@@ -155,6 +156,23 @@ async def create_report(
         sha256=hashlib.sha256(data).hexdigest(),
     )
     db.add_all([report, evidence])
+    staff_ids = set(
+        db.scalars(
+            select(PlatformRole.user_id).where(
+                PlatformRole.role.in_(STAFF_ROLES)
+            )
+        ).all()
+    )
+    db.add_all(
+        [
+            ModerationNotification(
+                id=uuid4(),
+                recipient_user_id=staff_id,
+                report_id=report.id,
+            )
+            for staff_id in staff_ids
+        ]
+    )
     db.add(
         ModerationAuditLog(
             id=uuid4(),
@@ -242,6 +260,49 @@ def download_report_evidence(
             "Content-Security-Policy": "default-src 'none'; sandbox",
         },
     )
+
+
+@router.get("/moderation/notifications")
+def list_moderation_notifications(
+    user: User = USER_DEPENDENCY,
+    db: Session = DB_DEPENDENCY,
+) -> list[dict[str, str]]:
+    _require_staff(user, db)
+    notifications = db.scalars(
+        select(ModerationNotification)
+        .where(ModerationNotification.recipient_user_id == user.id)
+        .order_by(ModerationNotification.created_at.desc())
+        .limit(100)
+    ).all()
+    return [
+        {
+            "id": str(item.id),
+            "report_id": str(item.report_id),
+            "read": str(item.read_at is not None).lower(),
+            "created_at": item.created_at.isoformat(),
+        }
+        for item in notifications
+    ]
+
+
+@router.post("/moderation/notifications/{notification_id}/read")
+def mark_moderation_notification_read(
+    notification_id: UUID,
+    user: User = USER_DEPENDENCY,
+    db: Session = DB_DEPENDENCY,
+) -> dict[str, str]:
+    _require_staff(user, db)
+    notification = db.scalar(
+        select(ModerationNotification).where(
+            ModerationNotification.id == notification_id,
+            ModerationNotification.recipient_user_id == user.id,
+        )
+    )
+    if notification is None:
+        raise HTTPException(status_code=404, detail="Notification introuvable.")
+    notification.read_at = datetime.now(UTC)
+    db.commit()
+    return {"id": str(notification.id), "status": "read"}
 
 
 @router.post("/moderation/reports/{report_id}/decision")
