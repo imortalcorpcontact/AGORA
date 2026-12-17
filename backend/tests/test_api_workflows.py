@@ -171,3 +171,47 @@ def test_suggestions_votes_and_request_to_join(test_client) -> None:
     )
     assert approved.status_code == 200
     assert client.get(f"/api/v1/servers/{server_id}/messages", headers=member_headers).status_code == 200
+
+
+
+def test_founder_bootstrap_creates_exactly_two_protected_founders(test_client, monkeypatch) -> None:
+    client, factory = test_client
+    first_token = create_account(client, factory, "founder1@example.test", "founder_one", verified=False)
+    second_token = create_account(client, factory, "founder2@example.test", "founder_two", verified=False)
+    monkeypatch.setenv("AGORA_SETUP_SECRET", "test-only-founder-bootstrap-secret-123456")
+    initialized = client.post(
+        "/api/v1/setup/founders",
+        headers={"X-Setup-Secret": "test-only-founder-bootstrap-secret-123456"},
+        json={
+            "first_founder_email": "founder1@example.test",
+            "second_founder_email": "founder2@example.test",
+        },
+    )
+    assert initialized.status_code == 201
+    assert initialized.json()["founders_created"] == 2
+
+    first_profile = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {first_token}"})
+    second_profile = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {second_token}"})
+    assert first_profile.json()["verification_status"] == "verified"
+    assert second_profile.json()["verification_status"] == "verified"
+    assert first_profile.json()["platform_roles"] == ["founder"]
+    assert second_profile.json()["platform_roles"] == ["founder"]
+
+    with factory() as db:
+        second = db.scalar(select(User).where(User.email == "founder2@example.test"))
+        assert second is not None
+        second_id = str(second.id)
+    protected = client.delete(
+        f"/api/v1/admin/roles/{second_id}/founder",
+        headers={"Authorization": f"Bearer {first_token}"},
+    )
+    assert protected.status_code == 403
+    duplicate_setup = client.post(
+        "/api/v1/setup/founders",
+        headers={"X-Setup-Secret": "test-only-founder-bootstrap-secret-123456"},
+        json={
+            "first_founder_email": "founder1@example.test",
+            "second_founder_email": "founder2@example.test",
+        },
+    )
+    assert duplicate_setup.status_code == 409
