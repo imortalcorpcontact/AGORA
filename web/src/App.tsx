@@ -35,6 +35,8 @@ async function request<T>(path: string, token?: string, init?: RequestInit): Pro
 
 export default function App() {
   const [token, setToken] = useState(() => sessionStorage.getItem("agora-token") ?? "");
+  const [theme, setTheme] = useState<"dark" | "light">(() => (localStorage.getItem("agora-theme") as "dark" | "light") || "dark");
+  useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem("agora-theme", theme); }, [theme]);
   const [user, setUser] = useState<User | null>(null);
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
@@ -302,7 +304,6 @@ export default function App() {
             <label htmlFor="account-type">Type de compte</label>
             <select id="account-type" value={accountType} onChange={(e) => setAccountType(e.target.value)}>
               <option value="student">Élève / étudiant</option>
-              <option value="teacher">Professeur</option>
             </select>
           </>}
           <label htmlFor="email">Adresse e-mail</label>
@@ -355,7 +356,7 @@ export default function App() {
     </nav></aside><ModerationQueue token={token} /></main>;
   }
 
-  return <main className="shell">
+  return <main className={`shell theme-${theme}`}>
     <aside className="rail"><div className="brand-mark">A</div><nav>
       <button className={page === "directory" ? "active" : ""} onClick={() => setPage("directory")}>Annuaire</button>
       <button className={page === "servers" ? "active" : ""} onClick={() => setPage("servers")}>Mes serveurs</button>
@@ -371,7 +372,7 @@ export default function App() {
       <button onClick={logout}>Déconnexion</button>
     </nav><small>AGORA · {user.handle}</small></aside>
     <section className="content">
-      <header><span>ESPACE COMMUNAUTAIRE</span><span className="status">● {user.username}</span><RealtimeNotifications token={token}/></header>
+      <header className="topbar"><div><span className="topbar-kicker">ESPACE COMMUNAUTAIRE</span><strong className="topbar-greeting">Bonjour, {user.username}</strong></div><div className="topbar-actions"><button className="theme-toggle" type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Activer le thème clair" : "Activer le thème sombre"}>{theme === "dark" ? "☀︎ Thème clair" : "☾ Thème sombre"}</button><span className="status">● En ligne</span><RealtimeNotifications token={token}/></div></header>
       {error && <p className="form-error" role="alert">{error}</p>}
       {notice && <p className="success-note" role="status">{notice}</p>}
       {page === "directory" && <>
