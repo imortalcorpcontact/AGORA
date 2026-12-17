@@ -47,7 +47,7 @@ export default function App() {
   const [newPassword, setNewPassword] = useState("");
   const [username, setUsername] = useState("");
   const [handle, setHandle] = useState("");
-  const [accountType, setAccountType] = useState("student");
+  const [schoolCardFile, setSchoolCardFile] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
@@ -166,12 +166,44 @@ export default function App() {
     setNotice("");
     try {
       if (mode === "register") {
+        if (!schoolCardFile) {
+          throw new Error("Ajoute une photo de ta carte scolaire pour continuer.");
+        }
+        if (schoolCardFile.size > 5 * 1024 * 1024) {
+          throw new Error("La photo doit peser 5 Mo maximum.");
+        }
+
         await request("/auth/register", undefined, {
           method: "POST",
-          body: JSON.stringify({ email, username, handle, account_type: accountType, password }),
+          body: JSON.stringify({
+            email,
+            username,
+            handle,
+            account_type: "student",
+            password,
+          }),
         });
-        setNotice("Compte créé. Il doit être vérifié par l'équipe AGORA avant l'accès à la communauté.");
-        setMode("login");
+
+        const loginResult = await request<{ access_token: string }>("/auth/login", undefined, {
+          method: "POST",
+          body: JSON.stringify({ email, password }),
+        });
+        if (!loginResult.access_token) {
+          throw new Error("Compte créé. Connecte-toi pour envoyer ta carte scolaire.");
+        }
+
+        sessionStorage.setItem("agora-token", loginResult.access_token);
+        setToken(loginResult.access_token);
+
+        const formData = new FormData();
+        formData.append("file", schoolCardFile);
+        await request("/auth/school-card", loginResult.access_token, {
+          method: "POST",
+          body: formData,
+        });
+
+        setSchoolCardFile(null);
+        setNotice("Compte créé ! Vérifie ton e-mail ; l'équipe AGORA examinera ensuite ta carte scolaire.");
         return;
       }
       if (challengeToken) {
@@ -319,10 +351,16 @@ export default function App() {
             <input id="username" value={username} onChange={(e) => setUsername(e.target.value)} required minLength={2} maxLength={40} />
             <label htmlFor="handle">Identifiant unique</label>
             <input id="handle" value={handle} onChange={(e) => setHandle(e.target.value)} required minLength={3} maxLength={32} pattern="[A-Za-z0-9_]+" />
-            <label htmlFor="account-type">Type de compte</label>
-            <select id="account-type" value={accountType} onChange={(e) => setAccountType(e.target.value)}>
-              <option value="student">Élève / étudiant</option>
-            </select>
+            <p className="muted">AGORA est réservée aux élèves et étudiants.</p>
+            <label htmlFor="school-card">Photo de ta carte scolaire</label>
+            <input
+              id="school-card"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(event) => setSchoolCardFile(event.target.files?.[0] ?? null)}
+              required
+            />
+            <small>JPEG, PNG ou WebP · 5 Mo maximum. Masque les informations inutiles avant l'envoi.</small>
           </>}
           <label htmlFor="email">Adresse e-mail</label>
           <input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -352,11 +390,51 @@ export default function App() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Envoi impossible."); }
   }
 
+  async function submitSchoolCard(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!schoolCardFile) {
+      setError("Sélectionne une photo de ta carte scolaire.");
+      return;
+    }
+    if (schoolCardFile.size > 5 * 1024 * 1024) {
+      setError("La photo doit peser 5 Mo maximum.");
+      return;
+    }
+
+    setError("");
+    setNotice("");
+    const formData = new FormData();
+    formData.append("file", schoolCardFile);
+    try {
+      await request("/auth/school-card", token, {
+        method: "POST",
+        body: formData,
+      });
+      setSchoolCardFile(null);
+      setNotice("Carte scolaire envoyée. Elle sera supprimée après la décision de vérification.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Envoi de la carte impossible.");
+    }
+  }
+
   if (user.verification_status !== "verified") {
     return <main className="auth-shell"><section className="auth-panel support-panel">
       <div className="brand-mark">A</div><p className="eyebrow">VÉRIFICATION DU COMPTE</p>
       <h1>Assistance AGORA</h1>
-      <p className="muted">Ton compte est en attente de vérification. Tu peux contacter l'équipe ici. Les autres espaces restent verrouillés jusque-là.</p>
+      <p className="muted">Ton compte est en attente de vérification. Envoie ta carte scolaire pour confirmer ton statut d'élève. Les autres espaces restent verrouillés jusque-là.</p>
+      <form className="support-composer" onSubmit={submitSchoolCard}>
+        <label htmlFor="pending-school-card">Carte scolaire (JPEG, PNG ou WebP · 5 Mo maximum)</label>
+        <input
+          id="pending-school-card"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={(event) => setSchoolCardFile(event.target.files?.[0] ?? null)}
+          required
+        />
+        <button type="submit">Envoyer la carte scolaire</button>
+      </form>
+      <small>La carte est privée, consultable uniquement par les administrateurs et supprimée après leur décision. Masque ton adresse, ta date de naissance, ton numéro d'élève et les codes-barres si ces éléments ne sont pas nécessaires.</small>
+      {notice && <p className="success-note" role="status">{notice}</p>}
       <div className="support-chat">{supportMessages.map((message) => <article key={message.id}><small>{message.sender_user_id === user.id ? "Toi" : "Équipe AGORA"}</small><p>{message.body}</p></article>)}</div>
       <button className="text-button" onClick={async()=>{try{await request("/auth/resend-verification",token,{method:"POST"});setNotice("Un nouvel e-mail de vérification a été demandé.");}catch(cause){setError(cause instanceof Error?cause.message:"Envoi impossible.");}}}>Renvoyer l'e-mail de vérification</button>
       <form className="support-composer" onSubmit={sendSupportMessage}><textarea value={supportText} onChange={(e) => setSupportText(e.target.value)} placeholder="Écrire à l'assistance…" maxLength={4000} required /><button type="submit">Envoyer</button></form>
