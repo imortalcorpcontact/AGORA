@@ -166,7 +166,7 @@ def request_password_reset(payload: EmailInput, db: Session = DB):
 def confirm_password_reset(payload: ResetInput, db: Session = DB):
     digest = hashlib.sha256(payload.token.encode()).hexdigest()
     action = db.scalar(select(EmailAction).where(EmailAction.token_hash == digest, EmailAction.action == "reset"))
-    if action is None or action.used_at is not None or action.expires_at <= datetime.now(UTC):
+    if action is None or action.used_at is not None or _is_expired(action.expires_at):
         raise HTTPException(status_code=400, detail="Lien invalide ou expiré.")
     user = db.get(User, action.user_id)
     if user is None:

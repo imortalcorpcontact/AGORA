@@ -270,7 +270,8 @@ def test_profiles_friends_dms_permissions_invites_uploads_and_voice(test_client)
         "file": ("note.txt", b"Fichier prive", "text/plain"),
     }, params={"direct_message_id": dm.json()["id"]})
     assert dm_file.status_code == 201
-    dm_history = client.get(f"/api/v1/dm/{friend_id}/messages", headers=friend).json()
+    owner_id = client.get("/api/v1/auth/me", headers=owner).json()["id"]
+    dm_history = client.get(f"/api/v1/dm/{owner_id}/messages", headers=friend).json()
     assert dm_history[0]["content"] == "Salut en privé"
     assert dm_history[0]["attachments"][0]["filename"] == "note.txt"
     assert client.get(dm_file.json()["url"], headers=friend).status_code == 200
