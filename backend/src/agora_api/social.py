@@ -80,7 +80,7 @@ class InviteInput(BaseModel):
 
 
 class PermissionInput(BaseModel):
-    role: str = Field(pattern="^(member|moderator|guest|teacher)$")
+    role: str = Field(pattern="^(member|moderator|guest)$")
     permission: str = Field(pattern="^(view_channels|read_messages|send_messages|upload_files|manage_messages|manage_channels|manage_roles|invite_members|kick_members|join_voice|manage_voice)$")
     allowed: bool
 
@@ -355,7 +355,7 @@ def list_server_members(server_id: UUID, user: User = VERIFIED, db: Session = DB
 
 @router.put("/servers/{server_id}/members/{member_id}/role")
 def set_server_member_role(server_id: UUID, member_id: UUID, role: str, user: User = VERIFIED, db: Session = DB):
-    if role not in {"member", "moderator", "guest", "teacher", "admin"}:
+    if role not in {"member", "moderator", "guest", "admin"}:
         raise HTTPException(status_code=422, detail="Rôle invalide.")
     if member_role(server_id, user.id, db) != "owner":
         raise HTTPException(status_code=403, detail="Seul le propriétaire peut gérer les rôles.")
