@@ -21,10 +21,11 @@ async function api<T>(path: string, token: string, init?: RequestInit): Promise<
 type Person = { id: string; username: string; handle: string };
 type ChatMessage = { id: string; sender_id: string; content: string; created_at: string; attachments?: {id:string;filename:string;url:string}[] };
 
-export function ProfileFriends({ token, user, mode }: { token: string; user: Person; mode: "profile" | "friends" }) {
+export function ProfileFriends({ token, user, mode }: { token: string; user: Person; mode: "profile" | "friends" | "messages" }) {
   const [profile, setProfile] = useState({ username: user.username, bio: "", status: "online", theme: "system", pronouns: "" });
   const [avatarUrl,setAvatarUrl]=useState("");const [bannerUrl,setBannerUrl]=useState("");
   const [friends, setFriends] = useState<Person[]>([]);
+  const [conversationIds, setConversationIds] = useState<string[]>([]);
   const [requests, setRequests] = useState<{ id: string; handle: string }[]>([]);
   const [handle, setHandle] = useState("");
   const [message, setMessage] = useState("");
@@ -37,6 +38,8 @@ export function ProfileFriends({ token, user, mode }: { token: string; user: Per
   async function refreshFriends() {
     const [f, r] = await Promise.all([api<Person[]>("/friends", token), api<typeof requests>("/friends/requests", token)]);
     setFriends(f); setRequests(r);
+    const conversations = await api<{id:string;other_user_id:string}[]>("/dm", token);
+    setConversationIds(conversations.map(item => item.other_user_id));
   }
   useEffect(() => {
     void Promise.all([
@@ -81,7 +84,7 @@ export function ProfileFriends({ token, user, mode }: { token: string; user: Per
   }
 
   return <section className="community-hub">
-    <div className="intro"><p>{mode === "profile" ? "TON COMPTE" : "TA COMMUNAUTÉ"}</p><h1>{mode === "profile" ? "Mon profil" : "Amis et messages"}</h1><label>{mode === "profile" ? "Personnalise ton identité et la présentation de ton profil." : "Gère tes amitiés et retrouve tes conversations privées."}</label></div>
+    <div className="intro"><p>{mode === "profile" ? "TON COMPTE" : mode === "messages" ? "MESSAGERIE PRIVÉE" : "TA COMMUNAUTÉ"}</p><h1>{mode === "profile" ? "Mon profil" : mode === "messages" ? "Messages" : "Mes amis"}</h1><label>{mode === "profile" ? "Personnalise ton identité et la présentation de ton profil." : mode === "messages" ? "Retrouve toutes tes conversations privées et contacte tes amis." : "Gère tes amitiés et tes demandes de contact."}</label></div>
     {error && <p className="form-error">{error}</p>}{message && <p className="success-note">{message}</p>}
     {mode === "profile" && <form className="feature-panel profile-editor" onSubmit={saveProfile}>
       <h2>Informations du profil</h2>
@@ -96,6 +99,17 @@ export function ProfileFriends({ token, user, mode }: { token: string; user: Per
       <label>Thème du profil</label><select value={profile.theme} onChange={e => setProfile({...profile,theme:e.target.value})}><option value="system">Système</option><option value="dark">Sombre</option><option value="light">Clair</option></select>
       <button type="submit">Enregistrer le profil</button>
     </form>}
+    {mode === "messages" && <div className="messages-page-grid">
+      <section className="feature-panel"><h2>Conversations</h2>
+        {conversationIds.length === 0 && <p className="quiet">Aucune conversation pour le moment. Choisis un ami pour commencer à discuter.</p>}
+        {friends.filter(friend=>conversationIds.includes(friend.id)).map(friend=><div className="friend-row" key={friend.id}><button className="friend-select" onClick={()=>setSelected(friend.id)}><span>{friend.username} · @{friend.handle}</span><small>Ouvrir la conversation</small></button></div>)}
+      </section>
+      <section className="feature-panel"><h2>Mes amis · {friends.length}</h2>
+        {friends.length===0 && <p className="quiet">Tu n'as pas encore d'amis. Tu pourras les retrouver ici après les avoir ajoutés.</p>}
+        {friends.map(friend=><div className="friend-row" key={friend.id}><button className="friend-select" onClick={()=>setSelected(friend.id)}><span>{friend.username} · @{friend.handle}</span><small>{conversationIds.includes(friend.id)?"Conversation existante":"Démarrer une conversation"}</small></button></div>)}
+      </section>
+      {selected && <section className="feature-panel dm-panel messages-conversation"><h2>Conversation avec {friends.find(friend=>friend.id===selected)?.username ?? "ton ami"}</h2><div className="dm-history">{messages.map(item=><article key={item.id} className={item.sender_id===user.id?"mine":""}><p>{item.content}</p>{item.attachments?.map(attachment=><button key={attachment.id} className="attachment-link" onClick={()=>void downloadProtectedFile(token,attachment.url,attachment.filename).catch(cause=>setError(cause instanceof Error?cause.message:"Téléchargement impossible."))}>{attachment.filename}</button>)}<small>{new Date(item.created_at).toLocaleString("fr-FR")}</small></article>)}</div><form className="inline-form" onSubmit={sendDm}><input value={dmText} onChange={e=>setDmText(e.target.value)} placeholder="Écrire un message privé…" maxLength={10000}/><input type="file" onChange={e=>setDmFile(e.target.files?.[0]??null)}/><button>Envoyer</button></form></section>}
+    </div>}
     {mode === "friends" && <>
       <section className="feature-panel"><h2>Mes amis · {friends.length}</h2>
         <form className="inline-form" onSubmit={addFriend}><input placeholder="Identifiant, ex. alex_42" value={handle} onChange={e=>setHandle(e.target.value)} required/><button>Ajouter</button></form>
