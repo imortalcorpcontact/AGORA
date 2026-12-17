@@ -75,7 +75,7 @@ def current_user(authorization: str | None = Header(default=None), db: Session =
     if row is None:
         raise HTTPException(status_code=401, detail="Session invalide ou expirée.")
     user = row[1]
-    if user.account_type == "teacher":
+    if user.account_type != "student":
         raise HTTPException(status_code=403, detail="AGORA est réservée aux élèves et étudiants.")
     return user
 
@@ -216,7 +216,7 @@ def login(payload: LoginInput, db: Session = DB) -> dict[str, str]:
     user = db.scalar(select(User).where(User.email == payload.email.strip().lower()))
     if user is None or not _verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Identifiants incorrects.")
-    if user.account_type == "teacher":
+    if user.account_type != "student":
         raise HTTPException(status_code=403, detail="AGORA est réservée aux élèves et étudiants.")
     if user.verification_status == "rejected":
         raise HTTPException(status_code=403, detail="La vérification de ce compte a été refusée.")
