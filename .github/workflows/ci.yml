@@ -22,3 +22,16 @@ jobs:
         run: alembic -c alembic.ini upgrade head --sql
       - name: Tests
         run: pytest backend/tests
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install web dependencies
+        working-directory: web
+        run: npm install
+      - name: Build web client
+        working-directory: web
+        run: npm run build
