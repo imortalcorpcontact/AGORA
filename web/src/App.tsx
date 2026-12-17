@@ -78,9 +78,10 @@ export default function App() {
 
   useEffect(() => {
     if (token) {
-      const inviteMatch = window.location.pathname.match(/^\\/invite\\/([^/]+)$/);
-      if (inviteMatch) {
-        void request<{server_id:string}>("/invites/" + inviteMatch[1] + "/accept", token, {method:"POST"})
+      const inviteParts = window.location.pathname.split("/");
+      const inviteCode = inviteParts.length === 3 && inviteParts[1] === "invite" ? inviteParts[2] : "";
+      if (inviteCode) {
+        void request<{server_id:string}>("/invites/" + inviteCode + "/accept", token, {method:"POST"})
           .then(async result => { window.history.replaceState({}, "", "/"); await loadWorkspace(token); setSelectedServer(result.server_id); setPage("servers"); })
           .catch((cause:unknown)=>setError(cause instanceof Error?cause.message:"Invitation invalide."));
       } else {

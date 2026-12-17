@@ -342,7 +342,8 @@ def list_voice_rooms(server_id: UUID, user: User = VERIFIED, db: Session = DB):
 
 
 @router.post("/files", status_code=201)
-async def upload_file(file: UploadFile = File(...), server_id: UUID | None = None,
+async def upload_file(file: UploadFile = File(...),  # noqa: B008
+                      server_id: UUID | None = None,
                       user: User = VERIFIED, db: Session = DB):
     if server_id and not can(server_id, user.id, "upload_files", db):
         raise HTTPException(status_code=403, detail="Permission d'envoi de fichiers manquante.")
