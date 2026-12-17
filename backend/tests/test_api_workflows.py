@@ -1,0 +1,156 @@
+from collections.abc import Generator
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from agora_api.auth import _password_hash
+from agora_api.database import get_db
+from agora_api.main import app
+from agora_api.models import Base, PlatformRole, User
+from agora_api.settings import settings
+
+
+@pytest.fixture()
+def test_client(tmp_path, monkeypatch) -> Generator[tuple[TestClient, sessionmaker[Session]], None, None]:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+    def override_db():
+        db = factory()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_db
+    monkeypatch.setattr(settings, "report_evidence_dir", tmp_path / "evidence")
+    with TestClient(app) as client:
+        yield client, factory
+    app.dependency_overrides.clear()
+    Base.metadata.drop_all(engine)
+    engine.dispose()
+
+
+def create_account(client: TestClient, factory: sessionmaker[Session], email: str, handle: str, verified: bool = True) -> str:
+    response = client.post("/api/v1/auth/register", json={
+        "email": email,
+        "username": handle,
+        "handle": handle,
+        "account_type": "student",
+        "password": "Strong-Test-Password-123",
+    })
+    assert response.status_code == 201
+    user_id = response.json()["id"]
+    if verified:
+        with factory() as db:
+            user = db.get(User, user_id)
+            assert user is not None
+            user.verification_status = "verified"
+            db.commit()
+    login = client.post("/api/v1/auth/login", json={
+        "email": email,
+        "password": "Strong-Test-Password-123",
+    })
+    assert login.status_code == 200
+    return login.json()["access_token"]
+
+
+def test_pending_user_can_only_use_support(test_client) -> None:
+    client, factory = test_client
+    token = create_account(client, factory, "pending@example.test", "pending_user", verified=False)
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.get("/api/v1/servers", headers=headers).status_code == 403
+    sent = client.post("/api/v1/support/messages", headers=headers, json={"body": "Bonjour, je souhaite faire vérifier mon compte."})
+    assert sent.status_code == 201
+    history = client.get("/api/v1/support/messages", headers=headers)
+    assert history.status_code == 200
+    assert history.json()[0]["body"].startswith("Bonjour")
+
+
+def test_report_requires_screenshot_and_admin_sanction_is_enforced(test_client) -> None:
+    client, factory = test_client
+    owner_token = create_account(client, factory, "owner@example.test", "owner_user")
+    reporter_token = create_account(client, factory, "reporter@example.test", "reporter_user")
+    admin_token = create_account(client, factory, "admin@example.test", "admin_user")
+    with factory() as db:
+        admin = db.scalar(select(User).where(User.email == "admin@example.test"))
+        assert admin is not None
+        db.add(PlatformRole(user_id=admin.id, role="admin"))
+        db.commit()
+
+    owner_headers = {"Authorization": f"Bearer {owner_token}"}
+    reporter_headers = {"Authorization": f"Bearer {reporter_token}"}
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+
+    created_server = client.post("/api/v1/servers", headers=owner_headers, json={
+        "name": "Serveur de test", "description": "Test", "visibility": "public",
+    })
+    assert created_server.status_code == 201
+    server_id = created_server.json()["id"]
+    assert client.post(f"/api/v1/servers/{server_id}/join", headers=reporter_headers).status_code == 200
+
+    sent_message = client.post(f"/api/v1/servers/{server_id}/messages", headers=owner_headers, json={"content": "Message à signaler"})
+    assert sent_message.status_code == 201
+    message_id = sent_message.json()["id"]
+
+    no_capture = client.post("/api/v1/reports", headers=reporter_headers, data={
+        "message_id": message_id, "reason": "harassment",
+    })
+    assert no_capture.status_code == 422
+
+    report = client.post("/api/v1/reports", headers=reporter_headers, data={
+        "message_id": message_id, "reason": "harassment", "description": "Message problématique.",
+    }, files={"screenshot": ("capture.png", b"\x89PNG\r\n\x1a\ncontent", "image/png")})
+    assert report.status_code == 201
+    queue = client.get("/api/v1/moderation/reports", headers=admin_headers)
+    assert queue.status_code == 200
+    report_id = report.json()["id"]
+
+    decision = client.post(f"/api/v1/moderation/reports/{report_id}/decision", headers=admin_headers, data={
+        "decision": "temporary_ban", "reason": "Violation confirmée après examen.", "duration_hours": "1",
+    })
+    assert decision.status_code == 200
+    assert client.get("/api/v1/servers", headers=reporter_headers).status_code == 403
+
+
+def test_suggestions_votes_and_request_to_join(test_client) -> None:
+    client, factory = test_client
+    owner_token = create_account(client, factory, "joinowner@example.test", "join_owner")
+    member_token = create_account(client, factory, "joinmember@example.test", "join_member")
+    owner_headers = {"Authorization": f"Bearer {owner_token}"}
+    member_headers = {"Authorization": f"Bearer {member_token}"}
+
+    suggestion = client.post("/api/v1/suggestions", headers=member_headers, json={
+        "title": "Ajouter une matière", "category": "subject",
+        "description": "Ajouter une catégorie de matière à l'annuaire.",
+    })
+    assert suggestion.status_code == 201
+    suggestion_id = suggestion.json()["id"]
+    vote = client.post(f"/api/v1/suggestions/{suggestion_id}/vote", headers=member_headers)
+    assert vote.status_code == 200
+    assert vote.json()["votes"] == 1
+
+    server = client.post("/api/v1/servers", headers=owner_headers, json={
+        "name": "Serveur sur demande", "description": "", "visibility": "request",
+    })
+    server_id = server.json()["id"]
+    join = client.post(f"/api/v1/servers/{server_id}/join", headers=member_headers)
+    assert join.status_code == 200
+    assert join.json()["request_pending"] is True
+    requests = client.get(f"/api/v1/servers/{server_id}/join-requests", headers=owner_headers)
+    assert requests.status_code == 200
+    request_id = requests.json()[0]["id"]
+    approved = client.post(
+        f"/api/v1/servers/{server_id}/join-requests/{request_id}?decision=approve",
+        headers=owner_headers,
+    )
+    assert approved.status_code == 200
+    assert client.get(f"/api/v1/servers/{server_id}/messages", headers=member_headers).status_code == 200

@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora_api.database import get_db
-from agora_api.models import PlatformRole, User, UserSession
+from agora_api.models import PlatformRole, User, UserSanction, UserSession
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 DB = Depends(get_db)
@@ -69,9 +69,18 @@ def current_user(authorization: str | None = Header(default=None), db: Session =
 CURRENT_USER_DEPENDENCY = Depends(current_user)
 
 
-def require_verified(user: User = CURRENT_USER_DEPENDENCY) -> User:
+def require_verified(user: User = CURRENT_USER_DEPENDENCY, db: Session = DB) -> User:
     if user.verification_status != "verified":
         raise HTTPException(status_code=403, detail="Compte en attente de vérification.")
+    now = datetime.now(UTC)
+    active_ban = db.scalar(select(UserSanction.id).where(
+        UserSanction.target_user_id == user.id,
+        UserSanction.sanction_type.in_({"temporary_ban", "permanent_ban"}),
+        UserSanction.revoked_at.is_(None),
+        (UserSanction.expires_at.is_(None)) | (UserSanction.expires_at > now),
+    ))
+    if active_ban is not None:
+        raise HTTPException(status_code=403, detail="Ton compte est suspendu. Contacte l'assistance AGORA.")
     return user
 
 
