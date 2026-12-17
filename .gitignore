@@ -10,6 +10,12 @@ venv/
 .coverage
 htmlcov/
 
+# Private runtime data
+var/private/
+backend/var/private/
+*.sqlite
+*.sqlite3
+
 # Environment and secrets
 .env
 .env.*
