@@ -7,10 +7,12 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora_api.database import get_db
+from agora_api.settings import settings
 from agora_api.models import (
     ModerationAction,
     ModerationAuditLog,
@@ -125,7 +127,7 @@ async def create_report(
             detail="Format refusé. Utilisez une capture PNG, JPEG ou WebP.",
         )
 
-    evidence_root = Path("var/private/report-evidence").resolve()
+    evidence_root = settings.report_evidence_dir.resolve()
     evidence_root.mkdir(parents=True, exist_ok=True)
     evidence_id = uuid4()
     storage_name = f"{secrets.token_hex(24)}{'.png' if detected_type == 'image/png' else '.jpg' if detected_type == 'image/jpeg' else '.webp'}"
@@ -210,6 +212,32 @@ def get_report_evidence(
         "sha256": evidence.sha256,
         "download_path": f"/api/v1/moderation/evidence/{evidence.id}",
     }
+
+
+@router.get("/moderation/evidence/{evidence_id}")
+def download_report_evidence(
+    evidence_id: UUID,
+    user: User = Depends(_current_user),
+    db: Session = Depends(get_db),
+) -> FileResponse:
+    _require_staff(user, db)
+    evidence = db.get(ReportEvidence, evidence_id)
+    if evidence is None:
+        raise HTTPException(status_code=404, detail="Preuve introuvable.")
+    root = settings.report_evidence_dir.resolve()
+    file_path = (root / evidence.storage_key).resolve()
+    if file_path.parent != root or not file_path.is_file():
+        raise HTTPException(status_code=404, detail="Preuve indisponible.")
+    return FileResponse(
+        file_path,
+        media_type=evidence.mime_type,
+        filename=f"preuve-{evidence.id}",
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+        },
+    )
 
 
 @router.post("/moderation/reports/{report_id}/decision")
