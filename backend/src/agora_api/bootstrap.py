@@ -45,6 +45,36 @@ def initialize_founders(payload: FounderSetup, x_setup_secret: str | None = Head
     return {"founders_created": 2, "message": "Les deux comptes fondateurs sont initialisés."}
 
 
+class FirstFounderSetup(BaseModel):
+    email: str = Field(min_length=5, max_length=320)
+
+
+@router.post("/first-founder", status_code=201)
+def initialize_first_founder(
+    payload: FirstFounderSetup,
+    x_setup_secret: str | None = Header(default=None),
+    db: Session = DB,
+):
+    """One-time bootstrap for the first founder; leaves the second founder untouched."""
+    configured_secret = settings.setup_secret
+    if len(configured_secret) < 32:
+        raise HTTPException(status_code=503, detail="Initialisation désactivée : AGORA_SETUP_SECRET doit contenir au moins 32 caractères.")
+    if not x_setup_secret or not secrets.compare_digest(x_setup_secret, configured_secret):
+        raise HTTPException(status_code=403, detail="Clé d'initialisation invalide.")
+    count = db.scalar(select(func.count()).select_from(PlatformRole).where(PlatformRole.role == "founder")) or 0
+    if count:
+        raise HTTPException(status_code=409, detail="Un compte fondateur est déjà initialisé.")
+    email = payload.email.strip().lower()
+    founder = db.scalar(select(User).where(func.lower(User.email) == email))
+    if founder is None:
+        raise HTTPException(status_code=404, detail="Compte introuvable. Crée d'abord le compte indiqué.")
+    if founder.email_verified_at is None or founder.verification_status != "verified":
+        raise HTTPException(status_code=409, detail="Le compte doit avoir une adresse e-mail vérifiée et un statut vérifié.")
+    db.add(PlatformRole(user_id=founder.id, role="founder"))
+    db.commit()
+    return {"founders_created": 1, "message": "Le premier compte fondateur est initialisé.", "email": founder.email}
+
+
 @router.get("/founders/status")
 def founder_status(db: Session = DB):
     count = db.scalar(select(func.count()).select_from(PlatformRole).where(PlatformRole.role == "founder")) or 0
