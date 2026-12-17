@@ -1,6 +1,6 @@
 """Add server directory category and tags metadata."""
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0009_server_directory_metadata"
 down_revision = "0008_single_use_login_challenges"
