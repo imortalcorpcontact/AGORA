@@ -142,7 +142,8 @@ function VoiceRoom({token,room}:{token:string;room:{id:string;name:string}}){
   async function connect(){
     try{
       const ticket=await api<{ticket:string}>("/realtime/ticket",token,{method:"POST"});
-      const ice=await api<{ice_servers:RTCIceServer[]}>("/voice/ice-config",token);\n      const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});local.current=stream;
+      const ice=await api<{ice_servers:RTCIceServer[]}>("/voice/ice-config",token);
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});local.current=stream;
       const wsBase=API.replace(/^http/,"ws");
       const ws=new WebSocket(`${wsBase}/api/v1/realtime/voice/${room.id}?ticket=${encodeURIComponent(ticket.ticket)}`);
       socket.current=ws;
