@@ -324,7 +324,10 @@ def accept_invite(code: str, user: User = VERIFIED, db: Session = DB):
     digest = hashlib.sha256(code.encode()).hexdigest()
     invite = db.scalar(select(ServerInvite).where(ServerInvite.token_hash == digest))
     now = datetime.now(UTC)
-    if invite is None or (invite.expires_at and invite.expires_at <= now) or (invite.max_uses is not None and invite.uses >= invite.max_uses):
+    expiry = invite.expires_at if invite is not None else None
+    if expiry is not None and expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=UTC)
+    if invite is None or (expiry and expiry <= now) or (invite.max_uses is not None and invite.uses >= invite.max_uses):
         raise HTTPException(status_code=404, detail="Invitation invalide ou expirée.")
     if db.get(ServerMember, (invite.server_id, user.id)) is None:
         db.add(ServerMember(server_id=invite.server_id, user_id=user.id, role="member"))
