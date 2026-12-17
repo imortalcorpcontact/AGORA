@@ -181,7 +181,7 @@ function VoiceRoom({token,room}:{token:string;room:{id:string;name:string}}){
       const ticket=await api<{ticket:string}>("/realtime/ticket",token,{method:"POST"});
       const ice=await api<{ice_servers:RTCIceServer[]}>("/voice/ice-config",token);
       const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});local.current=stream;
-      const wsBase=API.replace(/^http/,"ws");
+      const wsBase=window.location.origin.replace(/^http/,"ws");
       const ws=new WebSocket(`${wsBase}/api/v1/realtime/voice/${room.id}?ticket=${encodeURIComponent(ticket.ticket)}`);
       socket.current=ws;
       const send=(data:unknown)=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(data));};
@@ -219,7 +219,7 @@ export function RealtimeNotifications({token}:{token:string}){
       try{
         const response=await api<{ticket:string}>("/realtime/ticket",token,{method:"POST"});
         if(!active)return;
-        const wsBase=API.replace(/^http/,"ws");
+        const wsBase=window.location.origin.replace(/^http/,"ws");
         socket=new WebSocket(`${wsBase}/api/v1/realtime/notifications?ticket=${encodeURIComponent(response.ticket)}`);
         socket.onmessage=event=>{
           const data=JSON.parse(event.data) as {items:{id:string;title:string;body:string;created_at:string}[]};
