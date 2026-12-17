@@ -1,10 +1,10 @@
-from collections.abc import Generator
 import base64
+from collections.abc import Generator
 from datetime import UTC, datetime
 
-import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
+import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
