@@ -16,7 +16,7 @@ npx cap add android
 npm run sync
 npm run open
 ```
-Après la première création du dossier natif, les synchronisations suivantes utilisent `npm run sync`.
+Après la première création du dossier natif, `npm run sync` synchronise le Web et ajoute les permissions micro/réseau/notifications au manifeste Android.
 
 Avant de compiler, configure `VITE_API_URL` dans `web/.env.production` vers l'API AGORA en HTTPS. Les permissions micro et notifications doivent être vérifiées dans Android Studio. Les appels vocaux nécessitent une configuration STUN/TURN adaptée aux réseaux mobiles.
 
