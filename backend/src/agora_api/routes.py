@@ -3,6 +3,13 @@ from fastapi import APIRouter
 router = APIRouter()
 
 
+@router.get("/directory/categories", tags=["directory"])
+def directory_categories() -> dict[str, list[dict[str, object]]]:
+    from agora_api.categories import CATEGORIES
+
+    return {"categories": CATEGORIES}
+
+
 @router.get("/status", tags=["meta"])
 def api_status() -> dict[str, str]:
     return {
