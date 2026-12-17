@@ -25,6 +25,7 @@ export function ProfileFriends({ token, user }: { token: string; user: Person })
   const [selected, setSelected] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [dmText, setDmText] = useState("");
+  const [dmFile, setDmFile] = useState<File | null>(null);
 
   async function refreshFriends() {
     const [f, r] = await Promise.all([api<Person[]>("/friends", token), api<typeof requests>("/friends/requests", token)]);
@@ -64,7 +65,11 @@ export function ProfileFriends({ token, user }: { token: string; user: Person })
   }
   async function sendDm(event: FormEvent) {
     event.preventDefault(); if (!selected || !dmText.trim()) return;
-    try { await api(`/dm/${selected}/messages`, token, { method: "POST", body: JSON.stringify({ content: dmText }) }); setDmText(""); setMessages(await api(`/dm/${selected}/messages`, token)); }
+    try {
+      const sent = await api<{id:string}>(`/dm/${selected}/messages`, token, { method: "POST", body: JSON.stringify({ content: dmText || (dmFile ? "Pièce jointe" : "") }) });
+      if(dmFile){const form=new FormData();form.append("file",dmFile);await api(`/files?direct_message_id=${sent.id}`,token,{method:"POST",body:form});}
+      setDmText("");setDmFile(null);setMessages(await api(`/dm/${selected}/messages`, token));
+    }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Envoi impossible."); }
   }
 
@@ -88,7 +93,7 @@ export function ProfileFriends({ token, user }: { token: string; user: Person })
         {friends.map(f=><button className="friend-row friend-select" key={f.id} onClick={()=>setSelected(f.id)}><span>{f.username} · @{f.handle}</span><small>{selected===f.id?"Conversation ouverte":"Message privé"}</small></button>)}
       </section>
     </div>
-    {selected && <section className="feature-panel dm-panel"><h2>Messages privés</h2><div className="dm-history">{messages.map(m=><article key={m.id} className={m.sender_id===user.id?"mine":""}><p>{m.content}</p><small>{new Date(m.created_at).toLocaleString("fr-FR")}</small></article>)}</div><form className="inline-form" onSubmit={sendDm}><input value={dmText} onChange={e=>setDmText(e.target.value)} placeholder="Écrire un message privé…" maxLength={10000}/><button>Envoyer</button></form></section>}
+    {selected && <section className="feature-panel dm-panel"><h2>Messages privés</h2><div className="dm-history">{messages.map(m=><article key={m.id} className={m.sender_id===user.id?"mine":""}><p>{m.content}</p>{m.attachments?.map((a:{id:string;filename:string;url:string})=><a key={a.id} href={`${API}${a.url}`} target="_blank" rel="noreferrer">{a.filename}</a>)}<small>{new Date(m.created_at).toLocaleString("fr-FR")}</small></article>)}</div><form className="inline-form" onSubmit={sendDm}><input value={dmText} onChange={e=>setDmText(e.target.value)} placeholder="Écrire un message privé…" maxLength={10000}/><input type="file" onChange={e=>setDmFile(e.target.files?.[0]??null)}/><button>Envoyer</button></form></section>}
   </section>;
 }
 

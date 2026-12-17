@@ -45,6 +45,7 @@ export default function App() {
   const [selectedServer, setSelectedServer] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [messageText, setMessageText] = useState("");
+  const [messageFile, setMessageFile] = useState<File | null>(null);
   const [newServerName, setNewServerName] = useState("");
   const [newServerDescription, setNewServerDescription] = useState("");
   const [reportMessage, setReportMessage] = useState<string | null>(null);
@@ -216,10 +217,14 @@ export default function App() {
     if (!selectedServer || !messageText.trim()) return;
     setError("");
     try {
-      await request(`/servers/${selectedServer}/messages`, token, {
-        method: "POST", body: JSON.stringify({ content: messageText }),
+      const sent = await request<{id:string}>(`/servers/${selectedServer}/messages`, token, {
+        method: "POST", body: JSON.stringify({ content: messageText || (messageFile ? "Pièce jointe" : "") }),
       });
-      setMessageText("");
+      if (messageFile) {
+        const form = new FormData(); form.append("file", messageFile);
+        await request(`/files?server_id=${selectedServer}&message_id=${sent.id}`, token, {method:"POST", body:form});
+      }
+      setMessageText(""); setMessageFile(null);
       setMessages(await request<Message[]>(`/servers/${selectedServer}/messages`, token));
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Envoi impossible."); }
   }
@@ -384,7 +389,7 @@ export default function App() {
                 <p>{message.content}</p>
                 {message.author_id !== user.id && <button className="report-link" onClick={() => setReportMessage(message.id)}>Signaler</button>}
               </article>)}</div>
-              <form className="message-composer" onSubmit={sendMessage}><input value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder="Écrire un message…" maxLength={10000} /><button type="submit">Envoyer</button></form>
+              <form className="message-composer" onSubmit={sendMessage}><input value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder="Écrire un message…" maxLength={10000} /><input type="file" onChange={e=>setMessageFile(e.target.files?.[0]??null)}/><button type="submit">Envoyer</button></form>
               <ServerFeatures token={token} serverId={selectedServer}/>
             </> : <p>Sélectionne un serveur dans la liste.</p>}
           </section>
