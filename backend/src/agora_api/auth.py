@@ -3,9 +3,8 @@ from __future__ import annotations
 import hashlib
 import hmac
 import secrets
-from datetime import UTC, datetime, timedelta
 import os
-from pathlib import Path
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
@@ -17,8 +16,8 @@ from agora_api.database import get_db
 from agora_api.settings import settings
 from agora_api.models import (
     LoginChallenge,
-    SchoolCardEvidence,
     PlatformRole,
+    SchoolCardEvidence,
     TwoFactorSecret,
     User,
     UserSanction,
@@ -142,9 +141,9 @@ def register(payload: RegisterInput, db: Session = DB) -> dict[str, str]:
 
 
 def _school_card_image_type(data: bytes) -> str | None:
-    if data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"
-    if data.startswith(b"\\xff\\xd8\\xff"):
+    if data.startswith(b"\xff\xd8\xff"):
         return "image/jpeg"
     if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "image/webp"
@@ -216,6 +215,8 @@ def login(payload: LoginInput, db: Session = DB) -> dict[str, str]:
     user = db.scalar(select(User).where(User.email == payload.email.strip().lower()))
     if user is None or not _verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Identifiants incorrects.")
+    if user.account_type == "teacher":
+        raise HTTPException(status_code=403, detail="AGORA est réservée aux élèves et étudiants.")
     if user.verification_status == "rejected":
         raise HTTPException(status_code=403, detail="La vérification de ce compte a été refusée.")
     two_factor = db.get(TwoFactorSecret, user.id)
