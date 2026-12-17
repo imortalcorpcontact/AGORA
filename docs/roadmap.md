@@ -31,3 +31,33 @@
 ## Avant publication
 
 Finaliser profils, amis, messages privés, voix, notifications, applications Windows/Android, accessibilité, charge, sécurité, conformité et procédures de support.
+
+
+## Mise à jour — socle communautaire et clients
+
+### Implémenté dans la branche `feature/agora-functional-core`
+- Profils : biographie, statut, thème, pronoms, avatar et bannière.
+- Amis : demandes, acceptation/refus, liste, retrait et blocage.
+- Messages privés entre amis, avec pièces jointes.
+- Fichiers dans les messages de serveur, pièces jointes privées DM et images de profil.
+- Invitations serveur limitées par durée et nombre d'utilisations.
+- Permissions par rôle et par serveur, affectation des rôles et expulsion selon permission.
+- Salons vocaux WebRTC pair-à-pair avec signalisation WebSocket.
+- Notifications persistées et flux WebSocket.
+- Vérification d'adresse e-mail, réinitialisation de mot de passe, 2FA TOTP chiffrée.
+- Client PWA, projet Windows Tauri et projet Android Capacitor.
+- Workflow manuel pour construire un installateur Windows et un APK Android à partir d'une URL d'API HTTPS.
+
+### Avant bêta privée
+- Déployer PostgreSQL, API et client sur le Raspberry Pi avec HTTPS.
+- Configurer SMTP réel, clés secrètes, répertoires privés et TURN.
+- Compiler et tester les paquets Windows et Android sur appareils réels.
+- Tester les flux de compte et de modération avec plusieurs comptes de test.
+- Ajouter limitation de débit, scan antivirus, codes de secours 2FA et politique de conservation des fichiers/preuves.
+- Remplacer le relais WebSocket en mémoire par un bus partagé si plusieurs workers API sont utilisés.
+
+### Avant ouverture publique
+- Vérification documentaire adaptée aux mineurs et revue RGPD.
+- Tests de charge et sécurité indépendants.
+- Sauvegardes chiffrées, supervision, alertes et plan de restauration.
+- Pour les salons vocaux à grande échelle, passer du mesh WebRTC à un SFU.
