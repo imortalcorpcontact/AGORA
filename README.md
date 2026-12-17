@@ -101,6 +101,7 @@ La procédure d'initialisation des deux comptes fondateurs est décrite dans la 
 ## Documentation
 
 - [Présentation commerciale et scénario de démonstration](docs/presentation-commerciale.md)
+- [Discours de 3 minutes et guide de démonstration](docs/discours-presentation-3-minutes.md)
 - [Feuille de route](docs/roadmap.md)
 - [Architecture](docs/architecture.md)
 - [Fonctionnalités sociales et sécurité](docs/fonctionnalites-social-securite.md)
