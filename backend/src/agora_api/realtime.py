@@ -1,19 +1,17 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import secrets
 import time
 from collections import defaultdict
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 from agora_api.auth import current_user
 from agora_api.database import get_db, get_session_factory
-from agora_api.models import AppNotification, ServerMember, User, UserSession, VoiceRoom
+from agora_api.models import AppNotification, ServerMember, User, VoiceRoom
 
 router = APIRouter(tags=["realtime"])
 DB = Depends(get_db)
@@ -22,7 +20,7 @@ _voice_peers: dict[str, dict[WebSocket, str]] = defaultdict(dict)
 
 
 @router.post("/realtime/ticket")
-def create_realtime_ticket(user: User = Depends(current_user)):
+def create_realtime_ticket(user: User = Depends(current_user)):  # noqa: B008
     now = time.time()
     for key, (_, expiry) in list(_tickets.items()):
         if expiry < now:

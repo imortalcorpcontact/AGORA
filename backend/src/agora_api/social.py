@@ -1,3 +1,4 @@
+# ruff: noqa: I001
 from __future__ import annotations
 
 import hashlib
@@ -13,11 +14,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from agora_api.auth import current_user, require_verified
+from agora_api.auth import require_verified
 from agora_api.database import get_db
 from agora_api.models import (
     AppNotification, Attachment, DirectConversation, DirectMessage, FriendRequest,
-    Server, ServerInvite, ServerMember, ServerPermission, User, UserProfile, VoiceRoom,
+    ServerInvite, ServerMember, ServerPermission, User, UserProfile, VoiceRoom,
 )
 from agora_api.settings import settings
 
@@ -118,7 +119,7 @@ def update_profile(payload: ProfileInput, user: User = VERIFIED, db: Session = D
 
 
 @router.post("/profiles/me/assets", status_code=201)
-async def upload_profile_asset(kind: str, file: UploadFile = File(...),
+async def upload_profile_asset(kind: str, file: UploadFile = File(...),  # noqa: B008
                                user: User = VERIFIED, db: Session = DB):
     if kind not in {"avatar", "banner"}:
         raise HTTPException(status_code=422, detail="Type d'image invalide.")

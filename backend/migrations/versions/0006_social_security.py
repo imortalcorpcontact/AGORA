@@ -1,3 +1,4 @@
+# ruff: noqa: I001
 """Add social, messaging, realtime, attachment and account security features."""
 from alembic import op
 import sqlalchemy as sa
