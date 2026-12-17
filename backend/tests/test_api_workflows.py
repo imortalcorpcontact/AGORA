@@ -6,7 +6,6 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from agora_api.auth import _password_hash
 from agora_api.database import get_db
 from agora_api.main import app
 from agora_api.models import Base, PlatformRole, User
