@@ -1,4 +1,6 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 router = APIRouter()
 
@@ -21,10 +23,6 @@ def api_status() -> dict[str, str]:
 
 @router.get("/health/ready", tags=["health"])
 def readiness() -> dict[str, str]:
-    from sqlalchemy import text
-    from sqlalchemy.exc import SQLAlchemyError
-    from fastapi import HTTPException
-
     from agora_api.database import get_engine
 
     try:
