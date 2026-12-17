@@ -19,6 +19,19 @@ class RoleChange(BaseModel):
     role: str = Field(pattern=r"^(moderator|admin)$")
 
 
+@router.get("/users/pending")
+def pending_users(actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
+    roles = require_staff(actor, db)
+    if not roles.intersection({"admin", "founder"}):
+        raise HTTPException(status_code=403, detail="Accès réservé aux administrateurs.")
+    users = db.scalars(select(User).where(User.verification_status == "pending").order_by(User.created_at.asc()).limit(200)).all()
+    return [{
+        "id": str(item.id), "email": item.email, "username": item.username,
+        "handle": item.handle, "account_type": item.account_type,
+        "created_at": item.created_at.isoformat(),
+    } for item in users]
+
+
 @router.post("/roles", status_code=201)
 def grant_role(payload: RoleChange, actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
     roles = require_staff(actor, db)

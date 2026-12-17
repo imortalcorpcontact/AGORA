@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { ModerationQueue } from "./components/ModerationQueue";
 import { ReportMessageDialog } from "./components/ReportMessageDialog";
 import { SupportInbox } from "./components/SupportInbox";
+import { VerificationQueue } from "./components/VerificationQueue";
 
 const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
 type User = { id: string; email: string; username: string; handle: string; account_type: string; verification_status: string; platform_roles: string[] };
@@ -42,7 +43,7 @@ export default function App() {
   const [newServerName, setNewServerName] = useState("");
   const [newServerDescription, setNewServerDescription] = useState("");
   const [reportMessage, setReportMessage] = useState<string | null>(null);
-  const [page, setPage] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support">("directory");
+  const [page, setPage] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification">("directory");
   const [supportMessages, setSupportMessages] = useState<{ id: string; sender_user_id: string; body: string; created_at: string }[]>([]);
   const [supportText, setSupportText] = useState("");
   const [suggestions, setSuggestions] = useState<{ id: string; title: string; category: string; description: string; status: string; votes: number; staff_response: string }[]>([]);
@@ -274,6 +275,7 @@ export default function App() {
       {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <>
         <button onClick={() => setPage("moderation")}>Modération</button>
         <button className={page === "support" ? "active" : ""} onClick={() => setPage("support")}>Assistance</button>
+        {user.platform_roles.some((role) => ["admin", "founder"].includes(role)) && <button className={page === "verification" ? "active" : ""} onClick={() => setPage("verification")}>Vérifications</button>}
       </>}
       <button onClick={logout}>Déconnexion</button>
     </nav><small>AGORA · {user.handle}</small></aside>
@@ -312,6 +314,7 @@ export default function App() {
         </div>
       </>}
       {page === "support" && user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <SupportInbox token={token} />}
+      {page === "verification" && user.platform_roles.some((role) => ["admin", "founder"].includes(role)) && <VerificationQueue token={token} />}
       {page === "suggestions" && <>
         <div className="intro"><p>FAIRE ÉVOLUER AGORA</p><h1>Suggestions</h1><label>Propose une matière, une fonctionnalité ou une amélioration.</label></div>
         <form className="suggestion-form" onSubmit={createSuggestion}>
