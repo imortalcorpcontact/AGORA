@@ -242,6 +242,7 @@ def complete_2fa_login(payload: Login2FAInput, db: Session = DB):
             LoginChallenge.expires_at > now,
         )
         .values(used_at=now)
+        .execution_options(synchronize_session=False)
     )
     if consumed.rowcount != 1:
         db.rollback()
