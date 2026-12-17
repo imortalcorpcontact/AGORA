@@ -41,7 +41,13 @@ export default function App() {
   const [newServerName, setNewServerName] = useState("");
   const [newServerDescription, setNewServerDescription] = useState("");
   const [reportMessage, setReportMessage] = useState<string | null>(null);
-  const [page, setPage] = useState<"directory" | "servers" | "moderation">("directory");
+  const [page, setPage] = useState<"directory" | "servers" | "moderation" | "suggestions">("directory");
+  const [supportMessages, setSupportMessages] = useState<{ id: string; sender_user_id: string; body: string; created_at: string }[]>([]);
+  const [supportText, setSupportText] = useState("");
+  const [suggestions, setSuggestions] = useState<{ id: string; title: string; category: string; description: string; status: string; votes: number; staff_response: string }[]>([]);
+  const [suggestionTitle, setSuggestionTitle] = useState("");
+  const [suggestionCategory, setSuggestionCategory] = useState("feature");
+  const [suggestionDescription, setSuggestionDescription] = useState("");
 
   async function loadWorkspace(activeToken: string) {
     const profile = await request<User>("/auth/me", activeToken);
@@ -72,6 +78,20 @@ export default function App() {
       });
     }
   }, [token]);
+
+  useEffect(() => {
+    if (token && user?.verification_status !== "verified") {
+      void request<typeof supportMessages>("/support/messages", token).then(setSupportMessages)
+        .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Assistance indisponible."));
+    }
+  }, [token, user]);
+
+  useEffect(() => {
+    if (token && page === "suggestions" && user?.verification_status === "verified") {
+      void request<typeof suggestions>("/suggestions", token).then(setSuggestions)
+        .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Chargement impossible."));
+    }
+  }, [token, page, user]);
 
   useEffect(() => {
     if (token && selectedServer && user?.verification_status === "verified") {
@@ -156,6 +176,25 @@ export default function App() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Envoi impossible."); }
   }
 
+  async function createSuggestion(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      await request("/suggestions", token, { method: "POST", body: JSON.stringify({
+        title: suggestionTitle, category: suggestionCategory, description: suggestionDescription,
+      }) });
+      setSuggestionTitle("");
+      setSuggestionDescription("");
+      setSuggestions(await request<typeof suggestions>("/suggestions", token));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Envoi impossible."); }
+  }
+
+  async function voteSuggestion(id: string) {
+    try {
+      await request(`/suggestions/${id}/vote`, token, { method: "POST" });
+      setSuggestions(await request<typeof suggestions>("/suggestions", token));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Vote impossible."); }
+  }
+
   if (!token || !user) {
     return <main className="auth-shell">
       <section className="auth-panel">
@@ -191,13 +230,25 @@ export default function App() {
     </main>;
   }
 
+  async function sendSupportMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supportText.trim()) return;
+    try {
+      await request("/support/messages", token, { method: "POST", body: JSON.stringify({ body: supportText }) });
+      setSupportText("");
+      setSupportMessages(await request<typeof supportMessages>("/support/messages", token));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Envoi impossible."); }
+  }
+
   if (user.verification_status !== "verified") {
-    return <main className="auth-shell"><section className="auth-panel">
+    return <main className="auth-shell"><section className="auth-panel support-panel">
       <div className="brand-mark">A</div><p className="eyebrow">VÉRIFICATION DU COMPTE</p>
-      <h1>Bienvenue sur AGORA</h1>
-      <p className="muted">Ton compte est en attente de vérification. Pour protéger la communauté, l'annuaire, les serveurs et les messages restent bloqués jusque-là.</p>
-      <div className="support-placeholder"><strong>Assistance AGORA</strong><p>Le canal d'assistance sera disponible ici. Pour le moment, contacte l'équipe par le moyen indiqué lors de ton inscription.</p></div>
-      <button onClick={logout}>Se déconnecter</button>
+      <h1>Assistance AGORA</h1>
+      <p className="muted">Ton compte est en attente de vérification. Tu peux contacter l'équipe ici. Les autres espaces restent verrouillés jusque-là.</p>
+      <div className="support-chat">{supportMessages.map((message) => <article key={message.id}><small>{message.sender_user_id === user.id ? "Toi" : "Équipe AGORA"}</small><p>{message.body}</p></article>)}</div>
+      <form className="support-composer" onSubmit={sendSupportMessage}><textarea value={supportText} onChange={(e) => setSupportText(e.target.value)} placeholder="Écrire à l'assistance…" maxLength={4000} required /><button type="submit">Envoyer</button></form>
+      {error && <p className="form-error">{error}</p>}
+      <button className="text-button" onClick={logout}>Se déconnecter</button>
     </section></main>;
   }
 
@@ -212,6 +263,7 @@ export default function App() {
     <aside className="rail"><div className="brand-mark">A</div><nav>
       <button className={page === "directory" ? "active" : ""} onClick={() => setPage("directory")}>Annuaire</button>
       <button className={page === "servers" ? "active" : ""} onClick={() => setPage("servers")}>Mes serveurs</button>
+      <button className={page === "suggestions" ? "active" : ""} onClick={() => setPage("suggestions")}>Suggestions</button>
       {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <button onClick={() => setPage("moderation")}>Modération</button>}
       <button onClick={logout}>Déconnexion</button>
     </nav><small>AGORA · {user.handle}</small></aside>
@@ -247,6 +299,24 @@ export default function App() {
             </> : <p>Sélectionne un serveur dans la liste.</p>}
           </section>
         </div>
+      </>}
+      {page === "suggestions" && <>
+        <div className="intro"><p>FAIRE ÉVOLUER AGORA</p><h1>Suggestions</h1><label>Propose une matière, une fonctionnalité ou une amélioration.</label></div>
+        <form className="suggestion-form" onSubmit={createSuggestion}>
+          <input value={suggestionTitle} onChange={(e) => setSuggestionTitle(e.target.value)} placeholder="Titre de la suggestion" required minLength={4} maxLength={120} />
+          <select value={suggestionCategory} onChange={(e) => setSuggestionCategory(e.target.value)}>
+            <option value="subject">Ajouter une matière</option><option value="feature">Nouvelle fonctionnalité</option>
+            <option value="improvement">Amélioration</option><option value="design">Interface / design</option>
+            <option value="bug">Signaler un bug</option><option value="other">Autre</option>
+          </select>
+          <textarea value={suggestionDescription} onChange={(e) => setSuggestionDescription(e.target.value)} placeholder="Décris ta proposition…" required minLength={10} maxLength={4000} />
+          <button type="submit">Envoyer la suggestion</button>
+        </form>
+        <div className="suggestion-list">{suggestions.map((item) => <article key={item.id}>
+          <div><small>{item.category} · {item.status}</small><h2>{item.title}</h2><p>{item.description}</p>
+          {item.staff_response && <p className="muted">Réponse AGORA : {item.staff_response}</p>}</div>
+          <button onClick={() => void voteSuggestion(item.id)}>▲ {item.votes}</button>
+        </article>)}</div>
       </>}
       <footer><span>AGORA — Un lycée. Une communauté.</span><span>AGORA n'est pas affiliée à la Croix-Rouge de Brest et ne représente pas cet organisme.</span></footer>
     </section>
