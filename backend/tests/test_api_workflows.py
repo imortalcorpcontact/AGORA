@@ -135,7 +135,7 @@ def test_report_requires_screenshot_and_admin_sanction_is_enforced(test_client) 
         "decision": "temporary_ban", "reason": "Violation confirmée après examen.", "duration_hours": "1",
     })
     assert decision.status_code == 200
-    assert client.get("/api/v1/servers", headers=reporter_headers).status_code == 403
+    assert client.get("/api/v1/servers", headers=owner_headers).status_code == 403
 
 
 def test_suggestions_votes_and_request_to_join(test_client) -> None:
