@@ -36,9 +36,10 @@ def initialize_founders(payload: FounderSetup, x_setup_secret: str | None = Head
     founders = db.scalars(select(User).where(User.email.in_(emails))).all()
     if len(founders) != 2:
         raise HTTPException(status_code=404, detail="Crée d'abord les deux comptes, puis relance l'initialisation.")
-    if any(founder.verification_status != "verified" for founder in founders):
-        raise HTTPException(status_code=409, detail="Les deux comptes doivent être vérifiés avant l'initialisation.")
+    # This one-time server-secret operation is the offline identity-verification
+    # checkpoint for the two founders. Never expose AGORA_SETUP_SECRET to clients.
     for founder in founders:
+        founder.verification_status = "verified"
         db.add(PlatformRole(user_id=founder.id, role="founder"))
     db.commit()
     return {"founders_created": 2, "message": "Les deux comptes fondateurs sont initialisés."}
