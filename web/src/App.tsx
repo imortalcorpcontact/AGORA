@@ -326,6 +326,7 @@ export default function App() {
       <h1>Assistance AGORA</h1>
       <p className="muted">Ton compte est en attente de vérification. Tu peux contacter l'équipe ici. Les autres espaces restent verrouillés jusque-là.</p>
       <div className="support-chat">{supportMessages.map((message) => <article key={message.id}><small>{message.sender_user_id === user.id ? "Toi" : "Équipe AGORA"}</small><p>{message.body}</p></article>)}</div>
+      <button className="text-button" onClick={async()=>{try{await request("/auth/resend-verification",token,{method:"POST"});setNotice("Un nouvel e-mail de vérification a été demandé.");}catch(cause){setError(cause instanceof Error?cause.message:"Envoi impossible.");}}}>Renvoyer l'e-mail de vérification</button>
       <form className="support-composer" onSubmit={sendSupportMessage}><textarea value={supportText} onChange={(e) => setSupportText(e.target.value)} placeholder="Écrire à l'assistance…" maxLength={4000} required /><button type="submit">Envoyer</button></form>
       {error && <p className="form-error">{error}</p>}
       <button className="text-button" onClick={logout}>Se déconnecter</button>

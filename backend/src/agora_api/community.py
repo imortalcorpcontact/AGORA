@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session
 
 from agora_api.auth import require_verified
 from agora_api.database import get_db
-from agora_api.models import Message, Server, ServerJoinRequest, ServerMember, User, UserSanction
-from agora_api.social import can
+from agora_api.models import AppNotification, Message, Server, ServerJoinRequest, ServerMember, User, UserSanction
+from agora_api.social import can, notify
 
 router = APIRouter(tags=["community"])
 DB = Depends(get_db)
@@ -103,6 +103,12 @@ def send_message(server_id: UUID, payload: MessageInput, user: User = VERIFIED_U
         raise HTTPException(status_code=403, detail="Permission d’envoi manquante.")
     message = Message(id=uuid4(), server_id=server_id, author_user_id=user.id, content=payload.content.strip())
     db.add(message)
+    db.flush()
+    recipients = db.scalars(select(ServerMember.user_id).where(
+        ServerMember.server_id == server_id, ServerMember.user_id != user.id
+    )).all()
+    for recipient_id in recipients:
+        notify(db, recipient_id, "server_message", "Nouveau message", f"{user.username} a écrit dans un serveur.", {"server_id": str(server_id)})
     db.commit()
     return {"id": str(message.id), "content": message.content, "created_at": message.created_at.isoformat()}
 

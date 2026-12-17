@@ -193,7 +193,10 @@ export function RealtimeNotifications({token}:{token:string}){
     }
     void start();return()=>{active=false;socket?.close();};
   },[token]);
-  return <div className="realtime-notices" aria-live="polite">{items.map(n=><article key={n.id}><strong>{n.title}</strong><span>{n.body}</span></article>)}</div>;
+  return <div className="realtime-notices" aria-live="polite">
+    <button className="quiet" onClick={()=>{if("Notification" in window)void Notification.requestPermission();}}>Activer les notifications</button>
+    {items.map(n=><article key={n.id}><strong>{n.title}</strong><span>{n.body}</span></article>)}
+  </div>;
 }
 
 
