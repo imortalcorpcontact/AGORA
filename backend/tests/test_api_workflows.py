@@ -91,6 +91,22 @@ def test_pending_user_can_only_use_support(test_client) -> None:
     history = client.get("/api/v1/support/messages", headers=headers)
     assert len(history.json()) == 2
 
+    admin_token = create_account(client, factory, "verifyadmin@example.test", "verify_admin")
+    with factory() as db:
+        admin = db.scalar(select(User).where(User.email == "verifyadmin@example.test"))
+        pending_user = db.scalar(select(User).where(User.email == "pending@example.test"))
+        assert admin is not None and pending_user is not None
+        db.add(PlatformRole(user_id=admin.id, role="admin"))
+        pending_id = str(pending_user.id)
+        db.commit()
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+    pending_queue = client.get("/api/v1/admin/users/pending", headers=admin_headers)
+    assert pending_queue.status_code == 200
+    assert any(item["id"] == pending_id for item in pending_queue.json())
+    verified = client.post(f"/api/v1/auth/verification/{pending_id}?status=verified", headers=admin_headers)
+    assert verified.status_code == 200
+    assert client.get("/api/v1/servers", headers=headers).status_code == 200
+
 
 def test_report_requires_screenshot_and_admin_sanction_is_enforced(test_client) -> None:
     client, factory = test_client
