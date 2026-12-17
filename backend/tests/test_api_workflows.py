@@ -256,7 +256,7 @@ def test_profiles_friends_dms_permissions_invites_uploads_and_voice(test_client)
     owner_profile = client.get("/api/v1/profiles/social_owner", headers=friend).json()
     assert owner_profile["bio"] == "A test bio"
     avatar = client.post("/api/v1/profiles/me/assets?kind=avatar", headers=owner,
-        files={"file": ("avatar.png", x)})
+        files={"file": ("avatar.png", b"\x89PNG\r\n\x1a\nimage", "image/png")})
     assert avatar.status_code == 201
     avatar_url = client.get("/api/v1/profiles/social_owner", headers=friend).json()["avatar_url"]
     assert client.get(avatar_url, headers=friend).status_code == 200
