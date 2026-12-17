@@ -1,0 +1,189 @@
+import { FormEvent, useEffect, useRef, useState } from "react";
+
+const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
+async function api<T>(path: string, token: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API}/api/v1${path}`, {
+    ...init,
+    headers: { ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      Authorization: `Bearer ${token}`, ...init?.headers },
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.detail ?? "Une erreur est survenue.");
+  return result as T;
+}
+
+type Person = { id: string; username: string; handle: string };
+type ChatMessage = { id: string; sender_id: string; content: string; created_at: string };
+
+export function ProfileFriends({ token, user }: { token: string; user: Person }) {
+  const [profile, setProfile] = useState({ username: user.username, bio: "", status: "online", theme: "system", pronouns: "" });
+  const [friends, setFriends] = useState<Person[]>([]);
+  const [requests, setRequests] = useState<{ id: string; handle: string }[]>([]);
+  const [handle, setHandle] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [selected, setSelected] = useState("");
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [dmText, setDmText] = useState("");
+
+  async function refreshFriends() {
+    const [f, r] = await Promise.all([api<Person[]>("/friends", token), api<typeof requests>("/friends/requests", token)]);
+    setFriends(f); setRequests(r);
+  }
+  useEffect(() => {
+    void Promise.all([
+      api<Record<string, string>>(`/profiles/${user.handle}`, token),
+      refreshFriends(),
+    ]).then(([p]) => setProfile({ username: p.username ?? user.username, bio: p.bio ?? "", status: p.status ?? "online", theme: p.theme ?? "system", pronouns: p.pronouns ?? "" }))
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Chargement impossible."));
+  }, [token, user.handle]);
+
+  useEffect(() => {
+    if (selected) void api<ChatMessage[]>(`/dm/${selected}/messages`, token).then(setMessages)
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Messages indisponibles."));
+  }, [selected, token]);
+
+  async function saveProfile(event: FormEvent) {
+    event.preventDefault(); setError(""); setMessage("");
+    try { await api("/profiles/me", token, { method: "PUT", body: JSON.stringify(profile) }); setMessage("Profil enregistré."); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Enregistrement impossible."); }
+  }
+  async function addFriend(event: FormEvent) {
+    event.preventDefault(); setError(""); setMessage("");
+    try { await api("/friends/requests", token, { method: "POST", body: JSON.stringify({ handle }) }); setHandle(""); setMessage("Demande envoyée."); await refreshFriends(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Demande impossible."); }
+  }
+  async function decide(id: string, decision: "accept" | "reject") {
+    try { await api(`/friends/requests/${id}/${decision}`, token, { method: "POST" }); await refreshFriends(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Action impossible."); }
+  }
+  async function sendDm(event: FormEvent) {
+    event.preventDefault(); if (!selected || !dmText.trim()) return;
+    try { await api(`/dm/${selected}/messages`, token, { method: "POST", body: JSON.stringify({ content: dmText }) }); setDmText(""); setMessages(await api(`/dm/${selected}/messages`, token)); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Envoi impossible."); }
+  }
+
+  return <section className="community-hub">
+    <div className="intro"><p>TON COMPTE</p><h1>Profil et amis</h1><label>Personnalise ton profil et retrouve tes amis.</label></div>
+    {error && <p className="form-error">{error}</p>}{message && <p className="success-note">{message}</p>}
+    <div className="community-columns">
+      <form className="feature-panel" onSubmit={saveProfile}><h2>Mon profil</h2>
+        <label>Nom affiché</label><input value={profile.username} onChange={e => setProfile({...profile, username:e.target.value})} minLength={2} maxLength={40} required/>
+        <label>À propos</label><textarea value={profile.bio} onChange={e => setProfile({...profile, bio:e.target.value})} maxLength={500}/>
+        <label>Pronoms (facultatif)</label><input value={profile.pronouns} onChange={e => setProfile({...profile, pronouns:e.target.value})} maxLength={40}/>
+        <label>Statut</label><select value={profile.status} onChange={e => setProfile({...profile,status:e.target.value})}><option value="online">En ligne</option><option value="away">Absent</option><option value="dnd">Ne pas déranger</option><option value="invisible">Invisible</option></select>
+        <label>Thème</label><select value={profile.theme} onChange={e => setProfile({...profile,theme:e.target.value})}><option value="system">Système</option><option value="dark">Sombre</option><option value="light">Clair</option></select>
+        <button type="submit">Enregistrer le profil</button>
+      </form>
+      <section className="feature-panel"><h2>Amis · {friends.length}</h2>
+        <form className="inline-form" onSubmit={addFriend}><input placeholder="Identifiant, ex. alex_42" value={handle} onChange={e=>setHandle(e.target.value)} required/><button>Ajouter</button></form>
+        {requests.map(r=><article className="friend-row" key={r.id}><span>@{r.handle}</span><button onClick={()=>void decide(r.id,"accept")}>Accepter</button><button className="quiet" onClick={()=>void decide(r.id,"reject")}>Refuser</button></article>)}
+        {friends.map(f=><button className="friend-row friend-select" key={f.id} onClick={()=>setSelected(f.id)}><span>{f.username} · @{f.handle}</span><small>{selected===f.id?"Conversation ouverte":"Message privé"}</small></button>)}
+      </section>
+    </div>
+    {selected && <section className="feature-panel dm-panel"><h2>Messages privés</h2><div className="dm-history">{messages.map(m=><article key={m.id} className={m.sender_id===user.id?"mine":""}><p>{m.content}</p><small>{new Date(m.created_at).toLocaleString("fr-FR")}</small></article>)}</div><form className="inline-form" onSubmit={sendDm}><input value={dmText} onChange={e=>setDmText(e.target.value)} placeholder="Écrire un message privé…" maxLength={10000}/><button>Envoyer</button></form></section>}
+  </section>;
+}
+
+export function ServerFeatures({ token, serverId }: { token: string; serverId: string }) {
+  const [invite, setInvite] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [rooms, setRooms] = useState<{id:string;name:string}[]>([]);
+  const [roomName, setRoomName] = useState("Salon vocal");
+  const [permission, setPermission] = useState("send_messages");
+  const [role, setRole] = useState("member");
+  const [allowed, setAllowed] = useState(true);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  async function loadRooms() { try { setRooms(await api(`/servers/${serverId}/voice-rooms`, token)); } catch (cause) { setError(cause instanceof Error ? cause.message : "Salons vocaux indisponibles."); } }
+  useEffect(()=>{ void loadRooms(); },[serverId,token]);
+  async function makeInvite() {
+    try { const r=await api<{url:string}> (`/servers/${serverId}/invites`,token,{method:"POST",body:JSON.stringify({max_uses:20,expires_hours:168})}); setInvite(r.url); }
+    catch(cause){setError(cause instanceof Error?cause.message:"Invitation impossible.");}
+  }
+  async function upload() {
+    if(!file)return; const form=new FormData(); form.append("file",file);
+    try { const r=await api<{filename:string}> (`/files?server_id=${serverId}`,token,{method:"POST",body:form}); setNotice(`Fichier envoyé : ${r.filename}`); setFile(null); }
+    catch(cause){setError(cause instanceof Error?cause.message:"Envoi impossible.");}
+  }
+  async function savePermission() {
+    try { await api(`/servers/${serverId}/permissions`,token,{method:"PUT",body:JSON.stringify({role,permission,allowed})}); setNotice("Permission enregistrée."); }
+    catch(cause){setError(cause instanceof Error?cause.message:"Permission refusée.");}
+  }
+  async function createRoom(event:FormEvent){event.preventDefault();try{await api(`/servers/${serverId}/voice-rooms`,token,{method:"POST",body:JSON.stringify({name:roomName})});await loadRooms();}catch(cause){setError(cause instanceof Error?cause.message:"Création impossible.");}}
+  return <section className="server-extra">
+    {error&&<p className="form-error">{error}</p>}{notice&&<p className="success-note">{notice}</p>}
+    <div className="server-extra-grid">
+      <article className="feature-panel"><h3>Invitations</h3><button onClick={()=>void makeInvite()}>Créer un lien d'invitation</button>{invite&&<p className="invite-url"><a href={invite}>{invite}</a></p>}</article>
+      <article className="feature-panel"><h3>Fichiers</h3><input type="file" onChange={e=>setFile(e.target.files?.[0]??null)}/><button disabled={!file} onClick={()=>void upload()}>Envoyer le fichier</button><small>25 Mo maximum · formats autorisés contrôlés par le serveur.</small></article>
+      <article className="feature-panel"><h3>Permissions du serveur</h3><label>Rôle</label><select value={role} onChange={e=>setRole(e.target.value)}><option value="member">Membre</option><option value="moderator">Modérateur</option><option value="guest">Invité</option><option value="teacher">Professeur</option></select>
+        <label>Permission</label><select value={permission} onChange={e=>setPermission(e.target.value)}>{["view_channels","read_messages","send_messages","upload_files","manage_messages","manage_channels","manage_roles","invite_members","kick_members","join_voice","manage_voice"].map(p=><option key={p} value={p}>{p}</option>)}</select>
+        <label><input type="checkbox" checked={allowed} onChange={e=>setAllowed(e.target.checked)}/> Autorisée</label><button onClick={()=>void savePermission()}>Enregistrer</button>
+      </article>
+    </div>
+    <div className="feature-panel"><h3>Salons vocaux</h3><form className="inline-form" onSubmit={createRoom}><input value={roomName} onChange={e=>setRoomName(e.target.value)} maxLength={80}/><button>Créer un salon</button></form>
+      <div className="voice-list">{rooms.map(r=><VoiceRoom key={r.id} token={token} room={r}/>)}</div>
+    </div>
+  </section>;
+}
+
+function VoiceRoom({token,room}:{token:string;room:{id:string;name:string}}){
+  const [connected,setConnected]=useState(false);const [error,setError]=useState("");
+  const socket=useRef<WebSocket|null>(null);const local=useRef<MediaStream|null>(null);
+  const peers=useRef<Map<string,RTCPeerConnection>>(new Map());
+  const audioRefs=useRef<Map<string,HTMLAudioElement>>(new Map());
+  async function connect(){
+    try{
+      const ticket=await api<{ticket:string}>("/realtime/ticket",token,{method:"POST"});
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});local.current=stream;
+      const wsBase=API.replace(/^http/,"ws");
+      const ws=new WebSocket(`${wsBase}/api/v1/realtime/voice/${room.id}?ticket=${encodeURIComponent(ticket.ticket)}`);
+      socket.current=ws;
+      const send=(data:unknown)=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(data));};
+      const peer=(id:string)=>{
+        let pc=peers.current.get(id);if(pc)return pc;
+        pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+        stream.getTracks().forEach(track=>pc!.addTrack(track,stream));
+        pc.onicecandidate=e=>{if(e.candidate)send({type:"ice",data:{to:id,candidate:e.candidate}});};
+        pc.ontrack=e=>{let audio=audioRefs.current.get(id);if(!audio){audio=new Audio();audio.autoplay=true;audioRefs.current.set(id,audio);}audio.srcObject=e.streams[0];};
+        peers.current.set(id,pc);return pc;
+      };
+      ws.onmessage=async event=>{
+        const msg=JSON.parse(event.data) as {type:string;peer_id?:string;data?:any};
+        if(!msg.peer_id)return;
+        if(msg.type==="offer"){const pc=peer(msg.peer_id);await pc.setRemoteDescription(msg.data);const answer=await pc.createAnswer();await pc.setLocalDescription(answer);send({type:"answer",data:{to:msg.peer_id,...answer}});}
+        if(msg.type==="answer"){const pc=peers.current.get(msg.peer_id);if(pc)await pc.setRemoteDescription(msg.data);}
+        if(msg.type==="ice"){const pc=peers.current.get(msg.peer_id);if(pc&&msg.data?.candidate)await pc.addIceCandidate(msg.data.candidate);}
+        if(msg.type==="peer_joined"){const pc=peer(msg.peer_id!);const offer=await pc.createOffer();await pc.setLocalDescription(offer);send({type:"offer",data:{to:msg.peer_id,...offer}});}
+        if(msg.type==="peer_left"){peers.current.get(msg.peer_id!)?.close();peers.current.delete(msg.peer_id!);audioRefs.current.delete(msg.peer_id!);}
+      };
+      ws.onopen=()=>setConnected(true);ws.onerror=()=>setError("Connexion vocale impossible.");
+      ws.onclose=()=>setConnected(false);
+    }catch(cause){setError(cause instanceof Error?cause.message:"Microphone indisponible.");}
+  }
+  function disconnect(){socket.current?.send(JSON.stringify({type:"leave"}));socket.current?.close();socket.current=null;local.current?.getTracks().forEach(t=>t.stop());local.current=null;peers.current.forEach(p=>p.close());peers.current.clear();audioRefs.current.clear();setConnected(false);}
+  useEffect(()=>()=>disconnect(),[]);
+  return <article className="voice-room"><div><strong>{room.name}</strong><small>Audio WebRTC pair-à-pair</small></div>{connected?<button onClick={disconnect}>Quitter</button>:<button onClick={()=>void connect()}>Rejoindre</button>}{error&&<small className="form-error">{error}</small>}</article>;
+}
+
+export function RealtimeNotifications({token}:{token:string}){
+  const [items,setItems]=useState<{id:string;title:string;body:string;created_at:string}[]>([]);
+  useEffect(()=>{
+    let socket:WebSocket|undefined;let active=true;
+    async function start(){
+      try{
+        const response=await api<{ticket:string}>("/realtime/ticket",token,{method:"POST"});
+        if(!active)return;
+        const wsBase=API.replace(/^http/,"ws");
+        socket=new WebSocket(`${wsBase}/api/v1/realtime/notifications?ticket=${encodeURIComponent(response.ticket)}`);
+        socket.onmessage=event=>{
+          const data=JSON.parse(event.data) as {items:{id:string;title:string;body:string;created_at:string}[]};
+          setItems(old=>[...data.items,...old].slice(0,8));
+          if("Notification" in window && Notification.permission==="granted")data.items.forEach(n=>new Notification(n.title,{body:n.body}));
+        };
+      }catch{/* Notifications remain available from the inbox endpoint. */}
+    }
+    void start();return()=>{active=false;socket?.close();};
+  },[token]);
+  return <div className="realtime-notices" aria-live="polite">{items.map(n=><article key={n.id}><strong>{n.title}</strong><span>{n.body}</span></article>)}</div>;
+}
