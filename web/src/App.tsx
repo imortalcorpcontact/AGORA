@@ -59,7 +59,7 @@ export default function App() {
   const [newServerName, setNewServerName] = useState("");
   const [newServerDescription, setNewServerDescription] = useState("");
   const [reportMessage, setReportMessage] = useState<string | null>(null);
-  const [page, setPage] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification" | "profile" | "friends" | "settings" | "staff">("directory");
+  const [page, setPage] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification" | "profile" | "friends" | "messages" | "settings" | "staff">("directory");
   const [supportMessages, setSupportMessages] = useState<{ id: string; sender_user_id: string; body: string; created_at: string }[]>([]);
   const [supportText, setSupportText] = useState("");
   const [suggestions, setSuggestions] = useState<{ id: string; title: string; category: string; description: string; status: string; votes: number; staff_response: string }[]>([]);
@@ -374,7 +374,8 @@ export default function App() {
       <button className={page === "servers" ? "active" : ""} onClick={() => setPage("servers")}>Mes serveurs</button>
       <button className={page === "suggestions" ? "active" : ""} onClick={() => setPage("suggestions")}>Suggestions</button>
       <button className={page === "profile" ? "active" : ""} onClick={() => setPage("profile")}>Profil</button>
-      <button className={page === "friends" ? "active" : ""} onClick={() => setPage("friends")}>Amis et messages</button>
+      <button className={page === "friends" ? "active" : ""} onClick={() => setPage("friends")}>Amis</button>
+      <button className={page === "messages" ? "active" : ""} onClick={() => setPage("messages")}>Messages</button>
       <button className={page === "settings" ? "active" : ""} onClick={() => setPage("settings")}>Paramètres</button>
       {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <>
         <button onClick={() => setPage("staff")}>Centre du personnel</button><button onClick={() => setPage("moderation")}>Modération</button>
@@ -421,6 +422,7 @@ export default function App() {
       </>}
       {page === "profile" && <ProfileFriends token={token} user={user} mode="profile"/>}
       {page === "friends" && <ProfileFriends token={token} user={user} mode="friends"/>}
+      {page === "messages" && <ProfileFriends token={token} user={user} mode="messages"/>}
       {page === "settings" && <>
         <div className="intro"><p>PERSONNALISATION</p><h1>Paramètres</h1><label>Gère l’apparence et la sécurité de ton compte AGORA.</label></div>
         <section className="settings-grid">
