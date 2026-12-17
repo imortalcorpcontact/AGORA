@@ -1,5 +1,4 @@
 from collections.abc import Generator
-
 from datetime import UTC, datetime
 
 import pytest

@@ -147,7 +147,7 @@ def voice_ice_config(user: User = VERIFIED):
     try:
         servers = json.loads(settings.ice_servers_json)
         if not isinstance(servers, list):
-            raise ValueError
+            raise TypeError
     except (ValueError, TypeError):
         raise HTTPException(status_code=503, detail="Configuration ICE invalide.") from None
     return {"ice_servers": servers}
