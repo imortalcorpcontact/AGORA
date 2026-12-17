@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from agora_api.auth import require_verified
 from agora_api.database import get_db
 from agora_api.models import (
-    AppNotification, Attachment, DirectConversation, DirectMessage, FriendRequest,
+    AppNotification, Attachment, DirectConversation, DirectMessage, FriendRequest, Message,
     ServerInvite, ServerMember, ServerPermission, User, UserProfile, VoiceRoom,
 )
 from agora_api.settings import settings
@@ -290,7 +290,9 @@ def get_dm(other_user_id: UUID, user: User = VERIFIED, db: Session = DB):
     conversation = get_or_create_conversation(user.id, other_user_id, db)
     rows = db.scalars(select(DirectMessage).where(DirectMessage.conversation_id == conversation.id)
                       .order_by(DirectMessage.created_at.asc()).limit(300)).all()
-    return [{"id": str(m.id), "sender_id": str(m.sender_id), "content": m.content, "created_at": m.created_at.isoformat()} for m in rows]
+    return [{"id": str(m.id), "sender_id": str(m.sender_id), "content": m.content, "created_at": m.created_at.isoformat(),
+             "attachments": [{"id": str(a.id), "filename": a.filename, "url": f"/api/v1/files/{a.id}"} for a in db.scalars(select(Attachment).where(Attachment.direct_message_id == m.id)).all()]}
+            for m in rows]
 
 
 @router.post("/dm/{other_user_id}/messages", status_code=201)
@@ -304,6 +306,45 @@ def send_dm(other_user_id: UUID, payload: MessageInput, user: User = VERIFIED, d
     db.commit()
     return {"id": str(message.id), "created_at": message.created_at.isoformat()}
 
+
+
+
+@router.get("/servers/{server_id}/members")
+def list_server_members(server_id: UUID, user: User = VERIFIED, db: Session = DB):
+    member_role(server_id, user.id, db)
+    rows = db.scalars(select(ServerMember).where(ServerMember.server_id == server_id)).all()
+    result = []
+    for row in rows:
+        person = db.get(User, row.user_id)
+        if person:
+            result.append({"id": str(person.id), "username": person.username, "handle": person.handle, "role": row.role})
+    return result
+
+
+@router.put("/servers/{server_id}/members/{member_id}/role")
+def set_server_member_role(server_id: UUID, member_id: UUID, role: str, user: User = VERIFIED, db: Session = DB):
+    if role not in {"member", "moderator", "guest", "teacher", "admin"}:
+        raise HTTPException(status_code=422, detail="Rôle invalide.")
+    if member_role(server_id, user.id, db) != "owner":
+        raise HTTPException(status_code=403, detail="Seul le propriétaire peut gérer les rôles.")
+    target = db.get(ServerMember, (server_id, member_id))
+    if target is None or target.role == "owner":
+        raise HTTPException(status_code=404, detail="Membre introuvable ou protégé.")
+    target.role = role
+    db.commit()
+    return {"user_id": str(member_id), "role": role}
+
+
+@router.delete("/servers/{server_id}/members/{member_id}")
+def kick_server_member(server_id: UUID, member_id: UUID, user: User = VERIFIED, db: Session = DB):
+    if not can(server_id, user.id, "kick_members", db):
+        raise HTTPException(status_code=403, detail="Permission d'expulsion manquante.")
+    target = db.get(ServerMember, (server_id, member_id))
+    if target is None or target.role == "owner":
+        raise HTTPException(status_code=404, detail="Membre introuvable ou protégé.")
+    db.delete(target)
+    db.commit()
+    return {"removed": True}
 
 @router.post("/servers/{server_id}/invites", status_code=201)
 def create_invite(server_id: UUID, payload: InviteInput, user: User = VERIFIED, db: Session = DB):
@@ -381,9 +422,22 @@ def list_voice_rooms(server_id: UUID, user: User = VERIFIED, db: Session = DB):
 @router.post("/files", status_code=201)
 async def upload_file(file: UploadFile = File(...),  # noqa: B008
                       server_id: UUID | None = None,
+                      message_id: UUID | None = None,
+                      direct_message_id: UUID | None = None,
                       user: User = VERIFIED, db: Session = DB):
+    if direct_message_id and (server_id or message_id):
+        raise HTTPException(status_code=422, detail="Association de fichier invalide.")
     if server_id and not can(server_id, user.id, "upload_files", db):
-        raise HTTPException(status_code=403, detail="Permission d'envoi de fichiers manquante.")
+        raise HTTPException(status_code=403, detail="Permission d’envoi de fichiers manquante.")
+    if message_id:
+        message = db.get(Message, message_id)
+        if message is None or message.server_id != server_id or not can(server_id, user.id, "send_messages", db):
+            raise HTTPException(status_code=403, detail="Association au message refusée.")
+    if direct_message_id:
+        direct_message = db.get(DirectMessage, direct_message_id)
+        conversation = db.get(DirectConversation, direct_message.conversation_id) if direct_message else None
+        if conversation is None or user.id not in {conversation.user_low_id, conversation.user_high_id}:
+            raise HTTPException(status_code=403, detail="Conversation privée.")
     data = await file.read(MAX_UPLOAD + 1)
     if not data or len(data) > MAX_UPLOAD:
         raise HTTPException(status_code=413, detail="Fichier vide ou supérieur à 25 Mo.")
@@ -406,7 +460,7 @@ async def upload_file(file: UploadFile = File(...),  # noqa: B008
     folder.mkdir(parents=True, exist_ok=True)
     (folder / key).write_bytes(data)
     filename = Path(file.filename or "fichier").name[:255]
-    item = Attachment(id=uuid4(), uploader_id=user.id, server_id=server_id, filename=filename,
+    item = Attachment(id=uuid4(), uploader_id=user.id, server_id=server_id, message_id=message_id, direct_message_id=direct_message_id, filename=filename,
                       storage_key=key, mime_type=mime, byte_size=len(data),
                       sha256=hashlib.sha256(data).hexdigest())
     db.add(item)
@@ -422,7 +476,12 @@ def download_file(file_id: UUID, user: User = VERIFIED, db: Session = DB):
         raise HTTPException(status_code=404, detail="Fichier introuvable.")
     if item.server_id and not can(item.server_id, user.id, "view_channels", db):
         raise HTTPException(status_code=403, detail="Accès au fichier refusé.")
-    if item.uploader_id != user.id and item.server_id is None:
+    if item.direct_message_id:
+        dm = db.get(DirectMessage, item.direct_message_id)
+        conversation = db.get(DirectConversation, dm.conversation_id) if dm else None
+        if conversation is None or user.id not in {conversation.user_low_id, conversation.user_high_id}:
+            raise HTTPException(status_code=403, detail="Fichier privé.")
+    elif item.uploader_id != user.id and item.server_id is None:
         raise HTTPException(status_code=403, detail="Fichier privé.")
     path = settings.attachment_dir / item.storage_key
     if not path.is_file():
