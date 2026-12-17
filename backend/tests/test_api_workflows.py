@@ -196,6 +196,31 @@ def test_suggestions_votes_and_request_to_join(test_client) -> None:
 
 
 
+def test_first_founder_bootstrap_initializes_only_one_verified_account(test_client, monkeypatch) -> None:
+    client, factory = test_client
+    token = create_account(client, factory, "firstonly@example.test", "first_only")
+    monkeypatch.setattr(settings, "setup_secret", "test-only-founder-bootstrap-secret-123456")
+    initialized = client.post(
+        "/api/v1/setup/first-founder",
+        headers={"X-Setup-Secret": "test-only-founder-bootstrap-secret-123456"},
+        json={"email": "firstonly@example.test"},
+    )
+    assert initialized.status_code == 201
+    assert initialized.json()["founders_created"] == 1
+    profile = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert profile.status_code == 200
+    assert profile.json()["platform_roles"] == ["founder"]
+    assert profile.json()["verification_status"] == "verified"
+    with factory() as db:
+        assert db.scalar(select(PlatformRole).where(PlatformRole.role == "founder")) is not None
+    duplicate = client.post(
+        "/api/v1/setup/first-founder",
+        headers={"X-Setup-Secret": "test-only-founder-bootstrap-secret-123456"},
+        json={"email": "firstonly@example.test"},
+    )
+    assert duplicate.status_code == 409
+
+
 def test_founder_bootstrap_creates_exactly_two_protected_founders(test_client, monkeypatch) -> None:
     client, factory = test_client
     first_token = create_account(client, factory, "founder1@example.test", "founder_one", verified=False)
