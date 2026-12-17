@@ -8,7 +8,7 @@ import { ProfileFriends, ServerFeatures, RealtimeNotifications, AccountSecurity 
 
 const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
 type User = { id: string; email: string; username: string; handle: string; account_type: string; verification_status: string; platform_roles: string[] };
-type Server = { id: string; name: string; description: string; visibility: string };
+type Server = { id: string; name: string; description: string; visibility: string; category?: string; subcategory?: string; tags?: string[]; creator?: string; creator_handle?: string };
 type Message = { id: string; author_id: string; content: string; created_at: string; attachments?: {id:string;filename:string;url:string}[] };
 type Category = { slug: string; name: string; subcategories: string[] };
 
@@ -58,6 +58,13 @@ export default function App() {
   const [messageFile, setMessageFile] = useState<File | null>(null);
   const [newServerName, setNewServerName] = useState("");
   const [newServerDescription, setNewServerDescription] = useState("");
+  const [newServerCategory, setNewServerCategory] = useState("Scolaire");
+  const [newServerSubcategory, setNewServerSubcategory] = useState("Mathématiques");
+  const [newServerTags, setNewServerTags] = useState("");
+  const [directoryQuery, setDirectoryQuery] = useState("");
+  const [directoryCategory, setDirectoryCategory] = useState("");
+  const [directorySubcategory, setDirectorySubcategory] = useState("");
+  const [directoryServers, setDirectoryServers] = useState<Server[]>([]);
   const [reportMessage, setReportMessage] = useState<string | null>(null);
   const [page, setPage] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification" | "profile" | "friends" | "messages" | "settings" | "staff">("directory");
   const [supportMessages, setSupportMessages] = useState<{ id: string; sender_user_id: string; body: string; created_at: string }[]>([]);
@@ -143,6 +150,16 @@ export default function App() {
     }
   }, [token, selectedServer, user]);
 
+  useEffect(() => {
+    if (token && page === "directory") {
+      const params = new URLSearchParams();
+      if (directoryQuery.trim()) params.set("q", directoryQuery.trim());
+      if (directoryCategory) params.set("category", directoryCategory);
+      if (directorySubcategory) params.set("subcategory", directorySubcategory);
+      void request<Server[]>("/directory/servers?" + params.toString(), token).then(setDirectoryServers)
+        .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Annuaire indisponible."));
+    }
+  }, [token, page, directoryQuery, directoryCategory, directorySubcategory]);
   async function authenticate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -195,11 +212,12 @@ export default function App() {
     try {
       const created = await request<Server>("/servers", token, {
         method: "POST",
-        body: JSON.stringify({ name: newServerName, description: newServerDescription, visibility: "public" }),
+        body: JSON.stringify({ name: newServerName, description: newServerDescription, visibility: "public", category: newServerCategory, subcategory: newServerSubcategory, tags: newServerTags.split(",").map(tag => tag.trim()).filter(Boolean) }),
       });
       setServers((current) => [created, ...current]);
       setNewServerName("");
       setNewServerDescription("");
+      setNewServerTags("");
       setSelectedServer(created.id);
       sessionStorage.setItem("agora-last-server", created.id);
       setPage("servers");
@@ -389,20 +407,14 @@ export default function App() {
       {error && <p className="form-error" role="alert">{error}</p>}
       {notice && <p className="success-note" role="status">{notice}</p>}
       {page === "directory" && <>
-        <div className="intro"><p>DÉCOUVRIR</p><h1>L'annuaire</h1><label>Des espaces pour apprendre, créer et échanger.</label></div>
-        <div className="server-create"><h2>Créer un serveur</h2><form onSubmit={createServer}>
-          <input value={newServerName} onChange={(e) => setNewServerName(e.target.value)} placeholder="Nom du serveur" required minLength={2} maxLength={80} />
-          <input value={newServerDescription} onChange={(e) => setNewServerDescription(e.target.value)} placeholder="Description (facultative)" maxLength={1000} />
-          <button type="submit">Créer</button>
-        </form></div>
-        <div className="grid">{categories.map((category) => <article key={category.slug}>
-          <div className="cathead"><h2>{category.name}</h2><small>{String(category.subcategories.length).padStart(2, "0")}</small></div>
-          <ul>{category.subcategories.map((item) => <li key={item}><span>{item}</span></li>)}</ul>
-        </article>)}</div>
-        <h2 className="section-heading">Serveurs publics</h2>
-        <div className="server-cards">{servers.filter((server) => server.visibility === "public").map((server) => <button key={server.id} onClick={() => void openServer(server)}><strong>{server.name}</strong><span>{server.description || "Aucune description"}</span><small>Ouvrir le serveur ↗</small></button>)}</div>
-      </>}
-      {page === "servers" && <>
+        <div className="intro"><p>DÉCOUVRIR</p><h1>{directorySubcategory || (directoryCategory || "L’annuaire")}</h1><label>Explore les communautés étudiantes et trouve ton espace.</label></div>
+        <section className="directory-search"><input value={directoryQuery} onChange={e=>setDirectoryQuery(e.target.value)} placeholder="Rechercher un serveur, un créateur ou un tag…"/><button type="button" onClick={()=>{setDirectoryCategory("");setDirectorySubcategory("");setDirectoryQuery("");}}>Tout l’annuaire</button></section>
+        {(directoryCategory || directorySubcategory) && <button className="directory-back" onClick={()=>{setDirectoryCategory("");setDirectorySubcategory("");}}>← Toutes les catégories</button>}
+        {!directoryCategory && <div className="grid">{categories.filter(category=>category.subcategories.length>0).map(category=><article key={category.slug}><div className="cathead"><h2>{category.name}</h2><small>{String(category.subcategories.length).padStart(2,"0")}</small></div><ul>{category.subcategories.map(item=><li key={item}><button className="category-link" onClick={()=>{setDirectoryCategory(category.name);setDirectorySubcategory(item);}}>{item} <span>↗</span></button></li>)}</ul></article>)}</div>}
+        <h2 className="section-heading">Serveurs {directorySubcategory ? "dans cette matière" : "correspondants"}</h2>
+        <div className="directory-server-grid">{directoryServers.map(server=><article className="directory-server-card" key={server.id}><div><small>{server.category}{server.subcategory ? " · "+server.subcategory : ""}</small><h3>{server.name}</h3><p>{server.description || "Aucune description."}</p></div><div className="directory-tags">{(server.tags ?? []).map(tag=><span key={tag}>#{tag}</span>)}</div><footer><span>Créé par {server.creator ?? "Membre AGORA"}</span><button onClick={()=>void openServer(server)}>Rejoindre ↗</button></footer></article>)}{directoryServers.length===0 && <p className="quiet">Aucun serveur ne correspond à ta recherche pour le moment.</p>}</div>
+        <details className="server-create"><summary>Créer un serveur</summary><form onSubmit={createServer}><input value={newServerName} onChange={e=>setNewServerName(e.target.value)} placeholder="Nom du serveur" required minLength={2} maxLength={80}/><input value={newServerDescription} onChange={e=>setNewServerDescription(e.target.value)} placeholder="Description" maxLength={1000}/><label>Catégorie</label><select value={newServerCategory} onChange={e=>{setNewServerCategory(e.target.value);const found=categories.find(item=>item.name===e.target.value);setNewServerSubcategory(found?.subcategories[0]??"");}}>{categories.map(item=><option key={item.slug} value={item.name}>{item.name}</option>)}</select><label>Matière / formation</label><select value={newServerSubcategory} onChange={e=>setNewServerSubcategory(e.target.value)}>{(categories.find(item=>item.name===newServerCategory)?.subcategories ?? []).map(item=><option key={item} value={item}>{item}</option>)}</select><label>Tags (virgules, 10 maximum)</label><input value={newServerTags} onChange={e=>setNewServerTags(e.target.value)} placeholder="révisions, brevet, entraide"/><button type="submit">Créer mon serveur</button></form></details>
+      </>}      {page === "servers" && <>
         <div className="intro"><p>VOTRE ESPACE</p><h1>Mes serveurs</h1><label>Retrouve les discussions de tes communautés.</label></div>
         <div className="server-workspace">
           <aside className="server-list">{servers.map((server) => <button className={selectedServer === server.id ? "selected" : ""} key={server.id} onClick={() => void openServer(server)}>{server.name}</button>)}</aside>
