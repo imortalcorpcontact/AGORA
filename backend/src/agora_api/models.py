@@ -170,3 +170,17 @@ class ModerationAuditLog(Base):
     event_type: Mapped[str] = mapped_column(String(40), nullable=False)
     details: Mapped[str] = mapped_column(String(2000), default="{}", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class ModerationNotification(Base):
+    __tablename__ = "moderation_notifications"
+
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    recipient_user_id: Mapped[UUID] = mapped_column(
+        UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    report_id: Mapped[UUID] = mapped_column(
+        UUIDType(), ForeignKey("reports.id", ondelete="CASCADE"), nullable=False
+    )
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
