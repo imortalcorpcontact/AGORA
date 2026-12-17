@@ -50,6 +50,8 @@ export default function App() {
   const [suggestionTitle, setSuggestionTitle] = useState("");
   const [suggestionCategory, setSuggestionCategory] = useState("feature");
   const [suggestionDescription, setSuggestionDescription] = useState("");
+  const [suggestionStatuses, setSuggestionStatuses] = useState<Record<string, string>>({});
+  const [suggestionResponses, setSuggestionResponses] = useState<Record<string, string>>({});
 
   async function loadWorkspace(activeToken: string) {
     const profile = await request<User>("/auth/me", activeToken);
@@ -203,6 +205,20 @@ export default function App() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Vote impossible."); }
   }
 
+  async function updateSuggestion(id: string, currentStatus: string, currentResponse: string) {
+    try {
+      await request(`/suggestions/${id}`, token, {
+        method: "PATCH",
+        body: JSON.stringify({
+          status: suggestionStatuses[id] ?? currentStatus,
+          staff_response: suggestionResponses[id] ?? currentResponse,
+        }),
+      });
+      setSuggestions(await request<typeof suggestions>("/suggestions", token));
+      setNotice("Suggestion mise à jour.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Mise à jour impossible."); }
+  }
+
   if (!token || !user) {
     return <main className="auth-shell">
       <section className="auth-panel">
@@ -331,6 +347,15 @@ export default function App() {
           <div><small>{item.category} · {item.status}</small><h2>{item.title}</h2><p>{item.description}</p>
           {item.staff_response && <p className="muted">Réponse AGORA : {item.staff_response}</p>}</div>
           <button onClick={() => void voteSuggestion(item.id)}>▲ {item.votes}</button>
+          {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <div className="suggestion-admin">
+            <label>Statut</label>
+            <select value={suggestionStatuses[item.id] ?? item.status} onChange={(e) => setSuggestionStatuses((current) => ({ ...current, [item.id]: e.target.value }))}>
+              <option value="received">Reçue</option><option value="reviewing">En étude</option><option value="accepted">Acceptée</option>
+              <option value="in_development">En développement</option><option value="completed">Terminée</option><option value="rejected">Refusée</option>
+            </select>
+            <textarea value={suggestionResponses[item.id] ?? item.staff_response} onChange={(e) => setSuggestionResponses((current) => ({ ...current, [item.id]: e.target.value }))} placeholder="Réponse de l'équipe…" maxLength={2000}/>
+            <button onClick={() => void updateSuggestion(item.id, item.status, item.staff_response)}>Mettre à jour</button>
+          </div>}
         </article>)}</div>
       </>}
       <footer><span>AGORA — Un lycée. Une communauté.</span><span>AGORA n'est pas affiliée à la Croix-Rouge de Brest et ne représente pas cet organisme.</span></footer>
