@@ -192,6 +192,8 @@ def send_friend_request(payload: FriendInput, user: User = VERIFIED, db: Session
     pair = db.scalar(select(FriendRequest).where(
         or_(and_(FriendRequest.sender_id == user.id, FriendRequest.recipient_id == target.id),
             and_(FriendRequest.sender_id == target.id, FriendRequest.recipient_id == user.id))))
+    if pair and pair.status == "blocked":
+        raise HTTPException(status_code=403, detail="Cette relation est bloquée.")
     if pair and pair.status == "accepted":
         raise HTTPException(status_code=409, detail="Vous êtes déjà amis.")
     if pair and pair.status == "pending":
@@ -210,6 +212,35 @@ def send_friend_request(payload: FriendInput, user: User = VERIFIED, db: Session
     db.commit()
     return {"status": "pending"}
 
+
+
+
+@router.post("/friends/{friend_id}/block")
+def block_friend(friend_id: UUID, user: User = VERIFIED, db: Session = DB):
+    if friend_id == user.id or db.get(User, friend_id) is None:
+        raise HTTPException(status_code=404, detail="Utilisateur introuvable.")
+    pair = db.scalar(select(FriendRequest).where(
+        or_(and_(FriendRequest.sender_id == user.id, FriendRequest.recipient_id == friend_id),
+            and_(FriendRequest.sender_id == friend_id, FriendRequest.recipient_id == user.id))))
+    if pair is None:
+        db.add(FriendRequest(id=uuid4(), sender_id=user.id, recipient_id=friend_id, status="blocked"))
+    else:
+        pair.sender_id, pair.recipient_id, pair.status = user.id, friend_id, "blocked"
+        pair.updated_at = datetime.now(UTC)
+    db.commit()
+    return {"blocked": True}
+
+
+@router.delete("/friends/{friend_id}/block")
+def unblock_friend(friend_id: UUID, user: User = VERIFIED, db: Session = DB):
+    pair = db.scalar(select(FriendRequest).where(
+        FriendRequest.sender_id == user.id, FriendRequest.recipient_id == friend_id,
+        FriendRequest.status == "blocked"))
+    if pair is None:
+        raise HTTPException(status_code=404, detail="Blocage introuvable.")
+    db.delete(pair)
+    db.commit()
+    return {"blocked": False}
 
 @router.get("/friends")
 def list_friends(user: User = VERIFIED, db: Session = DB):

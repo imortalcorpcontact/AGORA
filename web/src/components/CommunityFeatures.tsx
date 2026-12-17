@@ -101,6 +101,8 @@ export function ServerFeatures({ token, serverId }: { token: string; serverId: s
   const [invite, setInvite] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [rooms, setRooms] = useState<{id:string;name:string}[]>([]);
+  const [members, setMembers] = useState<{id:string;username:string;handle:string;role:string}[]>([]);
+  const [memberRoles, setMemberRoles] = useState<Record<string,string>>({});
   const [roomName, setRoomName] = useState("Salon vocal");
   const [permission, setPermission] = useState("send_messages");
   const [role, setRole] = useState("member");
@@ -108,7 +110,9 @@ export function ServerFeatures({ token, serverId }: { token: string; serverId: s
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   async function loadRooms() { try { setRooms(await api(`/servers/${serverId}/voice-rooms`, token)); } catch (cause) { setError(cause instanceof Error ? cause.message : "Salons vocaux indisponibles."); } }
-  useEffect(()=>{ void loadRooms(); },[serverId,token]);
+  async function loadMembers() { try { setMembers(await api(`/servers/${serverId}/members`,token)); } catch { /* Membership list may be unavailable to a guest. */ } }
+  async function saveMemberRole(id:string) { try { await api(`/servers/${serverId}/members/${id}/role?role=${memberRoles[id]??"member"}`,token,{method:"PUT"}); await loadMembers(); setNotice("Rôle du membre mis à jour."); } catch(cause) { setError(cause instanceof Error?cause.message:"Modification du rôle refusée."); } }
+  useEffect(()=>{ void loadRooms(); void loadMembers(); },[serverId,token]);
   async function makeInvite() {
     try { const r=await api<{url:string}> (`/servers/${serverId}/invites`,token,{method:"POST",body:JSON.stringify({max_uses:20,expires_hours:168})}); setInvite(r.url); }
     catch(cause){setError(cause instanceof Error?cause.message:"Invitation impossible.");}
@@ -132,6 +136,9 @@ export function ServerFeatures({ token, serverId }: { token: string; serverId: s
         <label>Permission</label><select value={permission} onChange={e=>setPermission(e.target.value)}>{["view_channels","read_messages","send_messages","upload_files","manage_messages","manage_channels","manage_roles","invite_members","kick_members","join_voice","manage_voice"].map(p=><option key={p} value={p}>{p}</option>)}</select>
         <label><input type="checkbox" checked={allowed} onChange={e=>setAllowed(e.target.checked)}/> Autorisée</label><button onClick={()=>void savePermission()}>Enregistrer</button>
       </article>
+    </div>
+    <div className="feature-panel"><h3>Membres et rôles</h3>
+      {members.map(m=><div className="friend-row" key={m.id}><span>{m.username} · @{m.handle} · {m.role}</span>{m.role!=="owner"&&<><select value={memberRoles[m.id]??m.role} onChange={e=>setMemberRoles(current=>({...current,[m.id]:e.target.value}))}><option value="member">Membre</option><option value="moderator">Modérateur</option><option value="guest">Invité</option><option value="teacher">Professeur</option><option value="admin">Admin serveur</option></select><button onClick={()=>void saveMemberRole(m.id)}>Enregistrer</button></>}</div>)}
     </div>
     <div className="feature-panel"><h3>Salons vocaux</h3><form className="inline-form" onSubmit={createRoom}><input value={roomName} onChange={e=>setRoomName(e.target.value)} maxLength={80}/><button>Créer un salon</button></form>
       <div className="voice-list">{rooms.map(r=><VoiceRoom key={r.id} token={token} room={r}/>)}</div>
