@@ -53,6 +53,12 @@ def _send_email(recipient: str, subject: str, body: str) -> None:
         smtp.send_message(message)
 
 
+def _is_expired(value: datetime) -> bool:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=UTC)
+    return value <= datetime.now(UTC)
+
+
 def send_action(db: Session, user: User, action: str) -> None:
     token = secrets.token_urlsafe(40)
     db.add(EmailAction(id=uuid4(), user_id=user.id, action=action,
@@ -100,6 +106,10 @@ def _read_challenge(token: str) -> str:
         raise HTTPException(status_code=401, detail="Code de connexion expiré ou invalide.") from None
 
 
+class EmailInput(BaseModel):
+    email: str = Field(min_length=5, max_length=320)
+
+
 class TokenInput(BaseModel):
     token: str = Field(min_length=20, max_length=256)
 
@@ -131,7 +141,7 @@ def resend_verification(user: User = CURRENT, db: Session = DB):
 def verify_email(payload: TokenInput, db: Session = DB):
     digest = hashlib.sha256(payload.token.encode()).hexdigest()
     action = db.scalar(select(EmailAction).where(EmailAction.token_hash == digest, EmailAction.action == "verify"))
-    if action is None or action.used_at is not None or action.expires_at <= datetime.now(UTC):
+    if action is None or action.used_at is not None or _is_expired(action.expires_at):
         raise HTTPException(status_code=400, detail="Lien invalide ou expiré.")
     user = db.get(User, action.user_id)
     if user is None:
@@ -143,8 +153,8 @@ def verify_email(payload: TokenInput, db: Session = DB):
 
 
 @router.post("/auth/password-reset/request")
-def request_password_reset(payload: dict, db: Session = DB):
-    email = str(payload.get("email", "")).strip().lower()
+def request_password_reset(payload: EmailInput, db: Session = DB):
+    email = payload.email.strip().lower()
     user = db.scalar(select(User).where(User.email == email))
     if user is not None:
         send_action(db, user, "reset")

@@ -330,3 +330,50 @@ def test_totp_two_factor_login(test_client, monkeypatch) -> None:
     assert client.get("/api/v1/auth/me", headers={
         "Authorization": f"Bearer {completed.json()['access_token']}",
     }).status_code == 200
+
+
+def test_email_verification_and_password_recovery(test_client, monkeypatch) -> None:
+    client, factory = test_client
+    from urllib.parse import parse_qs, urlparse
+    from agora_api import account_security
+
+    sent: list[str] = []
+    monkeypatch.setattr(account_security, "_send_email", lambda recipient, subject, body: sent.append(body))
+    registration = client.post("/api/v1/auth/register", json={
+        "email": "emailflow@example.test", "username": "email_flow", "handle": "email_flow",
+        "account_type": "student", "password": "Strong-Test-Password-123",
+    })
+    assert registration.status_code == 201
+    verify_link = next(line for line in sent[-1].splitlines() if "/verify-email?" in line)
+    verify_token = parse_qs(urlparse(verify_link).query)["token"][0]
+    verified_email = client.post("/api/v1/auth/verify-email", json={"token": verify_token})
+    assert verified_email.status_code == 200
+
+    admin_token = create_account(client, factory, "emailadmin@example.test", "email_admin")
+    with factory() as db:
+        admin = db.scalar(select(User).where(User.email == "emailadmin@example.test"))
+        target = db.scalar(select(User).where(User.email == "emailflow@example.test"))
+        assert admin is not None and target is not None
+        db.add(PlatformRole(user_id=admin.id, role="admin"))
+        target_id = str(target.id)
+        db.commit()
+    approved = client.post(f"/api/v1/auth/verification/{target_id}?status=verified",
+        headers={"Authorization": f"Bearer {admin_token}"})
+    assert approved.status_code == 200
+
+    reset_request = client.post("/api/v1/auth/password-reset/request", json={"email": "emailflow@example.test"})
+    assert reset_request.status_code == 200
+    reset_link = next(line for line in sent[-1].splitlines() if "/reset-password?" in line)
+    reset_token = parse_qs(urlparse(reset_link).query)["token"][0]
+    reset = client.post("/api/v1/auth/password-reset/confirm", json={
+        "token": reset_token, "password": "Another-Strong-Password-456",
+    })
+    assert reset.status_code == 200
+    old_login = client.post("/api/v1/auth/login", json={
+        "email": "emailflow@example.test", "password": "Strong-Test-Password-123",
+    })
+    new_login = client.post("/api/v1/auth/login", json={
+        "email": "emailflow@example.test", "password": "Another-Strong-Password-456",
+    })
+    assert old_login.status_code == 401
+    assert new_login.status_code == 200
