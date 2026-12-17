@@ -311,8 +311,8 @@ def test_profiles_friends_dms_permissions_invites_uploads_and_voice(test_client)
     assert client.get(f"/api/v1/servers/{server_id}/voice-rooms", headers=friend).status_code == 200
     assert client.get("/api/v1/voice/ice-config", headers=owner).status_code == 200
 
-    uploaded = client.post("/api/v1/files", headers=owner, data={"server_id": server_id},
-        files={"file": ("capture.png", b"\\x89PNG\\r\\n\\x1a\\nimage", "image/png")})
+    uploaded = client.post("/api/v1/files", headers=owner, params={"server_id": server_id},
+        files={"file": ("capture.png", b"\x89PNG\r\n\x1a\nimage", "image/png")})
     assert uploaded.status_code == 201
     downloaded = client.get(uploaded.json()["url"], headers=friend)
     assert downloaded.status_code == 200
