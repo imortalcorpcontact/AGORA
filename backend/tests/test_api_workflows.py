@@ -453,6 +453,18 @@ def test_email_verification_and_password_recovery(test_client, monkeypatch) -> N
     verified_email = client.post("/api/v1/auth/verify-email", json={"token": verify_token})
     assert verified_email.status_code == 200
 
+    target_login = client.post("/api/v1/auth/login", json={
+        "email": "emailflow@example.test",
+        "password": "Strong-Test-Password-123",
+    })
+    assert target_login.status_code == 200
+    target_card = client.post(
+        "/api/v1/auth/school-card",
+        headers={"Authorization": f"Bearer {target_login.json()['access_token']}"},
+        files={"file": ("carte.png", b"\\x89PNG\\r\\n\\x1a\\ncarte-test", "image/png")},
+    )
+    assert target_card.status_code == 201
+
     admin_token = create_account(client, factory, "emailadmin@example.test", "email_admin")
     with factory() as db:
         admin = db.scalar(select(User).where(User.email == "emailadmin@example.test"))
