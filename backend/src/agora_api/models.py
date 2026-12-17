@@ -57,6 +57,27 @@ class UserSession(Base):
     user: Mapped[User] = relationship(back_populates="sessions")
 
 
+class SchoolCardEvidence(Base):
+    __tablename__ = "school_card_evidence"
+    __table_args__ = (
+        UniqueConstraint("user_id", name="uq_school_card_evidence_user"),
+        CheckConstraint(
+            "byte_size > 0 AND byte_size <= 5242880",
+            name="ck_school_card_evidence_size",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(
+        UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    storage_key: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
+    mime_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    byte_size: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
 class PlatformRole(Base):
     __tablename__ = "platform_roles"
     __table_args__ = (
