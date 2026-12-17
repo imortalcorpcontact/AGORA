@@ -95,6 +95,15 @@ def require_staff(user: User, db: Session) -> set[str]:
     roles = platform_roles(user.id, db)
     if not roles.intersection({"moderator", "admin", "founder"}):
         raise HTTPException(status_code=403, detail="Accès réservé à l'équipe AGORA.")
+    now = datetime.now(UTC)
+    active_ban = db.scalar(select(UserSanction.id).where(
+        UserSanction.target_user_id == user.id,
+        UserSanction.sanction_type.in_({"temporary_ban", "permanent_ban"}),
+        UserSanction.revoked_at.is_(None),
+        (UserSanction.expires_at.is_(None)) | (UserSanction.expires_at > now),
+    ))
+    if active_ban is not None:
+        raise HTTPException(status_code=403, detail="Compte suspendu : accès au personnel désactivé.")
     return roles
 
 
