@@ -18,5 +18,7 @@ jobs:
           pip install -e "./backend[dev]"
       - name: Lint
         run: ruff check backend
+      - name: Migration SQL validation
+        run: alembic -c alembic.ini upgrade head --sql
       - name: Tests
         run: pytest backend/tests
