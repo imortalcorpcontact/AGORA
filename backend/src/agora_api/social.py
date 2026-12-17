@@ -349,7 +349,8 @@ def list_server_members(server_id: UUID, user: User = VERIFIED, db: Session = DB
         person = db.get(User, row.user_id)
         if person:
             result.append({"id": str(person.id), "username": person.username, "handle": person.handle, "role": row.role})
-    return result
+    can_manage_roles = member_role(server_id, user.id, db) == "owner"
+    return [{**item, "can_manage_roles": can_manage_roles} for item in result]
 
 
 @router.put("/servers/{server_id}/members/{member_id}/role")

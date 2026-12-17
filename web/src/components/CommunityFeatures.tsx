@@ -90,7 +90,7 @@ export function ProfileFriends({ token, user }: { token: string; user: Person })
       <section className="feature-panel"><h2>Amis · {friends.length}</h2>
         <form className="inline-form" onSubmit={addFriend}><input placeholder="Identifiant, ex. alex_42" value={handle} onChange={e=>setHandle(e.target.value)} required/><button>Ajouter</button></form>
         {requests.map(r=><article className="friend-row" key={r.id}><span>@{r.handle}</span><button onClick={()=>void decide(r.id,"accept")}>Accepter</button><button className="quiet" onClick={()=>void decide(r.id,"reject")}>Refuser</button></article>)}
-        {friends.map(f=><button className="friend-row friend-select" key={f.id} onClick={()=>setSelected(f.id)}><span>{f.username} · @{f.handle}</span><small>{selected===f.id?"Conversation ouverte":"Message privé"}</small></button>)}
+        {friends.map(f=><div className="friend-row" key={f.id}><button className="friend-select" onClick={()=>setSelected(f.id)}><span>{f.username} · @{f.handle}</span><small>{selected===f.id?"Conversation ouverte":"Message privé"}</small></button><button className="quiet" onClick={async()=>{try{await api(`/friends/${f.id}/block`,token,{method:"POST"});await refreshFriends();setMessage("Utilisateur bloqué.");}catch(cause){setError(cause instanceof Error?cause.message:"Blocage impossible.");}}}>Bloquer</button></div>)}
       </section>
     </div>
     {selected && <section className="feature-panel dm-panel"><h2>Messages privés</h2><div className="dm-history">{messages.map(m=><article key={m.id} className={m.sender_id===user.id?"mine":""}><p>{m.content}</p>{m.attachments?.map((a:{id:string;filename:string;url:string})=><a key={a.id} href={`${API}${a.url}`} target="_blank" rel="noreferrer">{a.filename}</a>)}<small>{new Date(m.created_at).toLocaleString("fr-FR")}</small></article>)}</div><form className="inline-form" onSubmit={sendDm}><input value={dmText} onChange={e=>setDmText(e.target.value)} placeholder="Écrire un message privé…" maxLength={10000}/><input type="file" onChange={e=>setDmFile(e.target.files?.[0]??null)}/><button>Envoyer</button></form></section>}
@@ -101,7 +101,7 @@ export function ServerFeatures({ token, serverId }: { token: string; serverId: s
   const [invite, setInvite] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [rooms, setRooms] = useState<{id:string;name:string}[]>([]);
-  const [members, setMembers] = useState<{id:string;username:string;handle:string;role:string}[]>([]);
+  const [members, setMembers] = useState<{id:string;username:string;handle:string;role:string;can_manage_roles?:boolean}[]>([]);
   const [memberRoles, setMemberRoles] = useState<Record<string,string>>({});
   const [roomName, setRoomName] = useState("Salon vocal");
   const [permission, setPermission] = useState("send_messages");
@@ -138,7 +138,7 @@ export function ServerFeatures({ token, serverId }: { token: string; serverId: s
       </article>
     </div>
     <div className="feature-panel"><h3>Membres et rôles</h3>
-      {members.map(m=><div className="friend-row" key={m.id}><span>{m.username} · @{m.handle} · {m.role}</span>{m.role!=="owner"&&<><select value={memberRoles[m.id]??m.role} onChange={e=>setMemberRoles(current=>({...current,[m.id]:e.target.value}))}><option value="member">Membre</option><option value="moderator">Modérateur</option><option value="guest">Invité</option><option value="teacher">Professeur</option><option value="admin">Admin serveur</option></select><button onClick={()=>void saveMemberRole(m.id)}>Enregistrer</button></>}</div>)}
+      {members.map(m=><div className="friend-row" key={m.id}><span>{m.username} · @{m.handle} · {m.role}</span>{m.role!=="owner"&&m.can_manage_roles&&<><select value={memberRoles[m.id]??m.role} onChange={e=>setMemberRoles(current=>({...current,[m.id]:e.target.value}))}><option value="member">Membre</option><option value="moderator">Modérateur</option><option value="guest">Invité</option><option value="teacher">Professeur</option><option value="admin">Admin serveur</option></select><button onClick={()=>void saveMemberRole(m.id)}>Enregistrer</button></>}</div>)}
     </div>
     <div className="feature-panel"><h3>Salons vocaux</h3><form className="inline-form" onSubmit={createRoom}><input value={roomName} onChange={e=>setRoomName(e.target.value)} maxLength={80}/><button>Créer un salon</button></form>
       <div className="voice-list">{rooms.map(r=><VoiceRoom key={r.id} token={token} room={r}/>)}</div>
