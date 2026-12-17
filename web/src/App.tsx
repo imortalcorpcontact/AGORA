@@ -33,6 +33,8 @@ export default function App() {
   const [password, setPassword] = useState("");
   const [challengeToken, setChallengeToken] = useState("");
   const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [recoveryToken, setRecoveryToken] = useState("");
+  const [newPassword, setNewPassword] = useState("");
   const [username, setUsername] = useState("");
   const [handle, setHandle] = useState("");
   const [accountType, setAccountType] = useState("student");
@@ -75,6 +77,20 @@ export default function App() {
       }
     }
   }
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const actionToken = params.get("token");
+    if (window.location.pathname === "/verify-email" && actionToken) {
+      void request("/auth/verify-email", undefined, {
+        method: "POST", body: JSON.stringify({ token: actionToken }),
+      }).then(() => setNotice("Adresse e-mail vérifiée. L'équipe AGORA pourra ensuite valider ton compte."))
+        .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Lien invalide."));
+      window.history.replaceState({}, "", "/");
+    } else if (window.location.pathname === "/reset-password" && actionToken) {
+      setRecoveryToken(actionToken);
+    }
+  }, []);
 
   useEffect(() => {
     if (token) {
@@ -242,6 +258,22 @@ export default function App() {
   }
 
   if (!token || !user) {
+    if (recoveryToken) {
+      return <main className="auth-shell"><section className="auth-panel"><div className="brand-mark">A</div><h1>Nouveau mot de passe</h1>
+        <form className="auth-form" onSubmit={async event => {
+          event.preventDefault();
+          try {
+            await request("/auth/password-reset/confirm", undefined, {method:"POST", body:JSON.stringify({token:recoveryToken,password:newPassword})});
+            setRecoveryToken(""); setNewPassword(""); setNotice("Mot de passe modifié. Tu peux te connecter.");
+            window.history.replaceState({}, "", "/");
+          } catch (cause) { setError(cause instanceof Error ? cause.message : "Réinitialisation impossible."); }
+        }}>
+          <label>Nouveau mot de passe</label><input type="password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} minLength={12} maxLength={128} required/>
+          <button type="submit">Modifier le mot de passe</button>
+        </form>
+        {error && <p className="form-error">{error}</p>}
+      </section></main>;
+    }
     return <main className="auth-shell">
       <section className="auth-panel">
         <div className="brand-mark">A</div>
