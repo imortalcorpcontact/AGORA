@@ -7,7 +7,7 @@ type Props = {
   onSubmitted: () => void;
 };
 
-const API = import.meta.env.VITE_API_URL ?? "";
+const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
 
 export function ReportMessageDialog({ messageId, token, onClose, onSubmitted }: Props) {
   const [reason, setReason] = useState("harassment");

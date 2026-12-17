@@ -156,7 +156,13 @@ export default function App() {
   async function openServer(server: Server) {
     setError("");
     try {
-      if (server.visibility !== "private") await request(`/servers/${server.id}/join`, token, { method: "POST" });
+      if (server.visibility !== "private") {
+        const joined = await request<{ joined: boolean; request_pending?: boolean }>(`/servers/${server.id}/join`, token, { method: "POST" });
+        if (joined.request_pending) {
+          setNotice("Ta demande d'accès a été envoyée au propriétaire du serveur.");
+          return;
+        }
+      }
       setSelectedServer(server.id);
       sessionStorage.setItem("agora-last-server", server.id);
       setPage("servers");
@@ -270,6 +276,7 @@ export default function App() {
     <section className="content">
       <header><span>ESPACE COMMUNAUTAIRE</span><span className="status">● {user.username}</span></header>
       {error && <p className="form-error" role="alert">{error}</p>}
+      {notice && <p className="success-note" role="status">{notice}</p>}
       {page === "directory" && <>
         <div className="intro"><p>DÉCOUVRIR</p><h1>L'annuaire</h1><label>Des espaces pour apprendre, créer et échanger.</label></div>
         <div className="server-create"><h2>Créer un serveur</h2><form onSubmit={createServer}>
