@@ -42,7 +42,7 @@ export function ProfileFriends({ token, user }: { token: string; user: Person })
     void Promise.all([
       api<Record<string, string>>(`/profiles/${user.handle}`, token),
       refreshFriends(),
-    ]).then(([p]) => setProfile({ username: p.username ?? user.username, bio: p.bio ?? "", status: p.status ?? "online", theme: p.theme ?? "system", pronouns: p.pronouns ?? "" });setAvatarUrl(p.avatar_url??"");setBannerUrl(p.banner_url??""))
+    ]).then(([p]) => { setProfile({ username: p.username ?? user.username, bio: p.bio ?? "", status: p.status ?? "online", theme: p.theme ?? "system", pronouns: p.pronouns ?? "" }); setAvatarUrl(p.avatar_url ?? ""); setBannerUrl(p.banner_url ?? ""); })
       .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Chargement impossible."));
   }, [token, user.handle]);
 
