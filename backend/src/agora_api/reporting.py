@@ -105,7 +105,7 @@ async def create_report(
     description: str = Form(default="", max_length=2000),
     screenshot: UploadFile = SCREENSHOT_FILE,
     user: User = USER_DEPENDENCY,
-    db: Session = Depends(get_db),
+    db: Session = DB_DEPENDENCY,
 ) -> dict[str, str]:
     if reason not in ALLOWED_REASONS:
         raise HTTPException(status_code=422, detail="Motif de signalement invalide.")
@@ -194,8 +194,8 @@ async def create_report(
 @router.get("/moderation/reports")
 def list_reports(
     status: str | None = None,
-    user: User = Depends(_current_user),
-    db: Session = Depends(get_db),
+    user: User = USER_DEPENDENCY,
+    db: Session = DB_DEPENDENCY,
 ) -> list[dict[str, str]]:
     _require_staff(user, db)
     query = select(Report).order_by(Report.created_at.asc())
@@ -220,8 +220,8 @@ def list_reports(
 @router.get("/moderation/reports/{report_id}/evidence")
 def get_report_evidence(
     report_id: UUID,
-    user: User = Depends(_current_user),
-    db: Session = Depends(get_db),
+    user: User = USER_DEPENDENCY,
+    db: Session = DB_DEPENDENCY,
 ) -> dict[str, str | int]:
     _require_staff(user, db)
     evidence = db.scalar(select(ReportEvidence).where(ReportEvidence.report_id == report_id))
@@ -239,8 +239,8 @@ def get_report_evidence(
 @router.get("/moderation/evidence/{evidence_id}")
 def download_report_evidence(
     evidence_id: UUID,
-    user: User = Depends(_current_user),
-    db: Session = Depends(get_db),
+    user: User = USER_DEPENDENCY,
+    db: Session = DB_DEPENDENCY,
 ) -> FileResponse:
     _require_staff(user, db)
     evidence = db.get(ReportEvidence, evidence_id)
@@ -311,8 +311,8 @@ def decide_report(
     decision: str = Form(...),
     reason: str = Form(min_length=5, max_length=2000),
     duration_hours: int | None = Form(default=None, ge=1, le=8760),
-    user: User = Depends(_current_user),
-    db: Session = Depends(get_db),
+    user: User = USER_DEPENDENCY,
+    db: Session = DB_DEPENDENCY,
 ) -> dict[str, str]:
     roles = _require_staff(user, db)
     report = db.get(Report, report_id)
