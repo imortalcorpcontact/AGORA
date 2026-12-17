@@ -8,7 +8,7 @@ import { ProfileFriends, ServerFeatures, RealtimeNotifications, AccountSecurity 
 const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
 type User = { id: string; email: string; username: string; handle: string; account_type: string; verification_status: string; platform_roles: string[] };
 type Server = { id: string; name: string; description: string; visibility: string };
-type Message = { id: string; author_id: string; content: string; created_at: string };
+type Message = { id: string; author_id: string; content: string; created_at: string; attachments?: {id:string;filename:string;url:string}[] };
 type Category = { slug: string; name: string; subcategories: string[] };
 
 async function request<T>(path: string, token?: string, init?: RequestInit): Promise<T> {
@@ -214,7 +214,7 @@ export default function App() {
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedServer || !messageText.trim()) return;
+    if (!selectedServer || (!messageText.trim() && !messageFile)) return;
     setError("");
     try {
       const sent = await request<{id:string}>(`/servers/${selectedServer}/messages`, token, {
@@ -387,6 +387,7 @@ export default function App() {
               <div className="message-list">{messages.map((message) => <article key={message.id}>
                 <div><strong>{message.author_id === user.id ? "Toi" : message.author_id.slice(0, 8)}</strong><small>{new Date(message.created_at).toLocaleString("fr-FR")}</small></div>
                 <p>{message.content}</p>
+                {message.attachments?.map(a=><a key={a.id} href={`${API}${a.url}`} target="_blank" rel="noreferrer">{a.filename}</a>)}
                 {message.author_id !== user.id && <button className="report-link" onClick={() => setReportMessage(message.id)}>Signaler</button>}
               </article>)}</div>
               <form className="message-composer" onSubmit={sendMessage}><input value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder="Écrire un message…" maxLength={10000} /><input type="file" onChange={e=>setMessageFile(e.target.files?.[0]??null)}/><button type="submit">Envoyer</button></form>

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from agora_api.auth import require_verified
 from agora_api.database import get_db
-from agora_api.models import Message, Server, ServerJoinRequest, ServerMember, User, UserSanction
+from agora_api.models import Attachment, Message, Server, ServerJoinRequest, ServerMember, User, UserSanction
 from agora_api.social import can, notify
 
 router = APIRouter(tags=["community"])
@@ -91,7 +91,9 @@ def list_messages(server_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, db: Se
     if not can(server_id, user.id, "read_messages", db):
         raise HTTPException(status_code=403, detail="Permission de lecture manquante.")
     messages = db.scalars(select(Message).where(Message.server_id == server_id, Message.deleted_at.is_(None)).order_by(Message.created_at.asc()).limit(200)).all()
-    return [{"id": str(m.id), "author_id": str(m.author_user_id), "content": m.content, "created_at": m.created_at.isoformat()} for m in messages]
+    return [{"id": str(m.id), "author_id": str(m.author_user_id), "content": m.content, "created_at": m.created_at.isoformat(),
+             "attachments": [{"id": str(a.id), "filename": a.filename, "url": f"/api/v1/files/{a.id}"} for a in db.scalars(select(Attachment).where(Attachment.message_id == m.id)).all()]}
+            for m in messages]
 
 
 @router.post("/servers/{server_id}/messages", status_code=201)

@@ -13,7 +13,7 @@ async function api<T>(path: string, token: string, init?: RequestInit): Promise<
 }
 
 type Person = { id: string; username: string; handle: string };
-type ChatMessage = { id: string; sender_id: string; content: string; created_at: string };
+type ChatMessage = { id: string; sender_id: string; content: string; created_at: string; attachments?: {id:string;filename:string;url:string}[] };
 
 export function ProfileFriends({ token, user }: { token: string; user: Person }) {
   const [profile, setProfile] = useState({ username: user.username, bio: "", status: "online", theme: "system", pronouns: "" });
@@ -64,7 +64,7 @@ export function ProfileFriends({ token, user }: { token: string; user: Person })
     catch (cause) { setError(cause instanceof Error ? cause.message : "Action impossible."); }
   }
   async function sendDm(event: FormEvent) {
-    event.preventDefault(); if (!selected || !dmText.trim()) return;
+    event.preventDefault(); if (!selected || (!dmText.trim() && !dmFile)) return;
     try {
       const sent = await api<{id:string}>(`/dm/${selected}/messages`, token, { method: "POST", body: JSON.stringify({ content: dmText || (dmFile ? "Pièce jointe" : "") }) });
       if(dmFile){const form=new FormData();form.append("file",dmFile);await api(`/files?direct_message_id=${sent.id}`,token,{method:"POST",body:form});}
