@@ -1,7 +1,9 @@
 from collections.abc import Generator
+import base64
 from datetime import UTC, datetime
 
 import pytest
+from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -233,3 +235,97 @@ def test_founder_bootstrap_creates_exactly_two_protected_founders(test_client, m
         },
     )
     assert duplicate_setup.status_code == 409
+
+
+
+def test_profiles_friends_dms_permissions_invites_uploads_and_voice(test_client) -> None:
+    client, factory = test_client
+    owner_token = create_account(client, factory, "socialowner@example.test", "social_owner")
+    friend_token = create_account(client, factory, "socialfriend@example.test", "social_friend")
+    guest_token = create_account(client, factory, "socialguest@example.test", "social_guest")
+    owner = {"Authorization": f"Bearer {owner_token}"}
+    friend = {"Authorization": f"Bearer {friend_token}"}
+    guest = {"Authorization": f"Bearer {guest_token}"}
+
+    profile = client.put("/api/v1/profiles/me", headers=owner, json={
+        "username": "Owner Display", "bio": "A test bio", "status": "away",
+        "theme": "dark", "pronouns": "iel",
+    })
+    assert profile.status_code == 200
+    assert client.get("/api/v1/profiles/social_owner", headers=friend).json()["bio"] == "A test bio"
+
+    sent = client.post("/api/v1/friends/requests", headers=owner, json={"handle": "social_friend"})
+    assert sent.status_code == 201
+    incoming = client.get("/api/v1/friends/requests", headers=friend).json()
+    assert len(incoming) == 1
+    accepted = client.post(f"/api/v1/friends/requests/{incoming[0]['id']}/accept", headers=friend)
+    assert accepted.status_code == 200
+    assert len(client.get("/api/v1/friends", headers=owner).json()) == 1
+
+    dm = client.post(f"/api/v1/dm/{client.get('/api/v1/auth/me', headers=friend).json()['id']}/messages",
+                     headers=owner, json={"content": "Salut en privé"})
+    assert dm.status_code == 201
+    friend_id = client.get("/api/v1/auth/me", headers=owner).json()["id"]
+    assert client.get(f"/api/v1/dm/{friend_id}/messages", headers=friend).json()[0]["content"] == "Salut en privé"
+
+    server = client.post("/api/v1/servers", headers=owner, json={
+        "name": "Serveur permissions", "description": "", "visibility": "public",
+    }).json()
+    server_id = server["id"]
+    assert client.post(f"/api/v1/servers/{server_id}/join", headers=friend).status_code == 200
+    denied = client.put(f"/api/v1/servers/{server_id}/permissions", headers=owner, json={
+        "role": "member", "permission": "send_messages", "allowed": False,
+    })
+    assert denied.status_code == 200
+    assert client.post(f"/api/v1/servers/{server_id}/messages", headers=friend, json={"content": "bloqué"}).status_code == 403
+    client.put(f"/api/v1/servers/{server_id}/permissions", headers=owner, json={
+        "role": "member", "permission": "send_messages", "allowed": True,
+    })
+    assert client.post(f"/api/v1/servers/{server_id}/messages", headers=friend, json={"content": "autorisé"}).status_code == 201
+
+    invite = client.post(f"/api/v1/servers/{server_id}/invites", headers=owner, json={
+        "max_uses": 2, "expires_hours": 24,
+    })
+    assert invite.status_code == 201
+    joined = client.post(f"/api/v1/invites/{invite.json()['code']}/accept", headers=guest)
+    assert joined.status_code == 200 and joined.json()["joined"] is True
+
+    room = client.post(f"/api/v1/servers/{server_id}/voice-rooms", headers=owner, json={"name": "Vocal test"})
+    assert room.status_code == 201
+    assert client.get(f"/api/v1/servers/{server_id}/voice-rooms", headers=friend).status_code == 200
+    assert client.get("/api/v1/voice/ice-config", headers=owner).status_code == 200
+
+    uploaded = client.post("/api/v1/files", headers=owner, data={"server_id": server_id},
+        files={"file": ("capture.png", b"\\x89PNG\\r\\n\\x1a\\nimage", "image/png")})
+    assert uploaded.status_code == 201
+    downloaded = client.get(uploaded.json()["url"], headers=friend)
+    assert downloaded.status_code == 200
+
+
+def test_totp_two_factor_login(test_client, monkeypatch) -> None:
+    client, factory = test_client
+    token = create_account(client, factory, "twofactor@example.test", "two_factor")
+    headers = {"Authorization": f"Bearer {token}"}
+    monkeypatch.setattr(settings, "setup_secret", "this-is-a-test-secret-longer-than-thirty-two")
+    monkeypatch.setattr(settings, "two_factor_encryption_key", Fernet.generate_key().decode())
+
+    setup = client.post("/api/v1/auth/2fa/setup", headers=headers)
+    assert setup.status_code == 200
+    secret = setup.json()["secret"]
+    from agora_api.account_security import _totp
+    raw_secret = base64.b32decode(secret + "=" * (-len(secret) % 8))
+    code = _totp(raw_secret)
+    enabled = client.post("/api/v1/auth/2fa/enable", headers=headers, json={"code": code})
+    assert enabled.status_code == 200
+
+    login = client.post("/api/v1/auth/login", json={
+        "email": "twofactor@example.test", "password": "Strong-Test-Password-123",
+    })
+    assert login.status_code == 200 and login.json()["requires_2fa"] == "true"
+    completed = client.post("/api/v1/auth/2fa/login", json={
+        "challenge_token": login.json()["challenge_token"], "code": _totp(raw_secret),
+    })
+    assert completed.status_code == 200
+    assert client.get("/api/v1/auth/me", headers={
+        "Authorization": f"Bearer {completed.json()['access_token']}",
+    }).status_code == 200
