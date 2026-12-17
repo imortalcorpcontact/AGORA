@@ -35,3 +35,17 @@ jobs:
       - name: Build web client
         working-directory: web
         run: npm run build
+
+  mobile-desktop-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate Android wrapper dependencies
+        working-directory: apps/android
+        run: npm install
+      - name: Validate desktop wrapper dependencies
+        working-directory: apps/desktop
+        run: npm install

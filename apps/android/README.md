@@ -11,7 +11,7 @@ Le client Android utilise Capacitor 6 et partage le client Web, les comptes et l
 Depuis ce dossier :
 ```bash
 npm install
-npm run sync
+npm run build:web
 npx cap add android
 npm run sync
 npm run open
