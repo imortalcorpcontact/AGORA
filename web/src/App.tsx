@@ -350,10 +350,22 @@ export default function App() {
   if (page === "staff" && user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role))) { return <main className="shell"><aside className="rail"><div className="brand-mark">A</div><nav><button onClick={()=>setPage("directory")}>Annuaire</button><button className="active">Administration</button><button onClick={logout}>Déconnexion</button></nav><small>AGORA · {user.handle}</small></aside><section className="content"><StaffPanel token={token} roles={user.platform_roles} username={user.username}/></section></main>; }
 
   if (page === "moderation" && user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role))) {
-    return <main className="app-shell"><aside className="rail"><div className="brand-mark">A</div><nav>
-      <button onClick={() => setPage("directory")}>Annuaire</button><button onClick={() => setPage("servers")}>Mes serveurs</button>
-      <button className="active">Modération</button><button onClick={logout}>Déconnexion</button>
-    </nav></aside><ModerationQueue token={token} /></main>;
+    return <main className={`shell theme-${theme}`}>
+      <aside className="rail"><div className="brand-mark">A</div><nav>
+        <button onClick={() => setPage("directory")}>Annuaire</button>
+        <button onClick={() => setPage("servers")}>Mes serveurs</button>
+        <button className="active">Modération</button>
+        <button onClick={() => setPage("staff")}>Centre du personnel</button>
+        <button onClick={() => setPage("settings")}>Paramètres</button>
+        <button onClick={logout}>Déconnexion</button>
+      </nav><small>AGORA · {user.handle}</small></aside>
+      <section className="content">
+        <header className="topbar"><div><span className="topbar-kicker">ESPACE ÉQUIPE</span><strong className="topbar-greeting">Modération · {user.username}</strong></div>
+          <div className="topbar-actions"><button className="theme-toggle" type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? "☀︎ Thème clair" : "☾ Thème sombre"}</button><span className="status">● En ligne</span></div>
+        </header>
+        <ModerationQueue token={token}/>
+      </section>
+    </main>;
   }
 
   return <main className={`shell theme-${theme}`}>
