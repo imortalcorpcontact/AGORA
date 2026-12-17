@@ -4,16 +4,21 @@ import hashlib
 import hmac
 import secrets
 from datetime import UTC, datetime, timedelta
+import os
+from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora_api.database import get_db
+from agora_api.settings import settings
 from agora_api.models import (
     LoginChallenge,
+    SchoolCardEvidence,
     PlatformRole,
     TwoFactorSecret,
     User,
@@ -116,8 +121,8 @@ def require_staff(user: User, db: Session) -> set[str]:
 
 @router.post("/register", status_code=201)
 def register(payload: RegisterInput, db: Session = DB) -> dict[str, str]:
-    if payload.account_type not in {"student", "teacher"}:
-        raise HTTPException(status_code=422, detail="Type de compte invalide.")
+    if payload.account_type != "student":
+        raise HTTPException(status_code=422, detail="AGORA est réservée aux élèves et étudiants.")
     email = payload.email.strip().lower()
     handle = payload.handle.lower()
     if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
@@ -135,6 +140,76 @@ def register(payload: RegisterInput, db: Session = DB) -> dict[str, str]:
     send_action(db, user, "verify")
     db.commit()
     return {"id": str(user.id), "verification_status": "pending", "message": "Compte créé. La vérification est nécessaire avant l'accès à la communauté."}
+
+
+def _school_card_image_type(data: bytes) -> str | None:
+    if data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+        return "image/png"
+    if data.startswith(b"\\xff\\xd8\\xff"):
+        return "image/jpeg"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+@router.post("/school-card", status_code=201)
+async def upload_school_card(
+    file: UploadFile = File(...),
+    user: User = CURRENT_USER_DEPENDENCY,
+    db: Session = DB,
+) -> dict[str, object]:
+    if user.account_type != "student":
+        raise HTTPException(status_code=403, detail="Seuls les comptes élèves peuvent envoyer une carte scolaire.")
+    if user.verification_status != "pending":
+        raise HTTPException(status_code=409, detail="La vérification de ce compte est déjà terminée.")
+
+    data = await file.read(5 * 1024 * 1024 + 1)
+    if not data or len(data) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="La carte doit peser au maximum 5 Mo.")
+    mime_type = _school_card_image_type(data)
+    if mime_type is None:
+        raise HTTPException(status_code=415, detail="Format refusé : utilise une image JPEG, PNG ou WebP.")
+    if file.content_type and file.content_type != mime_type:
+        raise HTTPException(status_code=415, detail="Le type du fichier ne correspond pas à son contenu.")
+
+    root = settings.school_card_dir.resolve()
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(root, 0o700)
+    suffix = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}[mime_type]
+    storage_key = secrets.token_hex(32) + suffix
+    destination = root / storage_key
+    descriptor = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "wb") as stored_file:
+        stored_file.write(data)
+
+    previous = db.scalar(
+        select(SchoolCardEvidence).where(SchoolCardEvidence.user_id == user.id)
+    )
+    evidence = SchoolCardEvidence(
+        id=uuid4(),
+        user_id=user.id,
+        storage_key=storage_key,
+        mime_type=mime_type,
+        byte_size=len(data),
+        sha256=hashlib.sha256(data).hexdigest(),
+    )
+    if previous is not None:
+        db.delete(previous)
+    db.add(evidence)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        destination.unlink(missing_ok=True)
+        raise
+
+    if previous is not None:
+        (root / previous.storage_key).unlink(missing_ok=True)
+
+    return {
+        "uploaded": True,
+        "message": "Carte reçue. Elle sera consultée uniquement par les administrateurs chargés des vérifications.",
+    }
 
 
 @router.post("/login")
@@ -192,8 +267,27 @@ def set_verification(user_id: str, status: str, user: User = CURRENT_USER_DEPEND
     target = db.get(User, user_id)
     if target is None:
         raise HTTPException(status_code=404, detail="Compte introuvable.")
-    if status == "verified" and target.email_verified_at is None and not platform_roles(target.id, db).intersection({"founder"}):
-        raise HTTPException(status_code=409, detail="Adresse e-mail à vérifier avant validation du compte.")
+    target_roles = platform_roles(target.id, db)
+    is_founder = "founder" in target_roles
+    if status == "verified":
+        if target.email_verified_at is None and not is_founder:
+            raise HTTPException(status_code=409, detail="Adresse e-mail à vérifier avant validation du compte.")
+        if target.account_type != "student" and not is_founder:
+            raise HTTPException(status_code=409, detail="Seuls les comptes élèves peuvent être validés.")
+        if target.account_type == "student" and not is_founder:
+            evidence = db.scalar(
+                select(SchoolCardEvidence).where(SchoolCardEvidence.user_id == target.id)
+            )
+            if evidence is None:
+                raise HTTPException(status_code=409, detail="Carte scolaire manquante : validation impossible.")
+    evidence = db.scalar(
+        select(SchoolCardEvidence).where(SchoolCardEvidence.user_id == target.id)
+    )
+    storage_key = evidence.storage_key if evidence is not None else None
+    if evidence is not None:
+        db.delete(evidence)
     target.verification_status = status
     db.commit()
-    return {"user_id": str(target.id), "verification_status": status}
+    if storage_key:
+        (settings.school_card_dir.resolve() / storage_key).unlink(missing_ok=True)
+    return {"user_id": str(target.id), "verification_status": status, "school_card_deleted": bool(storage_key)}
