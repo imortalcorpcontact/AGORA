@@ -178,7 +178,7 @@ def test_founder_bootstrap_creates_exactly_two_protected_founders(test_client, m
     client, factory = test_client
     first_token = create_account(client, factory, "founder1@example.test", "founder_one", verified=False)
     second_token = create_account(client, factory, "founder2@example.test", "founder_two", verified=False)
-    monkeypatch.setenv("AGORA_SETUP_SECRET", "test-only-founder-bootstrap-secret-123456")
+    monkeypatch.setattr(settings, "setup_secret", "test-only-founder-bootstrap-secret-123456")
     initialized = client.post(
         "/api/v1/setup/founders",
         headers={"X-Setup-Secret": "test-only-founder-bootstrap-secret-123456"},

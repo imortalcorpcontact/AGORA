@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 import secrets
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -10,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from agora_api.database import get_db
 from agora_api.models import PlatformRole, User
+from agora_api.settings import settings
 
 router = APIRouter(prefix="/setup", tags=["initial-setup"])
 DB = Depends(get_db)
@@ -22,7 +22,7 @@ class FounderSetup(BaseModel):
 
 @router.post("/founders", status_code=201)
 def initialize_founders(payload: FounderSetup, x_setup_secret: str | None = Header(default=None), db: Session = DB):
-    configured_secret = os.getenv("AGORA_SETUP_SECRET", "")
+    configured_secret = settings.setup_secret
     if len(configured_secret) < 32:
         raise HTTPException(status_code=503, detail="Initialisation désactivée : AGORA_SETUP_SECRET doit contenir au moins 32 caractères.")
     if not x_setup_secret or not secrets.compare_digest(x_setup_secret, configured_secret):
