@@ -122,3 +122,34 @@ Afficher dans les mentions légales et le pied de page :
 > AGORA n'est pas affiliée à la Croix-Rouge de Brest et ne représente pas cet organisme.
 
 Ne pas utiliser son logo ni suggérer un partenariat.
+
+
+## 12. Signalement des messages et modération
+
+Chaque message communautaire dispose d'une action **Signaler** accessible à ses lecteurs.
+
+### Dépôt d'un signalement
+- Le signalement concerne un message précis et conserve son identifiant, son auteur, son serveur/salon et sa date.
+- Le membre choisit un motif : harcèlement, insultes, menace, contenu inapproprié, spam, discrimination ou autre.
+- Une capture d'écran est obligatoire pour envoyer le signalement. Une explication complémentaire est facultative.
+- La capture est téléversée de façon privée, contrôlée (type MIME réel, taille maximale, nom de fichier généré), stockée hors du répertoire public et liée au signalement.
+- L'interface rappelle de masquer les données personnelles non nécessaires visibles dans la capture.
+- Le serveur conserve aussi le contexte minimal du message signalé afin que la modération ne dépende pas uniquement d'une image.
+- Un membre ne peut pas signaler le même message en boucle ; des limites anti-abus et une détection des signalements répétitifs sont prévues.
+
+### Accès à la file de modération
+Les signalements sont visibles uniquement par les modérateurs autorisés, les administrateurs AGORA et les deux comptes fondateurs. L'accès est contrôlé côté API, journalisé et limité au besoin d'en connaître. Une notification interne informe les personnes habilitées ; aucune preuve n'est envoyée dans un canal public ou à des personnes non autorisées.
+
+### Examen et décisions
+Un signalement ne déclenche jamais automatiquement une sanction. Le membre habilité peut :
+- classer sans suite ;
+- demander un complément ou marquer le signalement comme nécessitant un examen supplémentaire ;
+- émettre un avertissement ;
+- supprimer ou masquer le message selon les règles applicables ;
+- appliquer une restriction temporaire ;
+- exclure temporairement ou bannir un membre, selon ses permissions.
+
+Toute décision de modération comporte un motif, l'identité du décideur, la date et la mesure appliquée. Les actions sensibles sont inscrites dans un journal d'audit non modifiable depuis l'interface ordinaire. Les permissions de sanction sont vérifiées côté serveur ; un modérateur ne peut pas dépasser les droits qui lui ont été attribués.
+
+### Confidentialité et conservation
+Les preuves sont privées, chiffrées en transit et protégées au repos lorsque l'infrastructure le permet. Elles ne sont jamais accessibles par une URL publique prévisible. La durée de conservation doit être définie dans la politique de confidentialité, limitée au traitement du dossier et aux éventuelles contestations ; les preuves sont ensuite supprimées de manière contrôlée. Les personnes signalées ne reçoivent pas l'identité du déclarant par défaut. Les signalements malveillants répétés peuvent eux-mêmes faire l'objet d'une mesure proportionnée.
