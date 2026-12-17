@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora_api.database import get_db
-from agora_api.models import PlatformRole, User, UserSanction, UserSession
+from agora_api.models import PlatformRole, TwoFactorSecret, User, UserSanction, UserSession
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 DB = Depends(get_db)
@@ -123,6 +123,9 @@ def register(payload: RegisterInput, db: Session = DB) -> dict[str, str]:
         password_hash=_password_hash(payload.password),
     )
     db.add(user)
+    db.flush()
+    from agora_api.account_security import send_action
+    send_action(db, user, "verify")
     db.commit()
     return {"id": str(user.id), "verification_status": "pending", "message": "Compte créé. La vérification est nécessaire avant l'accès à la communauté."}
 
@@ -134,6 +137,10 @@ def login(payload: LoginInput, db: Session = DB) -> dict[str, str]:
         raise HTTPException(status_code=401, detail="Identifiants incorrects.")
     if user.verification_status == "rejected":
         raise HTTPException(status_code=403, detail="La vérification de ce compte a été refusée.")
+    two_factor = db.get(TwoFactorSecret, user.id)
+    if two_factor is not None and two_factor.enabled:
+        from agora_api.account_security import _challenge
+        return {"requires_2fa": "true", "challenge_token": _challenge(str(user.id))}
     token = secrets.token_urlsafe(48)
     db.add(UserSession(
         id=uuid4(), user_id=user.id, token_hash=hashlib.sha256(token.encode()).hexdigest(),
@@ -171,6 +178,8 @@ def set_verification(user_id: str, status: str, user: User = CURRENT_USER_DEPEND
     target = db.get(User, user_id)
     if target is None:
         raise HTTPException(status_code=404, detail="Compte introuvable.")
+    if status == "verified" and target.email_verified_at is None and not platform_roles(target.id, db).intersection({"founder"}):
+        raise HTTPException(status_code=409, detail="Adresse e-mail à vérifier avant validation du compte.")
     target.verification_status = status
     db.commit()
     return {"user_id": str(target.id), "verification_status": status}

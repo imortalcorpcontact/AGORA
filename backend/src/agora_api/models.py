@@ -42,6 +42,7 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     sessions: Mapped[list["UserSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
 
@@ -249,6 +250,7 @@ class FriendRequest(Base):
 
 class DirectConversation(Base):
     __tablename__ = "direct_conversations"
+    __table_args__ = (UniqueConstraint("user_low_id", "user_high_id", name="uq_direct_conversation_pair"),)
     id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
     user_low_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     user_high_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
