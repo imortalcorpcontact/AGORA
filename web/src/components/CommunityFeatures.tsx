@@ -142,14 +142,14 @@ function VoiceRoom({token,room}:{token:string;room:{id:string;name:string}}){
   async function connect(){
     try{
       const ticket=await api<{ticket:string}>("/realtime/ticket",token,{method:"POST"});
-      const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});local.current=stream;
+      const ice=await api<{ice_servers:RTCIceServer[]}>("/voice/ice-config",token);\n      const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});local.current=stream;
       const wsBase=API.replace(/^http/,"ws");
       const ws=new WebSocket(`${wsBase}/api/v1/realtime/voice/${room.id}?ticket=${encodeURIComponent(ticket.ticket)}`);
       socket.current=ws;
       const send=(data:unknown)=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(data));};
       const peer=(id:string)=>{
         let pc=peers.current.get(id);if(pc)return pc;
-        pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+        pc=new RTCPeerConnection({iceServers:ice.ice_servers});
         stream.getTracks().forEach(track=>pc!.addTrack(track,stream));
         pc.onicecandidate=e=>{if(e.candidate)send({type:"ice",data:{to:id,candidate:e.candidate}});};
         pc.ontrack=e=>{let audio=audioRefs.current.get(id);if(!audio){audio=new Audio();audio.autoplay=true;audioRefs.current.set(id,audio);}audio.srcObject=e.streams[0];};
