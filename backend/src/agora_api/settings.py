@@ -12,6 +12,15 @@ class Settings(BaseSettings):
     allowed_origins: list[str] = ["http://localhost:5173"]
     report_evidence_dir: Path = Path("var/private/report-evidence")
     setup_secret: str = ""
+    attachment_dir: Path = Path("var/private/attachments")
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "noreply@agora.local"
+    smtp_starttls: bool = True
+    public_web_url: str = "http://localhost:5173"
+    two_factor_encryption_key: str = ""
 
 
 settings = Settings()
