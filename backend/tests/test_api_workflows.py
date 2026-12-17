@@ -73,6 +73,24 @@ def test_pending_user_can_only_use_support(test_client) -> None:
     assert history.status_code == 200
     assert history.json()[0]["body"].startswith("Bonjour")
 
+    staff_token = create_account(client, factory, "supportstaff@example.test", "support_staff")
+    with factory() as db:
+        staff = db.scalar(select(User).where(User.email == "supportstaff@example.test"))
+        pending_user = db.scalar(select(User).where(User.email == "pending@example.test"))
+        assert staff is not None and pending_user is not None
+        db.add(PlatformRole(user_id=staff.id, role="moderator"))
+        db.commit()
+        pending_id = str(pending_user.id)
+    staff_headers = {"Authorization": f"Bearer {staff_token}"}
+    inbox = client.get("/api/v1/support/conversations", headers=staff_headers)
+    assert inbox.status_code == 200
+    reply = client.post("/api/v1/support/messages", headers=staff_headers, json={
+        "conversation_user_id": pending_id, "body": "Nous allons examiner ta demande.",
+    })
+    assert reply.status_code == 201
+    history = client.get("/api/v1/support/messages", headers=headers)
+    assert len(history.json()) == 2
+
 
 def test_report_requires_screenshot_and_admin_sanction_is_enforced(test_client) -> None:
     client, factory = test_client

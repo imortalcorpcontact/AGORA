@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import CHAR, TypeDecorator
 
@@ -210,7 +210,10 @@ class SuggestionVote(Base):
 
 class ServerJoinRequest(Base):
     __tablename__ = "server_join_requests"
-    __table_args__ = (CheckConstraint("status IN ('pending', 'approved', 'rejected')", name="ck_server_join_requests_status"),)
+    __table_args__ = (
+        CheckConstraint("status IN ('pending', 'approved', 'rejected')", name="ck_server_join_requests_status"),
+        UniqueConstraint("server_id", "user_id", name="uq_server_join_requests_server_user"),
+    )
     id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
     server_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), nullable=False)
     user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
