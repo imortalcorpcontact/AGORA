@@ -463,12 +463,12 @@ async def upload_file(file: UploadFile = File(...),  # noqa: B008
         raise HTTPException(status_code=403, detail="Permission d’envoi de fichiers manquante.")
     if message_id:
         message = db.get(Message, message_id)
-        if message is None or message.server_id != server_id or not can(server_id, user.id, "send_messages", db):
+        if message is None or message.author_user_id != user.id or message.server_id != server_id or not can(server_id, user.id, "send_messages", db):
             raise HTTPException(status_code=403, detail="Association au message refusée.")
     if direct_message_id:
         direct_message = db.get(DirectMessage, direct_message_id)
         conversation = db.get(DirectConversation, direct_message.conversation_id) if direct_message else None
-        if conversation is None or user.id not in {conversation.user_low_id, conversation.user_high_id}:
+        if conversation is None or user.id not in {conversation.user_low_id, conversation.user_high_id} or not are_friends(conversation.user_low_id, conversation.user_high_id, db):
             raise HTTPException(status_code=403, detail="Conversation privée.")
     data = await file.read(MAX_UPLOAD + 1)
     if not data or len(data) > MAX_UPLOAD:
@@ -511,7 +511,7 @@ def download_file(file_id: UUID, user: User = VERIFIED, db: Session = DB):
     if item.direct_message_id:
         dm = db.get(DirectMessage, item.direct_message_id)
         conversation = db.get(DirectConversation, dm.conversation_id) if dm else None
-        if conversation is None or user.id not in {conversation.user_low_id, conversation.user_high_id}:
+        if conversation is None or user.id not in {conversation.user_low_id, conversation.user_high_id} or not are_friends(conversation.user_low_id, conversation.user_high_id, db):
             raise HTTPException(status_code=403, detail="Fichier privé.")
     elif item.uploader_id != user.id and item.server_id is None:
         raise HTTPException(status_code=403, detail="Fichier privé.")

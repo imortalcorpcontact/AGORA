@@ -121,8 +121,8 @@ def delete_own_message(message_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, 
     message = db.get(Message, message_id)
     if message is None:
         raise HTTPException(status_code=404, detail="Message introuvable.")
-    if message.author_user_id != user.id:
-        raise HTTPException(status_code=403, detail="Tu ne peux supprimer que tes propres messages.")
+    if message.author_user_id != user.id and not can(message.server_id, user.id, "manage_messages", db):
+        raise HTTPException(status_code=403, detail="Tu ne peux supprimer que tes propres messages ou disposer de la permission de modération.")
     message.deleted_at = datetime.now(UTC)
     db.commit()
     return {"id": str(message.id), "deleted": True}
