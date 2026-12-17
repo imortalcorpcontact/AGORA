@@ -14,6 +14,7 @@ from agora_api.models import Message, Server, ServerJoinRequest, ServerMember, U
 
 router = APIRouter(tags=["community"])
 DB = Depends(get_db)
+VERIFIED_USER_DEPENDENCY = Depends(require_verified)
 
 
 def active_sanctions(user_id: UUID, db: Session) -> list[UserSanction]:
@@ -40,7 +41,7 @@ class MessageInput(BaseModel):
 
 
 @router.post("/servers", status_code=201)
-def create_server(payload: ServerInput, user: User = Depends(require_verified), db: Session = DB):
+def create_server(payload: ServerInput, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
     enforce_not_banned(user, db)
     if payload.visibility not in {"public", "private", "request"}:
         raise HTTPException(status_code=422, detail="Visibilité invalide.")

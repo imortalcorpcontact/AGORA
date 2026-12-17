@@ -11,12 +11,19 @@ from sqlalchemy.orm import Session
 from agora_api.auth import current_user, platform_roles, require_staff, require_verified
 from agora_api.database import get_db
 from agora_api.models import (
-    Server, ServerJoinRequest, ServerMember, Suggestion, SuggestionVote,
-    SupportMessage, User,
+    Server,
+    ServerJoinRequest,
+    ServerMember,
+    Suggestion,
+    SuggestionVote,
+    SupportMessage,
+    User,
 )
 
 router = APIRouter(tags=["support", "suggestions", "server-access"])
 DB = Depends(get_db)
+CURRENT_USER_DEPENDENCY = Depends(current_user)
+VERIFIED_USER_DEPENDENCY = Depends(require_verified)
 
 
 class SupportInput(BaseModel):
@@ -36,7 +43,7 @@ class SuggestionDecision(BaseModel):
 
 
 @router.get("/support/messages")
-def support_history(conversation_user_id: str | None = None, user: User = Depends(current_user), db: Session = DB):
+def support_history(conversation_user_id: str | None = None, user: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
     roles = platform_roles(user.id, db)
     is_staff = bool(roles.intersection({"moderator", "admin", "founder"}))
     target_id = conversation_user_id or str(user.id)
@@ -70,7 +77,7 @@ def send_support_message(payload: SupportInput, user: User = Depends(current_use
 
 
 @router.get("/suggestions")
-def list_suggestions(user: User = Depends(require_verified), db: Session = DB):
+def list_suggestions(user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
     rows = db.scalars(select(Suggestion).order_by(Suggestion.created_at.desc()).limit(200)).all()
     return [{
         "id": str(item.id), "title": item.title, "category": item.category,

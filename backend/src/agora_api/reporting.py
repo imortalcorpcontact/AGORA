@@ -13,13 +13,24 @@ from sqlalchemy.orm import Session
 from agora_api.auth import current_user, require_staff, require_verified
 from agora_api.database import get_db
 from agora_api.models import (
-    Message, ModerationAction, ModerationAuditLog, ModerationNotification,
-    PlatformRole, Report, ReportEvidence, ServerMember, User, UserSanction,
+    Message,
+    ModerationAction,
+    ModerationAuditLog,
+    ModerationNotification,
+    PlatformRole,
+    Report,
+    ReportEvidence,
+    ServerMember,
+    User,
+    UserSanction,
 )
 from agora_api.settings import settings
 
 router = APIRouter(tags=["reports", "moderation"])
 DB = Depends(get_db)
+CURRENT_USER_DEPENDENCY = Depends(current_user)
+VERIFIED_USER_DEPENDENCY = Depends(require_verified)
+SCREENSHOT_UPLOAD = File(...)
 MAX_EVIDENCE_BYTES = 5 * 1024 * 1024
 ALLOWED_REASONS = {"harassment", "insults", "threat", "inappropriate_content", "spam", "discrimination", "other"}
 ALLOWED_DECISIONS = {"dismiss", "warning", "remove_message", "temporary_restriction", "temporary_ban", "permanent_ban"}
@@ -41,8 +52,8 @@ async def create_report(
     message_id: str = Form(min_length=1, max_length=64),
     reason: str = Form(min_length=2, max_length=40),
     description: str = Form(default="", max_length=2000),
-    screenshot: UploadFile = File(...),
-    user: User = Depends(require_verified),
+    screenshot: UploadFile = SCREENSHOT_UPLOAD,
+    user: User = VERIFIED_USER_DEPENDENCY,
     db: Session = DB,
 ) -> dict[str, str]:
     if reason not in ALLOWED_REASONS:
@@ -98,7 +109,7 @@ async def create_report(
 
 
 @router.get("/moderation/reports")
-def list_reports(status: str | None = None, user: User = Depends(current_user), db: Session = DB):
+def list_reports(status: str | None = None, user: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
     require_staff(user, db)
     query = select(Report).order_by(Report.created_at.asc())
     if status:

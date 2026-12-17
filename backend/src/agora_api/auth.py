@@ -66,10 +66,16 @@ def current_user(authorization: str | None = Header(default=None), db: Session =
     return row[1]
 
 
-def require_verified(user: User = Depends(current_user)) -> User:
+CURRENT_USER_DEPENDENCY = Depends(current_user)
+
+
+def require_verified(user: User = CURRENT_USER_DEPENDENCY) -> User:
     if user.verification_status != "verified":
         raise HTTPException(status_code=403, detail="Compte en attente de vérification.")
     return user
+
+
+VERIFIED_USER_DEPENDENCY = Depends(require_verified)
 
 
 def platform_roles(user_id, db: Session) -> set[str]:
@@ -120,7 +126,7 @@ def login(payload: LoginInput, db: Session = DB) -> dict[str, str]:
 
 
 @router.get("/me")
-def me(user: User = Depends(current_user), db: Session = DB) -> dict[str, object]:
+def me(user: User = CURRENT_USER_DEPENDENCY, db: Session = DB) -> dict[str, object]:
     return {"id": str(user.id), "email": user.email, "username": user.username, "handle": user.handle,
             "account_type": user.account_type, "verification_status": user.verification_status,
             "platform_roles": sorted(platform_roles(user.id, db))}

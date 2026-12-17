@@ -11,6 +11,7 @@ from agora_api.models import PlatformRole, User
 
 router = APIRouter(prefix="/admin", tags=["administration"])
 DB = Depends(get_db)
+CURRENT_USER_DEPENDENCY = Depends(current_user)
 
 
 class RoleChange(BaseModel):
@@ -19,7 +20,7 @@ class RoleChange(BaseModel):
 
 
 @router.post("/roles", status_code=201)
-def grant_role(payload: RoleChange, actor: User = Depends(current_user), db: Session = DB):
+def grant_role(payload: RoleChange, actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
     roles = require_staff(actor, db)
     if "founder" not in roles:
         raise HTTPException(status_code=403, detail="Seuls les fondateurs peuvent attribuer les rôles du personnel.")
