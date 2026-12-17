@@ -98,3 +98,21 @@ html[data-theme="light"] .auth-panel{background:rgba(255,255,255,.96);color:#292
 html[data-theme="light"] .auth-panel h1,html[data-theme="light"] .auth-form label{color:#29263f}
 html[data-theme="light"] .muted,html[data-theme="light"] .staff-note p,html[data-theme="light"] .staff-card p{color:#6d6a86}
 html[data-theme="light"] .theme-toggle{background:#fff;color:#383451}
+
+
+/* Moderation page inside the shared application shell */
+.moderation-queue{width:100%;max-width:1180px;margin:0 auto;padding:30px 0 42px;min-width:0}
+.moderation-queue header{min-width:0}
+.moderation-queue header h1{font-size:clamp(30px,4vw,42px);line-height:1.12}
+.moderation-layout{grid-template-columns:minmax(230px,.82fr) minmax(0,1.35fr);align-items:start}
+.report-list{min-width:0}
+.report-row{min-width:0;overflow-wrap:anywhere}
+.report-detail{min-width:0;overflow:hidden}
+.report-detail input,.report-detail select,.report-detail textarea{max-width:100%;min-width:0}
+html[data-theme="light"] .moderation-queue{color:#29263f}
+html[data-theme="light"] .moderation-queue header p:not(.eyebrow){color:#65637e}
+html[data-theme="light"] .report-row,html[data-theme="light"] .report-detail{background:#fff;border-color:rgba(69,63,125,.16);color:#29263f}
+html[data-theme="light"] .report-row small,html[data-theme="light"] .report-detail p{color:#65637e}
+html[data-theme="light"] .report-detail input,html[data-theme="light"] .report-detail select,html[data-theme="light"] .report-detail textarea{background:#f8f7ff;color:#29263f;border-color:rgba(69,63,125,.2)}
+@media(max-width:900px){.moderation-layout{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}}
+@media(max-width:680px){.moderation-queue{padding:24px 0}.moderation-layout{grid-template-columns:minmax(0,1fr)}.moderation-queue header{padding-bottom:16px}.report-detail{padding:16px}}
