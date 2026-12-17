@@ -290,7 +290,7 @@ def test_profiles_friends_dms_permissions_invites_uploads_and_voice(test_client)
     })
     server_message = client.post(f"/api/v1/servers/{server_id}/messages", headers=friend, json={"content": "autorisé"})
     assert server_message.status_code == 201
-    server_file = client.post("/api/v1/files", headers=friend, data={"server_id": server_id, "message_id": server_message.json()["id"]},
+    server_file = client.post("/api/v1/files", headers=friend, params={"server_id": server_id, "message_id": server_message.json()["id"]},
         files={"file": ("server-note.txt", b"Document partage", "text/plain")})
     assert server_file.status_code == 201
     assert client.get(f"/api/v1/servers/{server_id}/messages", headers=owner).json()[0]["attachments"][0]["filename"] == "server-note.txt"
