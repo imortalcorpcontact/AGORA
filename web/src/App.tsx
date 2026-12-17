@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { ModerationQueue } from "./components/ModerationQueue";
+import { StaffPanel } from "./components/StaffPanel";
 import { ReportMessageDialog } from "./components/ReportMessageDialog";
 import { SupportInbox } from "./components/SupportInbox";
 import { VerificationQueue } from "./components/VerificationQueue";
@@ -56,7 +57,7 @@ export default function App() {
   const [newServerName, setNewServerName] = useState("");
   const [newServerDescription, setNewServerDescription] = useState("");
   const [reportMessage, setReportMessage] = useState<string | null>(null);
-  const [page, setPage] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification" | "profile" | "friends" | "settings">("directory");
+  const [page, setPage] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification" | "profile" | "friends" | "settings" | "staff">("directory");
   const [supportMessages, setSupportMessages] = useState<{ id: string; sender_user_id: string; body: string; created_at: string }[]>([]);
   const [supportText, setSupportText] = useState("");
   const [suggestions, setSuggestions] = useState<{ id: string; title: string; category: string; description: string; status: string; votes: number; staff_response: string }[]>([]);
@@ -345,6 +346,8 @@ export default function App() {
     </section></main>;
   }
 
+  if (page === "staff" && user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role))) { return <main className="shell"><aside className="rail"><div className="brand-mark">A</div><nav><button onClick={()=>setPage("directory")}>Annuaire</button><button className="active">Administration</button><button onClick={logout}>Déconnexion</button></nav><small>AGORA · {user.handle}</small></aside><section className="content"><StaffPanel token={token} roles={user.platform_roles} username={user.username}/></section></main>; }
+
   if (page === "moderation" && user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role))) {
     return <main className="app-shell"><aside className="rail"><div className="brand-mark">A</div><nav>
       <button onClick={() => setPage("directory")}>Annuaire</button><button onClick={() => setPage("servers")}>Mes serveurs</button>
@@ -361,7 +364,7 @@ export default function App() {
       <button className={page === "friends" ? "active" : ""} onClick={() => setPage("friends")}>Amis et messages</button>
       <button className={page === "settings" ? "active" : ""} onClick={() => setPage("settings")}>Sécurité</button>
       {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <>
-        <button onClick={() => setPage("moderation")}>Modération</button>
+        <button onClick={() => setPage("staff")}>Centre du personnel</button><button onClick={() => setPage("moderation")}>Modération</button>
         <button className={page === "support" ? "active" : ""} onClick={() => setPage("support")}>Assistance</button>
         {user.platform_roles.some((role) => ["admin", "founder"].includes(role)) && <button className={page === "verification" ? "active" : ""} onClick={() => setPage("verification")}>Vérifications</button>}
       </>}
