@@ -98,7 +98,7 @@ def test_pending_user_can_only_use_support(test_client) -> None:
     card_upload = client.post(
         "/api/v1/auth/school-card",
         headers=headers,
-        files={"file": ("carte.png", b"\\x89PNG\\r\\n\\x1a\\ncarte-test", "image/png")},
+        files={"file": ("carte.png", b"\x89PNG\r\n\x1a\ncarte-test", "image/png")},
     )
     assert card_upload.status_code == 201
     assert client.get("/api/v1/servers", headers=headers).status_code == 403
