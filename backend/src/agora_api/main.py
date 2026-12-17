@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from agora_api.reporting import router as reporting_router
 from agora_api.routes import router
 from agora_api.settings import settings
 
@@ -19,6 +20,7 @@ app.add_middleware(
 )
 
 app.include_router(router, prefix=settings.api_prefix)
+app.include_router(reporting_router, prefix=settings.api_prefix)
 
 
 @app.get("/", tags=["meta"])
