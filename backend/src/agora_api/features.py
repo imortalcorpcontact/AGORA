@@ -25,7 +25,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from agora_api.auth import require_staff, require_verified
 from agora_api.database import get_db
-from agora_api.models import Attachment, Base, Server, ServerMember, User, UUIDType, utc_now
+from agora_api.models import Attachment, Base, Server, ServerChannel, ServerMember, User, UUIDType, utc_now
 from agora_api.settings import settings
 
 router = APIRouter(prefix="/features", tags=["classes", "boosts", "premium", "resources"])
@@ -237,9 +237,33 @@ def active_premium(user_id: UUID, db: Session) -> bool:
     )) is not None
 
 
-def class_payload(item: Classroom) -> dict:
+def class_payload(item: Classroom, server_id: UUID | None = None) -> dict:
     return {"id": str(item.id), "establishment": item.establishment, "school_year": item.school_year,
-            "grade": item.grade, "section": item.section, "name": f"{item.grade} {item.section}"}
+            "grade": item.grade, "section": item.section, "name": f"{item.grade} {item.section}",
+            "server_id": str(server_id) if server_id else None}
+
+
+def ensure_class_server(classroom: Classroom, owner: User, db: Session) -> Server:
+    marker = f"classroom:{classroom.id}"
+    server = db.scalar(select(Server).where(Server.category == "Classes", Server.tags == marker))
+    if server is None:
+        server = Server(
+            id=uuid4(), owner_user_id=owner.id,
+            name=f"{classroom.grade} {classroom.section} · {classroom.school_year}",
+            description=f"Serveur privé de la classe {classroom.grade} {classroom.section}.",
+            visibility="private", category="Classes", subcategory=classroom.grade, tags=marker,
+        )
+        db.add(server)
+        db.flush()
+        db.add(ServerMember(server_id=server.id, user_id=owner.id, role="owner"))
+        db.add(ServerChannel(server_id=server.id, name="general", channel_type="text", created_by=owner.id))
+    enrollments = db.scalars(select(ClassEnrollment).where(ClassEnrollment.classroom_id == classroom.id)).all()
+    for enrollment in enrollments:
+        if db.get(ServerMember, (server.id, enrollment.user_id)) is None:
+            db.add(ServerMember(server_id=server.id, user_id=enrollment.user_id, role="member"))
+    if db.get(ServerMember, (server.id, owner.id)) is None:
+        db.add(ServerMember(server_id=server.id, user_id=owner.id, role="owner"))
+    return server
 
 
 @router.get("/public/classes")
@@ -265,8 +289,10 @@ def create_class(payload: ClassroomCreate, user: User = VERIFIED, db: Session = 
         raise HTTPException(status_code=409, detail="Cette classe existe déjà.")
     item = Classroom(**payload.model_dump())
     db.add(item)
+    db.flush()
+    server = ensure_class_server(item, user, db)
     db.commit()
-    return class_payload(item)
+    return class_payload(item, server.id)
 
 
 @router.post("/classes/me", status_code=201)
@@ -282,8 +308,12 @@ def enroll(payload: EnrollmentInput, user: User = VERIFIED, db: Session = DB):
             return {"enrolled": True, "classroom": class_payload(classroom)}
         raise HTTPException(status_code=409, detail="Tu es déjà inscrit dans une classe pour cette année scolaire. Contacte l'administration pour la modifier.")
     db.add(ClassEnrollment(classroom_id=classroom.id, user_id=user.id, school_year=classroom.school_year))
+    db.flush()
+    server = ensure_class_server(classroom, user, db)
+    if db.get(ServerMember, (server.id, user.id)) is None:
+        db.add(ServerMember(server_id=server.id, user_id=user.id, role="member"))
     db.commit()
-    return {"enrolled": True, "classroom": class_payload(classroom)}
+    return {"enrolled": True, "classroom": class_payload(classroom, server.id), "server_id": str(server.id)}
 
 
 @router.get("/classes/me")
@@ -293,7 +323,11 @@ def my_class(user: User = VERIFIED, db: Session = DB):
         return {"classroom": None, "is_delegate": False}
     classroom = db.get(Classroom, enrollment.classroom_id)
     delegate = db.scalar(select(ClassDelegate.id).where(ClassDelegate.classroom_id == classroom.id, ClassDelegate.user_id == user.id))
-    return {"classroom": class_payload(classroom), "is_delegate": delegate is not None}
+    server = db.scalar(select(Server).where(Server.category == "Classes", Server.tags == f"classroom:{classroom.id}"))
+    if server is None:
+        server = ensure_class_server(classroom, user, db)
+        db.commit()
+    return {"classroom": class_payload(classroom, server.id), "server_id": str(server.id), "is_delegate": delegate is not None}
 
 
 @router.get("/admin/classes/{classroom_id}/members")
