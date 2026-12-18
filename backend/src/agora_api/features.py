@@ -108,6 +108,8 @@ class ProfileAppearance(Base):
     accent_color: Mapped[str] = mapped_column(String(7), nullable=False, default="#8275d8")
     background_color: Mapped[str] = mapped_column(String(7), nullable=False, default="#17171c")
     text_color: Mapped[str] = mapped_column(String(7), nullable=False, default="#ececf0")
+    avatar_gif_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    banner_gif_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 
 
