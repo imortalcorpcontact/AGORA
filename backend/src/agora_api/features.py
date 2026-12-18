@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import os
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from uuid import UUID, uuid4
 
@@ -419,6 +419,11 @@ def premium_status(user: User = VERIFIED, db: Session = DB):
 
 @router.post("/premium/appointments", status_code=201)
 def request_appointment(payload: AppointmentInput, user: User = VERIFIED, db: Session = DB):
+    if payload.preferred_at is not None:
+        if payload.preferred_at.tzinfo is None:
+            raise HTTPException(status_code=422, detail="Le créneau souhaité doit inclure un fuseau horaire.")
+        if payload.preferred_at <= datetime.now(UTC) or payload.preferred_at > datetime.now(UTC) + timedelta(days=180):
+            raise HTTPException(status_code=422, detail="Le créneau souhaité doit être dans les 180 prochains jours.")
     if payload.plan not in PLANS:
         raise HTTPException(status_code=422, detail="Formule inconnue.")
     pending = db.scalar(select(Subscription.id).where(Subscription.user_id == user.id, Subscription.status.in_({"pending_payment", "active"})))
