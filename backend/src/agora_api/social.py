@@ -491,6 +491,9 @@ async def upload_file(file: UploadFile = File(...),  # noqa: B008
     )
     if not signature_ok:
         raise HTTPException(status_code=415, detail="Le contenu du fichier ne correspond pas à son type.")
+    if mime == "image/gif":
+        from agora_api.features import sanitize_animated_gif
+        data = sanitize_animated_gif(data)
     key = secrets.token_hex(24)
     folder = settings.attachment_dir
     folder.mkdir(parents=True, exist_ok=True)

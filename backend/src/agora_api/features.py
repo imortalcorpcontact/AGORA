@@ -3,11 +3,13 @@ from __future__ import annotations
 import hashlib
 import os
 import secrets
+from io import BytesIO
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, UniqueConstraint, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -20,6 +22,27 @@ from agora_api.settings import settings
 router = APIRouter(prefix="/features", tags=["classes", "boosts", "premium", "resources"])
 DB = Depends(get_db)
 VERIFIED = Depends(require_verified)
+def sanitize_animated_gif(data: bytes) -> bytes:
+    try:
+        with Image.open(BytesIO(data)) as source:
+            if source.format != "GIF" or source.n_frames < 2:
+                raise ValueError("GIF animé requis.")
+            if source.width > 2048 or source.height > 2048 or source.width * source.height * source.n_frames > 20_000_000:
+                raise ValueError("Dimensions GIF trop importantes.")
+            frames = []
+            durations = []
+            for index in range(source.n_frames):
+                source.seek(index)
+                frames.append(source.convert("RGBA").copy())
+                durations.append(max(50, min(int(source.info.get("duration", 100)), 1000)))
+            output = BytesIO()
+            frames[0].save(output, format="GIF", save_all=True, append_images=frames[1:],
+                           duration=durations, loop=0, disposal=2, optimize=True)
+            return output.getvalue()
+    except (OSError, ValueError, UnidentifiedImageError) as exc:
+        raise HTTPException(status_code=415, detail="GIF animé invalide ou trop volumineux.") from exc
+
+
 PLANS = {
     "plus": {"name": "AGORA Plus", "features": ["Couleur de profil personnalisée", "Bannière et avatar animés", "Limites de fichiers étendues", "Options de personnalisation avancées"]},
 }
@@ -422,6 +445,8 @@ def decide_appointment(appointment_id: UUID, payload: AppointmentDecision, user:
     item.staff_note = payload.staff_note.strip()
     if payload.status == "confirmed":
         item.confirmed_at = datetime.now(UTC)
+    if payload.status == "completed" and not payload.payment_received and item.payment_status != "paid":
+        raise HTTPException(status_code=422, detail="Le rendez-vous ne peut être terminé qu'après confirmation du paiement.")
     if payload.payment_received:
         if payload.status != "completed":
             raise HTTPException(status_code=422, detail="Le paiement ne peut être confirmé qu'à la fin du rendez-vous.")
@@ -516,8 +541,7 @@ async def upload_animated_asset(kind: str, file: UploadFile = File(...), user: U
     data = await file.read(8 * 1024 * 1024 + 1)
     if not data or len(data) > 8 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Le GIF doit peser au maximum 8 Mo.")
-    if not (data.startswith(b"GIF87a") or data.startswith(b"GIF89a")):
-        raise HTTPException(status_code=415, detail="Seuls les fichiers GIF animés sont acceptés.")
+    data = sanitize_animated_gif(data)
     root = settings.attachment_dir.resolve()
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(root, 0o700)
