@@ -52,6 +52,15 @@ export function ProfileFriends({ token, user, mode, onOpenConversation }: { toke
   }, [token, user.handle]);
 
   useEffect(() => {
+    const syncConversationRoute = () => {
+      const parts = window.location.pathname.split("/").filter(Boolean);
+      setSelected(parts.length === 2 && parts[0] === mode && (mode === "friends" || mode === "messages") ? decodeURIComponent(parts[1]) : "");
+    };
+    window.addEventListener("popstate", syncConversationRoute);
+    return () => window.removeEventListener("popstate", syncConversationRoute);
+  }, [mode]);
+
+  useEffect(() => {
     if (selected) void api<ChatMessage[]>(`/dm/${selected}/messages`, token).then(setMessages)
       .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Messages indisponibles."));
   }, [selected, token]);
