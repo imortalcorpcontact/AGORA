@@ -21,17 +21,49 @@ export function FeatureCenter({token,roles}:{token:string;roles:string[]}){
   const [colors,setColors]=useState({accent_color:"#8275d8",background_color:"#17171c",text_color:"#ececf0"});
   const [notice,setNotice]=useState("");const [error,setError]=useState("");
   async function load(){
+    setError("");
+    // Les classes sont chargées indépendamment des services facultatifs :
+    // une panne Premium, ressources ou apparence ne doit jamais masquer les classes.
     try{
-      const [c,m,p,a,r]=await Promise.all([api<Classroom[]>("/classes",token),api<typeof mine>("/classes/me",token),api<typeof premium>("/premium/me",token),api<Appointment[]>("/premium/appointments",token),api<Resource[]>("/resources",token)]);
-      setClasses(c);setMine(m);setPremium(p);setAppointments(a);setResources(r);
+      const [c,m]=await Promise.all([
+        api<Classroom[]>("/classes",token),
+        api<typeof mine>("/classes/me",token)
+      ]);
+      setClasses(c);
+      setMine(m);
       if(m.classroom)setSelected(m.classroom.id);
-      if(admin)setAdminAppointments(await api<Appointment[]>("/admin/premium/appointments",token));
-      setColors(await api<typeof colors>("/profile/appearance",token));
-    }catch(e){setError(e instanceof Error?e.message:"Chargement impossible.");}
+    }catch(e){
+      setError(e instanceof Error?e.message:"Chargement des classes impossible.");
+    }
+    const optional=await Promise.allSettled([
+      api<typeof premium>("/premium/me",token),
+      api<Appointment[]>("/premium/appointments",token),
+      api<Resource[]>("/resources",token),
+      admin?api<Appointment[]>("/admin/premium/appointments",token):Promise.resolve([] as Appointment[]),
+      api<typeof colors>("/profile/appearance",token)
+    ]);
+    if(optional[0].status==="fulfilled")setPremium(optional[0].value);
+    if(optional[1].status==="fulfilled")setAppointments(optional[1].value);
+    if(optional[2].status==="fulfilled")setResources(optional[2].value);
+    if(optional[3].status==="fulfilled")setAdminAppointments(optional[3].value);
+    if(optional[4].status==="fulfilled")setColors(optional[4].value);
   }
   useEffect(()=>{void load();},[token]);
   async function enroll(){setError("");try{await api("/classes/me",token,{method:"POST",body:JSON.stringify({classroom_id:selected})});setNotice("Tu as rejoint ta classe.");await load();}catch(e){setError(e instanceof Error?e.message:"Inscription impossible.");}}
-  async function createClass(e:FormEvent){e.preventDefault();setError("");try{await api("/admin/classes",token,{method:"POST",body:JSON.stringify({school_year:year,grade,section:Number(section),establishment:"Établissement AGORA"})});setNotice("Classe créée.");await load();}catch(e){setError(e instanceof Error?e.message:"Création impossible.");}}
+  async function createClass(e:FormEvent){
+    e.preventDefault();setError("");setNotice("");
+    try{
+      await api("/admin/classes",token,{method:"POST",body:JSON.stringify({school_year:year,grade,section:Number(section),establishment:"Établissement AGORA"})});
+      setNotice("Classe créée.");await load();
+    }catch(e){
+      const message=e instanceof Error?e.message:"Création impossible.";
+      if(message.toLowerCase().includes("existe déjà")){
+        await load();
+        setNotice("Cette classe existe déjà : la liste a été actualisée. Sélectionne-la dans la liste ci-dessous.");
+        setSelected("");
+      }else setError(message);
+    }
+  }
   async function loadMembers(id:string){setSelected(id);try{setMembers(await api(`/admin/classes/${id}/members`,token));}catch(e){setError(e instanceof Error?e.message:"Membres indisponibles.");}}
   async function appoint(id:string){if(!selected)return;try{await api(`/admin/classes/${selected}/delegates`,token,{method:"POST",body:JSON.stringify({user_id:id})});setNotice("Délégué nommé par l'administration.");await loadMembers(selected);}catch(e){setError(e instanceof Error?e.message:"Nomination impossible.");}}
   async function removeDelegate(id:string){if(!selected)return;try{await api(`/admin/classes/${selected}/delegates/${id}`,token,{method:"DELETE"});await loadMembers(selected);}catch(e){setError(e instanceof Error?e.message:"Retrait impossible.");}}
