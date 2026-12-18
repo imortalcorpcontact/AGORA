@@ -120,13 +120,23 @@ export default function App() {
       ]);
       setCategories(directory.categories);
       setServers(ownServers);
-      const routeServer = window.location.pathname.split("/").filter(Boolean)[0] === "servers" ? window.location.pathname.split("/").filter(Boolean)[1] : "";
-      const lastServer = routeServer || sessionStorage.getItem("agora-last-server");
-      if (lastServer && ownServers.some((item) => item.id === lastServer)) {
-        setSelectedServer(lastServer);
+      const routeParts = window.location.pathname.split("/").filter(Boolean);
+      const route = routeParts[0] ?? "directory";
+      const routeServer = route === "servers" ? routeParts[1] ?? "" : "";
+      if (routeServer && ownServers.some((item) => item.id === routeServer)) {
+        setSelectedServer(routeServer);
         setPageState("servers");
+        if (routeParts[3]) setSelectedChannel(routeParts[3]);
+      } else if (route === "servers") {
+        setSelectedServer("");
+        setSelectedChannel("");
+        setPageState("servers");
+      } else if (["directory", "search", "moderation", "suggestions", "support", "verification", "profile", "friends", "messages", "settings", "features", "staff"].includes(route)) {
+        setPageState(route === "search" ? "directory" : route as typeof page);
+        if (route === "search") setDirectoryQuery(new URLSearchParams(window.location.search).get("q") ?? "");
       } else {
-        setPage("directory");
+        setPageState("directory");
+        window.history.replaceState({ agora: true }, "", "/directory");
       }
     }
   }
