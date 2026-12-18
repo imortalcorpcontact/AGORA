@@ -1,5 +1,5 @@
 """Add classrooms, delegates, boosts, cash appointments and premium profile features."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import NAMESPACE_URL, uuid5
 
 import sqlalchemy as sa
@@ -33,7 +33,7 @@ def upgrade() -> None:
             "school_year": "2026-2027",
             "grade": grade,
             "section": section,
-            "created_at": datetime(2026, 12, 18, tzinfo=timezone.utc),
+            "created_at": datetime(2026, 12, 18, tzinfo=UTC),
         }
         for grade in ("6e", "5e", "4e", "3e", "2nde", "1re", "Terminale")
         for section in range(1, 5)
