@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from agora_api.auth import require_verified
 from agora_api.database import get_db
-from agora_api.models import Attachment, Message, Server, ServerJoinRequest, ServerMember, User, UserSanction
+from agora_api.models import Attachment, Message, Server, ServerChannel, ServerJoinRequest, ServerMember, User, UserSanction, VoiceRoom
 from agora_api.features import ServerWordFilter
 from agora_api.social import can, notify
 
@@ -45,6 +45,11 @@ class ServerInput(BaseModel):
 
 class MessageInput(BaseModel):
     content: str = Field(min_length=1, max_length=10000)
+
+
+class ChannelInput(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    channel_type: str = Field(pattern="^(text|voice)$")
 
 
 @router.post("/servers", status_code=201)
@@ -112,6 +117,90 @@ def join_server(server_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, db: Sess
     db.add(ServerMember(server_id=server_id, user_id=user.id, role="member"))
     db.commit()
     return {"server_id": str(server_id), "joined": True}
+
+
+@router.get("/servers/{server_id}/channels")
+def list_server_channels(server_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
+    enforce_not_banned(user, db)
+    if db.get(ServerMember, (server_id, user.id)) is None:
+        raise HTTPException(status_code=403, detail="Accès réservé aux membres du serveur.")
+    text_channels = db.scalars(select(ServerChannel).where(
+        ServerChannel.server_id == server_id
+    ).order_by(ServerChannel.created_at.asc())).all()
+    voice_channels = db.scalars(select(VoiceRoom).where(
+        VoiceRoom.server_id == server_id
+    ).order_by(VoiceRoom.created_at.asc())).all()
+    return [
+        {"id": str(item.id), "name": item.name, "type": "text"}
+        for item in text_channels
+    ] + [
+        {"id": str(item.id), "name": item.name, "type": "voice"}
+        for item in voice_channels
+    ]
+
+
+@router.post("/servers/{server_id}/channels", status_code=201)
+def create_server_channel(server_id: UUID, payload: ChannelInput, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
+    enforce_not_banned(user, db)
+    if not can(server_id, user.id, "manage_channels", db):
+        raise HTTPException(status_code=403, detail="Seuls les responsables du serveur peuvent créer des salons.")
+    if db.get(Server, server_id) is None:
+        raise HTTPException(status_code=404, detail="Serveur introuvable.")
+    name = payload.name.strip().lower().replace(" ", "-")
+    if payload.channel_type == "text":
+        existing = db.scalar(select(ServerChannel.id).where(
+            ServerChannel.server_id == server_id, ServerChannel.name == name,
+            ServerChannel.channel_type == "text",
+        ))
+        if existing:
+            raise HTTPException(status_code=409, detail="Ce salon existe déjà.")
+        item = ServerChannel(server_id=server_id, name=name, channel_type="text", created_by=user.id)
+    else:
+        existing = db.scalar(select(VoiceRoom.id).where(
+            VoiceRoom.server_id == server_id, VoiceRoom.name == name,
+        ))
+        if existing:
+            raise HTTPException(status_code=409, detail="Ce salon vocal existe déjà.")
+        item = VoiceRoom(server_id=server_id, name=name, created_by=user.id)
+    db.add(item)
+    db.commit()
+    return {"id": str(item.id), "name": item.name, "type": payload.channel_type}
+
+
+@router.get("/servers/{server_id}/channels/{channel_id}/messages")
+def list_channel_messages(server_id: UUID, channel_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
+    enforce_not_banned(user, db)
+    channel = db.get(ServerChannel, channel_id)
+    if channel is None or channel.server_id != server_id:
+        raise HTTPException(status_code=404, detail="Salon introuvable.")
+    if not can(server_id, user.id, "read_messages", db):
+        raise HTTPException(status_code=403, detail="Permission de lecture manquante.")
+    messages = db.scalars(select(Message).where(
+        Message.server_id == server_id, Message.channel_id == channel_id,
+        Message.deleted_at.is_(None),
+    ).order_by(Message.created_at.asc()).limit(200)).all()
+    return [{"id": str(m.id), "author_id": str(m.author_user_id), "content": m.content,
+             "created_at": m.created_at.isoformat(), "attachments": []} for m in messages]
+
+
+@router.post("/servers/{server_id}/channels/{channel_id}/messages", status_code=201)
+def send_channel_message(server_id: UUID, channel_id: UUID, payload: MessageInput, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
+    enforce_not_banned(user, db)
+    if any(item.sanction_type == "temporary_restriction" for item in active_sanctions(user.id, db)):
+        raise HTTPException(status_code=403, detail="L'envoi de messages est temporairement restreint.")
+    channel = db.get(ServerChannel, channel_id)
+    if channel is None or channel.server_id != server_id:
+        raise HTTPException(status_code=404, detail="Salon introuvable.")
+    if not can(server_id, user.id, "send_messages", db):
+        raise HTTPException(status_code=403, detail="Permission d’envoi manquante.")
+    blocked = db.scalars(select(ServerWordFilter.normalized_word).where(ServerWordFilter.server_id == server_id)).all()
+    normalized_content = payload.content.casefold()
+    if any(re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", normalized_content) for word in blocked):
+        raise HTTPException(status_code=422, detail="Ton message contient un terme interdit par la modération de ce serveur.")
+    message = Message(server_id=server_id, channel_id=channel_id, author_user_id=user.id, content=payload.content.strip())
+    db.add(message)
+    db.commit()
+    return {"id": str(message.id), "content": message.content, "created_at": message.created_at.isoformat()}
 
 
 @router.get("/servers/{server_id}/messages")
