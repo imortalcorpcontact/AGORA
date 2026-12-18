@@ -534,6 +534,7 @@ def test_class_enrollment_and_admin_appointed_delegate(test_client) -> None:
     client, factory = test_client
     admin_token = create_account(client, factory, "classadmin@example.test", "class_admin")
     student_token = create_account(client, factory, "delegate@example.test", "delegate_student")
+    outsider_token = create_account(client, factory, "outsider@example.test", "class_outsider")
     with factory() as db:
         admin_user = db.scalar(select(User).where(User.email == "classadmin@example.test"))
         assert admin_user is not None
@@ -545,6 +546,15 @@ def test_class_enrollment_and_admin_appointed_delegate(test_client) -> None:
     })
     assert created.status_code == 201
     classroom_id = created.json()["id"]
+    denied_create = client.post("/api/v1/features/admin/classes", headers={"Authorization": f"Bearer {student_token}"}, json={
+        "school_year": "2026-2027", "grade": "3e", "section": 3,
+    })
+    assert denied_create.status_code == 403
+    denied_messages = client.get(
+        f"/api/v1/features/classes/{classroom_id}/messages",
+        headers={"Authorization": f"Bearer {outsider_token}"},
+    )
+    assert denied_messages.status_code == 403
     enrolled = client.post("/api/v1/features/classes/me", headers={"Authorization": f"Bearer {student_token}"}, json={"classroom_id": classroom_id})
     assert enrolled.status_code == 201
 
@@ -556,6 +566,12 @@ def test_class_enrollment_and_admin_appointed_delegate(test_client) -> None:
     appointed = client.post(f"/api/v1/features/admin/classes/{classroom_id}/delegates",
         headers={"Authorization": f"Bearer {admin_token}"}, json={"user_id": student_id})
     assert appointed.status_code == 201
+    denied_appointment = client.post(
+        f"/api/v1/features/admin/classes/{classroom_id}/delegates",
+        headers={"Authorization": f"Bearer {student_token}"},
+        json={"user_id": student_id},
+    )
+    assert denied_appointment.status_code == 403
     mine = client.get("/api/v1/features/classes/me", headers={"Authorization": f"Bearer {student_token}"})
     assert mine.json()["is_delegate"] is True
 
