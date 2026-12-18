@@ -120,7 +120,8 @@ export default function App() {
       ]);
       setCategories(directory.categories);
       setServers(ownServers);
-      const lastServer = sessionStorage.getItem("agora-last-server");
+      const routeServer = window.location.pathname.split("/").filter(Boolean)[0] === "servers" ? window.location.pathname.split("/").filter(Boolean)[1] : "";
+      const lastServer = routeServer || sessionStorage.getItem("agora-last-server");
       if (lastServer && ownServers.some((item) => item.id === lastServer)) {
         setSelectedServer(lastServer);
         setPageState("servers");
@@ -135,7 +136,10 @@ export default function App() {
       const parts = window.location.pathname.split("/").filter(Boolean);
       const known = ["directory","servers","moderation","suggestions","support","verification","profile","friends","messages","settings","features","staff"];
       const route = parts[0] ?? "directory";
-      if (route === "search") setPageState("directory"); else if (known.includes(route)) setPageState(route as typeof page);
+      if (route === "search") {
+        setPageState("directory");
+        setDirectoryQuery(new URLSearchParams(window.location.search).get("q") ?? "");
+      } else if (known.includes(route)) setPageState(route as typeof page);
       if (route === "servers" && parts[1]) { setSelectedServer(decodeURIComponent(parts[1])); if(parts[3]) setSelectedChannel(decodeURIComponent(parts[3])); }
     };
     window.addEventListener("popstate", restoreRoute);
