@@ -624,3 +624,59 @@ def test_registration_automatically_enrolls_student_in_selected_class(test_clien
     mine = client.get("/api/v1/features/classes/me", headers={"Authorization": f"Bearer {login.json()['access_token']}"})
     assert mine.status_code == 200
     assert mine.json()["classroom"]["name"] == "2nde 1"
+
+def test_rejected_applicant_can_reapply_with_existing_password(test_client) -> None:
+    client, factory = test_client
+    password = "Strong-Test-Password-123"
+    applicant_token = create_account(client, factory, "reapply@example.test", "rejected_user")
+    admin_token = create_account(client, factory, "reapply_admin@example.test", "reapply_admin")
+
+    with factory() as db:
+        admin = db.scalar(select(User).where(User.email == "reapply_admin@example.test"))
+        applicant = db.scalar(select(User).where(User.email == "reapply@example.test"))
+        assert admin is not None and applicant is not None
+        db.add(PlatformRole(user_id=admin.id, role="admin"))
+        applicant_id = str(applicant.id)
+        db.commit()
+
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+    rejected = client.post(
+        f"/api/v1/auth/verification/{applicant_id}?status=rejected",
+        headers=admin_headers,
+    )
+    assert rejected.status_code == 200
+    assert client.post("/api/v1/auth/login", json={
+        "email": "reapply@example.test", "password": password,
+    }).status_code == 403
+
+    wrong_password = client.post("/api/v1/auth/register", json={
+        "email": "reapply@example.test", "username": "reapplied_user",
+        "handle": "reapplied_user", "account_type": "student",
+        "password": "Wrong-Test-Password-456",
+    })
+    assert wrong_password.status_code == 409
+
+    reapplication = client.post("/api/v1/auth/register", json={
+        "email": "reapply@example.test", "username": "reapplied_user",
+        "handle": "reapplied_user", "account_type": "student",
+        "password": password,
+    })
+    assert reapplication.status_code == 201
+    assert reapplication.json()["id"] == applicant_id
+    assert reapplication.json()["verification_status"] == "pending"
+
+    with factory() as db:
+        applicant = db.get(User, applicant_id)
+        assert applicant is not None
+        assert applicant.username == "reapplied_user"
+        assert applicant.handle == "reapplied_user"
+        assert applicant.verification_status == "pending"
+        assert applicant.email_verified_at is None
+
+    assert client.post("/api/v1/auth/login", json={
+        "email": "reapply@example.test", "password": password,
+    }).status_code == 200
+    pending = client.get("/api/v1/admin/users/pending", headers=admin_headers)
+    assert pending.status_code == 200
+    assert any(item["id"] == applicant_id for item in pending.json())
+
