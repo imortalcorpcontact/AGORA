@@ -1,6 +1,6 @@
 """Persist authentication rate limits and confirmed cash appointment slots."""
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0013_security_rate_limits_and_appointment_slots"
 down_revision = "0012_premium_file_capacity"
