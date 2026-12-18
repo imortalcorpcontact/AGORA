@@ -233,3 +233,22 @@ footer{border-color:var(--agora-border);color:var(--agora-muted)}
 .entitlement-boost-config{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:15px 0;padding:16px;border:1px solid var(--agora-border);border-radius:12px;background:rgba(169,155,255,.045)}
 .entitlement-boost-config label{align-self:end;color:var(--agora-muted);font-size:11px}.entitlement-boost-config input{width:100%;min-width:0;padding:10px;border:1px solid var(--agora-border);border-radius:9px;background:var(--agora-bg);color:inherit}
 @media(max-width:700px){.entitlement-boost-config{grid-template-columns:1fr}.channel-heading{flex-wrap:wrap}.channel-heading small{width:100%;margin-left:30px}}
+
+
+/* Dedicated navigation pages: private conversations, server details and search */
+.page-back{justify-self:start;display:inline-flex;align-items:center;gap:8px;margin:0 0 8px;padding:9px 13px;border:1px solid var(--agora-border);border-radius:10px;background:rgba(169,155,255,.08);color:var(--agora-text,#eeeafc);cursor:pointer}
+.dm-full-page{min-height:min(76vh,850px);display:flex;flex-direction:column;gap:16px;margin-top:12px;padding:clamp(18px,3vw,30px)}
+.dm-full-page h2{font-size:clamp(20px,2.4vw,27px);padding-bottom:14px;border-bottom:1px solid var(--agora-border)}
+.dm-full-page .dm-history{flex:1;min-height:280px;max-height:none;overflow:auto;padding:16px 4px;display:flex;flex-direction:column;gap:12px}
+.dm-full-page .inline-form{position:sticky;bottom:0;padding:10px;border:1px solid var(--agora-border);border-radius:14px;background:var(--agora-surface);align-items:center}
+.dm-full-page .inline-form input:first-child{flex:1;min-width:0}
+.server-detail-page{min-height:calc(100vh - 190px);display:flex;flex-direction:column}
+.server-detail-page .message-list{flex:1;max-height:none;min-height:280px}
+.server-detail-page .message-composer{position:sticky;bottom:0;background:var(--agora-surface)}
+@media(max-width:680px){
+  .dm-full-page{min-height:calc(100dvh - 190px);padding:14px}
+  .dm-full-page .dm-history{min-height:45vh}
+  .dm-full-page .inline-form{flex-direction:column;align-items:stretch}
+  .dm-full-page .inline-form input[type=file]{font-size:11px}
+  .server-detail-page{min-height:calc(100dvh - 175px)}
+}
