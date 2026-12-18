@@ -5,6 +5,7 @@ import { SupportInbox } from "./SupportInbox";
 
 const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
 type StaffUser = { id:string; email:string; username:string; handle:string; verification_status:string; created_at:string; roles:string[] };
+type EntitlementUser = {id:string;username:string;handle:string;email:string;premium:boolean};
 type Props = { token:string; roles:string[]; username:string };
 
 export function StaffPanel({token,roles,username}:Props) {
@@ -16,6 +17,10 @@ export function StaffPanel({token,roles,username}:Props) {
   const [busy,setBusy]=useState("");
   const [query,setQuery]=useState("");
   const [selectedRole,setSelectedRole]=useState("moderator");
+  const [entitlementUsers,setEntitlementUsers]=useState<EntitlementUser[]>([]);
+  const [entitlementQuery,setEntitlementQuery]=useState("");
+  const [serverId,setServerId]=useState("");
+  const [boostQuantity,setBoostQuantity]=useState("1");
   async function loadUsers(){
     setLoading(true);setError("");
     try { const r=await fetch(`${API}/api/v1/admin/users`,{headers:{Authorization:`Bearer ${token}`}});
@@ -23,6 +28,25 @@ export function StaffPanel({token,roles,username}:Props) {
     } catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");} finally{setLoading(false);}
   }
   useEffect(()=>{if(founder)void loadUsers();},[token,founder]);
+  async function loadEntitlementUsers(){
+    setLoading(true);setError("");
+    try{const params=new URLSearchParams();if(entitlementQuery.trim())params.set("q",entitlementQuery.trim());
+      const r=await fetch(`${API}/api/v1/admin/entitlements/users?${params}`,{headers:{Authorization:`Bearer ${token}`}});
+      const data=await r.json();if(!r.ok)throw new Error(data.detail??"Chargement des membres impossible.");setEntitlementUsers(data);
+    }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setLoading(false);}
+  }
+  async function setPremium(member:EntitlementUser,active:boolean){
+    setBusy(member.id+"premium");setError("");
+    try{const r=await fetch(`${API}/api/v1/admin/entitlements/premium`,{method:"PUT",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({user_id:member.id,active})});
+      const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.detail??"Action refusée.");await loadEntitlementUsers();
+    }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
+  }
+  async function setBoost(member:EntitlementUser){
+    setBusy(member.id+"boost");setError("");
+    try{const r=await fetch(`${API}/api/v1/admin/entitlements/boost`,{method:"PUT",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({user_id:member.id,server_id:serverId,quantity:Number(boostQuantity)})});
+      const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.detail??"Action refusée.");setNotice("Boosts attribués à @"+member.handle+".");
+    }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
+  }
   async function changeRole(userId:string,role:string,grant:boolean){
     setBusy(userId+role);setError("");
     try {const r=await fetch(grant?`${API}/api/v1/admin/roles`:`${API}/api/v1/admin/roles/${userId}/${role}`,{
@@ -38,7 +62,7 @@ export function StaffPanel({token,roles,username}:Props) {
     <nav className="staff-tabs">
       {founder&&<button className={tab==="overview"?"active":""} onClick={()=>setTab("overview")}>Vue générale</button>}
       {founder&&<button className={tab==="staff"?"active":""} onClick={()=>setTab("staff")}>Équipe & rôles</button>}
-      {(admin||founder)&&<button className={tab==="verification"?"active":""} onClick={()=>setTab("verification")}>Comptes</button>}
+      {(admin||founder)&&<button className={tab==="verification"?"active":""} onClick={()=>setTab("verification")}>Comptes</button>\n      {(admin||founder)&&<button className={tab==="entitlements"?"active":""} onClick={()=>{setTab("entitlements");void loadEntitlementUsers();}}>Premium & boosts</button>}
       <button className={tab==="reports"?"active":""} onClick={()=>setTab("reports")}>Signalements</button>
       <button className={tab==="support"?"active":""} onClick={()=>setTab("support")}>Assistance</button>
     </nav>
@@ -53,7 +77,17 @@ export function StaffPanel({token,roles,username}:Props) {
       {loading?<p>Chargement…</p>:filtered.map(u=><article className="staff-user" key={u.id}><div><strong>{u.username} <small>@{u.handle}</small></strong><p>{u.email}</p><span>{u.verification_status==="verified"?"Compte vérifié":u.verification_status==="pending"?"En attente":"Refusé"}</span></div><div className="staff-user-actions">{u.roles.filter(r=>r!=="founder").map(r=><button key={r} disabled={!!busy} onClick={()=>void changeRole(u.id,r,false)}>Retirer {r==="admin"?"admin":"modo"}</button>)}<select value={selectedRole} onChange={e=>setSelectedRole(e.target.value)}><option value="moderator">Modérateur</option><option value="admin">Administrateur</option></select><button disabled={!!busy||u.roles.includes(selectedRole)||u.roles.includes("founder")} onClick={()=>void changeRole(u.id,selectedRole,true)}>{busy===u.id+selectedRole?"…":"Attribuer"}</button></div></article>)}
       {!loading&&filtered.length===0&&<p>Aucun compte correspondant.</p>}
     </div>}
-    {tab==="verification"&&(admin||founder)&&<VerificationQueue token={token}/>}
+    {tab==="entitlements"&&(admin||founder)&&<div className="staff-card entitlement-admin">
+      <div className="staff-card-head"><div><h2>Avantages des membres</h2><p>Attribue AGORA Plus sans paiement ou définis le nombre de boosts d'un membre sur un serveur. Ces actions sont réservées aux administrateurs et fondateurs.</p></div><button onClick={()=>void loadEntitlementUsers()}>Actualiser</button></div>
+      <input className="staff-search" value={entitlementQuery} onChange={e=>setEntitlementQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void loadEntitlementUsers();}} placeholder="Rechercher par nom, @identifiant ou e-mail…"/>
+      <div className="entitlement-boost-config"><label>Identifiant du serveur pour les boosts</label><input value={serverId} onChange={e=>setServerId(e.target.value)} placeholder="UUID du serveur"/><label>Nombre de boosts à attribuer</label><input type="number" min="1" max="1000000" value={boostQuantity} onChange={e=>setBoostQuantity(e.target.value)}/></div>
+      {loading?<p>Chargement…</p>:entitlementUsers.map(member=><article className="staff-user" key={member.id}>
+        <div><strong>{member.username} <small>@{member.handle}</small></strong><p>{member.email}</p><span>{member.premium?"AGORA Plus actif":"Sans AGORA Plus"}</span></div>
+        <div className="staff-user-actions"><button disabled={!!busy} onClick={()=>void setPremium(member,!member.premium)}>{busy===member.id+"premium"?"…":member.premium?"Retirer Plus":"Offrir Plus"}</button><button disabled={!!busy||!serverId.trim()||!/^\d+$/.test(boostQuantity)||Number(boostQuantity)<1||Number(boostQuantity)>1000000} onClick={()=>void setBoost(member)}>{busy===member.id+"boost"?"…":"Attribuer les boosts"}</button></div>
+      </article>)}
+      {!loading&&entitlementUsers.length===0&&<p>Aucun membre trouvé.</p>}
+    </div>}
+    {tab==="verification"&&(admin||founder)&&<VerificationQueue token={token}/>} 
     {tab==="reports"&&(moderator||admin||founder)&&<ModerationQueue token={token}/>}
     {tab==="support"&&(moderator||admin||founder)&&<SupportInbox token={token}/>}
   </section>;
