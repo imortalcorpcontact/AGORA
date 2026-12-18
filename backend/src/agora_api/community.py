@@ -1,7 +1,7 @@
 # ruff: noqa: I001
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime\nimport re
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from agora_api.auth import require_verified
 from agora_api.database import get_db
-from agora_api.models import Attachment, Message, Server, ServerJoinRequest, ServerMember, User, UserSanction
+from agora_api.models import Attachment, Message, Server, ServerJoinRequest, ServerMember, User, UserSanction\nfrom agora_api.features import ServerWordFilter
 from agora_api.social import can, notify
 
 router = APIRouter(tags=["community"])
@@ -130,7 +130,7 @@ def send_message(server_id: UUID, payload: MessageInput, user: User = VERIFIED_U
         raise HTTPException(status_code=403, detail="L'envoi de messages est temporairement restreint.")
     if not can(server_id, user.id, "send_messages", db):
         raise HTTPException(status_code=403, detail="Permission d’envoi manquante.")
-    message = Message(id=uuid4(), server_id=server_id, author_user_id=user.id, content=payload.content.strip())
+    blocked = db.scalars(select(ServerWordFilter.normalized_word).where(ServerWordFilter.server_id == server_id)).all()\n    normalized_content = payload.content.casefold()\n    if any(re.search(r"(?<!\\w)" + re.escape(word) + r"(?!\\w)", normalized_content) for word in blocked):\n        raise HTTPException(status_code=422, detail="Ton message contient un terme interdit par la modération de ce serveur.")\n    message = Message(id=uuid4(), server_id=server_id, author_user_id=user.id, content=payload.content.strip())
     db.add(message)
     db.flush()
     recipients = db.scalars(select(ServerMember.user_id).where(

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from agora_api.auth import require_staff, require_verified
 from agora_api.database import get_db
-from agora_api.models import Base, Server, ServerMember, User, utc_now
+from agora_api.models import Base, Server, ServerMember, UUIDType, User, utc_now
 
 router = APIRouter(prefix="/features", tags=["classes", "boosts", "premium", "resources"])
 DB = Depends(get_db)
@@ -25,7 +25,7 @@ PLANS = {
 class Classroom(Base):
     __tablename__ = "classrooms"
     __table_args__ = (UniqueConstraint("establishment", "school_year", "grade", "section", name="uq_classroom_identity"),)
-    id: Mapped[UUID] = mapped_column(Base.metadata.tables.get("classrooms", None).c.primary_key if False else __import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), primary_key=True, default=uuid4)
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
     establishment: Mapped[str] = mapped_column(String(120), nullable=False, default="Établissement AGORA")
     school_year: Mapped[str] = mapped_column(String(9), nullable=False)
     grade: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -36,9 +36,9 @@ class Classroom(Base):
 class ClassEnrollment(Base):
     __tablename__ = "class_enrollments"
     __table_args__ = (UniqueConstraint("user_id", "school_year", name="uq_class_enrollment_year"),)
-    id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), primary_key=True, default=uuid4)
-    classroom_id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True)
-    user_id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    classroom_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     school_year: Mapped[str] = mapped_column(String(9), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
@@ -46,18 +46,18 @@ class ClassEnrollment(Base):
 class ClassDelegate(Base):
     __tablename__ = "class_delegates"
     __table_args__ = (UniqueConstraint("classroom_id", "user_id", name="uq_class_delegate"),)
-    id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), primary_key=True, default=uuid4)
-    classroom_id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True)
-    user_id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    assigned_by: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    classroom_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    assigned_by: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
 class ClassMessage(Base):
     __tablename__ = "class_messages"
-    id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), primary_key=True, default=uuid4)
-    classroom_id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True)
-    author_user_id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    classroom_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True)
+    author_user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
     content: Mapped[str] = mapped_column(String(4000), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -66,9 +66,9 @@ class ClassMessage(Base):
 class ServerBoost(Base):
     __tablename__ = "server_boosts"
     __table_args__ = (UniqueConstraint("server_id", "user_id", name="uq_server_boost_user"),)
-    id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), primary_key=True, default=uuid4)
-    server_id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), nullable=False, index=True)
-    user_id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    server_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     active: Mapped[bool] = mapped_column(default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
@@ -76,8 +76,8 @@ class ServerBoost(Base):
 class Subscription(Base):
     __tablename__ = "subscriptions"
     __table_args__ = (CheckConstraint("status IN ('pending_payment','active','expired','cancelled')", name="ck_subscriptions_status"),)
-    id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), primary_key=True, default=uuid4)
-    user_id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     plan: Mapped[str] = mapped_column(String(32), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending_payment")
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -88,9 +88,9 @@ class Subscription(Base):
 class CashAppointment(Base):
     __tablename__ = "cash_appointments"
     __table_args__ = (CheckConstraint("status IN ('requested','confirmed','completed','cancelled')", name="ck_cash_appointments_status"),)
-    id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), primary_key=True, default=uuid4)
-    user_id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    subscription_id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), ForeignKey("subscriptions.id", ondelete="CASCADE"), nullable=False)
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    subscription_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("subscriptions.id", ondelete="CASCADE"), nullable=False)
     preferred_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="requested")
@@ -101,7 +101,7 @@ class CashAppointment(Base):
 
 class ProfileAppearance(Base):
     __tablename__ = "profile_appearances"
-    user_id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     accent_color: Mapped[str] = mapped_column(String(7), nullable=False, default="#8275d8")
     background_color: Mapped[str] = mapped_column(String(7), nullable=False, default="#17171c")
     text_color: Mapped[str] = mapped_column(String(7), nullable=False, default="#ececf0")
@@ -111,17 +111,17 @@ class ProfileAppearance(Base):
 class ServerWordFilter(Base):
     __tablename__ = "server_word_filters"
     __table_args__ = (UniqueConstraint("server_id", "normalized_word", name="uq_server_word_filter"),)
-    id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), primary_key=True, default=uuid4)
-    server_id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), nullable=False, index=True)
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    server_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), nullable=False, index=True)
     word: Mapped[str] = mapped_column(String(80), nullable=False)
     normalized_word: Mapped[str] = mapped_column(String(80), nullable=False)
-    created_by: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    created_by: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
 
 
 class StudyResource(Base):
     __tablename__ = "study_resources"
-    id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), primary_key=True, default=uuid4)
-    author_user_id: Mapped[UUID] = mapped_column(__import__("agora_api.models", fromlist=["UUIDType"]).UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    author_user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
     title: Mapped[str] = mapped_column(String(140), nullable=False)
     subject: Mapped[str] = mapped_column(String(80), nullable=False)
     grade: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -339,7 +339,7 @@ def boost_server(server_id: UUID, user: User = VERIFIED, db: Session = DB):
     else:
         item.active = True
     db.commit()
-    count = db.scalar(select(ServerBoost.id).where(ServerBoost.server_id == server_id, ServerBoost.active.is_(True))).all()
+    count = db.scalars(select(ServerBoost.id).where(ServerBoost.server_id == server_id, ServerBoost.active.is_(True))).all()
     return {"boosted": True, "server_role": "Booster", "badge": "Serveur boosté", "boost_count": len(count)}
 
 
