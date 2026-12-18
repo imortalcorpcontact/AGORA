@@ -21,7 +21,7 @@ async function api<T>(path: string, token: string, init?: RequestInit): Promise<
 type Person = { id: string; username: string; handle: string };
 type ChatMessage = { id: string; sender_id: string; content: string; created_at: string; attachments?: {id:string;filename:string;url:string}[] };
 
-export function ProfileFriends({ token, user, mode, onOpenConversation }: { token: string; user: Person; mode: "profile" | "friends" | "messages"; onOpenConversation?: (personId:string)=>void }) {
+export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseConversation }: { token: string; user: Person; mode: "profile" | "friends" | "messages"; onOpenConversation?: (personId:string)=>void; onCloseConversation?: () => void }) {
   const [profile, setProfile] = useState({ username: user.username, bio: "", status: "online", theme: "system", pronouns: "" });
   const [avatarUrl,setAvatarUrl]=useState("");const [bannerUrl,setBannerUrl]=useState("");const [animatedAvatarUrl,setAnimatedAvatarUrl]=useState("");const [animatedBannerUrl,setAnimatedBannerUrl]=useState("");
   const [friends, setFriends] = useState<Person[]>([]);
@@ -101,6 +101,7 @@ export function ProfileFriends({ token, user, mode, onOpenConversation }: { toke
         <button className="page-back" type="button" onClick={() => {
           setSelected("");
           window.history.pushState({ agora: true }, "", mode === "messages" ? "/messages" : "/friends");
+          onCloseConversation?.();
         }}>← Retour à {mode === "messages" ? "mes messages" : "mes amis"}</button>
         <div><p className="eyebrow">MESSAGERIE PRIVÉE</p><h1>{mode === "messages" ? conversationName : "Conversation privée"}</h1><span>@{friends.find(friend => friend.id === selected)?.handle ?? ""}</span></div>
       </header>
