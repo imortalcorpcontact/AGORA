@@ -11,6 +11,7 @@ const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
 type User = { id: string; email: string; username: string; handle: string; account_type: string; verification_status: string; platform_roles: string[] };
 type Server = { id: string; name: string; description: string; visibility: string; category?: string; subcategory?: string; tags?: string[]; creator?: string; creator_handle?: string };
 type Message = { id: string; author_id: string; content: string; created_at: string; attachments?: {id:string;filename:string;url:string}[] };
+type Channel = { id:string; name:string; type:"text"|"voice" };
 type Category = { slug: string; name: string; subcategories: string[] };
 
 async function downloadProtectedFile(token:string,url:string,filename:string) {
@@ -73,6 +74,10 @@ export default function App() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [servers, setServers] = useState<Server[]>([]);
   const [selectedServer, setSelectedServer] = useState("");
+  const [channels, setChannels] = useState<Channel[]>([]);
+  const [selectedChannel, setSelectedChannel] = useState("");
+  const [newChannelName, setNewChannelName] = useState("");
+  const [newChannelType, setNewChannelType] = useState<"text"|"voice">("text");
   const [messages, setMessages] = useState<Message[]>([]);
   const [messageText, setMessageText] = useState("");
   const [messageFile, setMessageFile] = useState<File | null>(null);
@@ -170,11 +175,22 @@ export default function App() {
 
   useEffect(() => {
     if (token && selectedServer && user?.verification_status === "verified") {
-      void request<Message[]>(`/servers/${selectedServer}/messages`, token)
-        .then(setMessages)
-        .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Chargement impossible."));
-    }
+      void request<Channel[]>(`/servers/${selectedServer}/channels`, token)
+        .then(items => {
+          setChannels(items);
+          setSelectedChannel(current => items.some(item => item.id === current) ? current : (items.find(item => item.type === "text")?.id ?? ""));
+        })
+        .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Chargement des salons impossible."));
+    } else { setChannels([]); setSelectedChannel(""); }
   }, [token, selectedServer, user]);
+
+  useEffect(() => {
+    const channel = channels.find(item => item.id === selectedChannel);
+    if (!token || !selectedServer || !channel || channel.type !== "text") { setMessages([]); return; }
+    void request<Message[]>(`/servers/${selectedServer}/channels/${selectedChannel}/messages`, token)
+      .then(setMessages)
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Chargement des messages impossible."));
+  }, [token, selectedServer, selectedChannel, channels]);
 
   useEffect(() => {
     if (token && page === "directory") {
@@ -278,6 +294,7 @@ export default function App() {
       setNewServerDescription("");
       setNewServerTags("");
       setSelectedServer(created.id);
+      setSelectedChannel("");
       sessionStorage.setItem("agora-last-server", created.id);
       setPage("servers");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Création impossible."); }
@@ -294,6 +311,7 @@ export default function App() {
         }
       }
       setSelectedServer(server.id);
+      setSelectedChannel("");
       sessionStorage.setItem("agora-last-server", server.id);
       setPage("servers");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Accès impossible."); }
@@ -304,7 +322,9 @@ export default function App() {
     if (!selectedServer || (!messageText.trim() && !messageFile)) return;
     setError("");
     try {
-      const sent = await request<{id:string}>(`/servers/${selectedServer}/messages`, token, {
+      const channel = channels.find(item => item.id === selectedChannel);
+      if (!channel || channel.type !== "text") throw new Error("Sélectionne un salon textuel.");
+      const sent = await request<{id:string}>(`/servers/${selectedServer}/channels/${selectedChannel}/messages`, token, {
         method: "POST", body: JSON.stringify({ content: messageText || (messageFile ? "Pièce jointe" : "") }),
       });
       if (messageFile) {
@@ -312,7 +332,7 @@ export default function App() {
         await request(`/files?server_id=${selectedServer}&message_id=${sent.id}`, token, {method:"POST", body:form});
       }
       setMessageText(""); setMessageFile(null);
-      setMessages(await request<Message[]>(`/servers/${selectedServer}/messages`, token));
+      setMessages(await request<Message[]>(`/servers/${selectedServer}/channels/${selectedChannel}/messages`, token));
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Envoi impossible."); }
   }
 
@@ -525,9 +545,11 @@ export default function App() {
       </>}      {page === "servers" && <>
         <div className="intro"><p>VOTRE ESPACE</p><h1>Mes serveurs</h1><label>Retrouve les discussions de tes communautés.</label></div>
         <div className="server-workspace">
-          <aside className="server-list">{servers.map((server) => <button className={selectedServer === server.id ? "selected" : ""} key={server.id} onClick={() => void openServer(server)}>{server.name}</button>)}</aside>
+          <aside className="server-list"><div className="channel-server-picker"><small>MES SERVEURS</small>{servers.map((server) => <button className={selectedServer === server.id ? "selected" : ""} key={server.id} onClick={() => void openServer(server)}>{server.name}</button>)}</div>{selectedServer&&<><div className="channel-group-title">SALONS TEXTUELS</div>{channels.filter(item=>item.type==="text").map(channel=><button className={selectedChannel===channel.id?"selected":""} key={channel.id} onClick={()=>setSelectedChannel(channel.id)}># {channel.name}</button>)}<div className="channel-group-title">SALONS VOCAUX</div>{channels.filter(item=>item.type==="voice").map(channel=><button className={selectedChannel===channel.id?"selected":""} key={channel.id} onClick={()=>setSelectedChannel(channel.id)}>◖ {channel.name}</button>)}<form className="channel-create-form" onSubmit={async event=>{event.preventDefault();try{await request(`/servers/${selectedServer}/channels`,token,{method:"POST",body:JSON.stringify({name:newChannelName,channel_type:newChannelType})});setNewChannelName("");setChannels(await request<Channel[]>(`/servers/${selectedServer}/channels`,token));}catch(cause){setError(cause instanceof Error?cause.message:"Création du salon impossible.");}}}><input value={newChannelName} onChange={e=>setNewChannelName(e.target.value)} placeholder="Nouveau salon" minLength={2} maxLength={80} required/><select value={newChannelType} onChange={e=>setNewChannelType(e.target.value as "text"|"voice")}><option value="text">Textuel</option><option value="voice">Vocal</option></select><button type="submit">+</button></form></>}</aside>
           <section className="chat-panel">
             {selectedServer ? <>
+              {channels.find(item=>item.id===selectedChannel)?.type==="voice" ? <div className="voice-channel-placeholder"><span className="voice-channel-icon">◖</span><h2>{channels.find(item=>item.id===selectedChannel)?.name}</h2><p>Salon vocal AGORA. La signalisation WebRTC est disponible côté serveur ; l’interface audio et les contrôles micro arrivent dans la prochaine étape.</p></div> : <>
+              <div className="channel-heading"><span>#</span><strong>{channels.find(item=>item.id===selectedChannel)?.name ?? "Choisis un salon"}</strong><small>Les discussions restent séparées par salon.</small></div>
               <div className="message-list">{messages.map((message) => <article key={message.id}>
                 <div><strong>{message.author_id === user.id ? "Toi" : message.author_id.slice(0, 8)}</strong><small>{new Date(message.created_at).toLocaleString("fr-FR")}</small></div>
                 <p>{message.content}</p>
@@ -537,6 +559,7 @@ export default function App() {
               <form className="message-composer" onSubmit={sendMessage}><input value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder="Écrire un message…" maxLength={10000} /><input type="file" onChange={e=>setMessageFile(e.target.files?.[0]??null)}/><button type="submit">Envoyer</button></form>
               <ServerFeatures token={token} serverId={selectedServer}/>
               <ServerBoostControls token={token} serverId={selectedServer}/>
+              </>}
             </> : <p>Sélectionne un serveur dans la liste.</p>}
           </section>
         </div>
