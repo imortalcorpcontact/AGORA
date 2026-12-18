@@ -263,3 +263,93 @@ footer{border-color:var(--agora-border);color:var(--agora-muted)}
 .dm-route-header span{color:var(--agora-muted);font-size:13px}
 .dm-route-page>.dm-full-page{flex:1;min-height:calc(100vh - 230px);margin:0}
 @media(max-width:680px){.dm-route-page{width:min(100% - 20px,1120px);padding:14px 0}.dm-route-header{gap:14px;padding-bottom:16px}.dm-route-page>.dm-full-page{min-height:calc(100dvh - 190px)}}
+
+
+/* AGORA palette — bleu nuit & lavande */
+:root{
+  color-scheme:dark;
+  --agora-bg:#0b1220;
+  --agora-surface:#121c2d;
+  --agora-surface-raised:#1b2940;
+  --agora-border:rgba(177,190,224,.16);
+  --agora-muted:#a6b2c9;
+  --agora-text:#f2f4ff;
+  --agora-accent:#b7a7ff;
+  --agora-accent-strong:#9582f0;
+  --agora-profile-accent:var(--agora-accent);
+}
+:root[data-theme="light"]{
+  color-scheme:light;
+  --agora-bg:#f4f5fc;
+  --agora-surface:#fff;
+  --agora-surface-raised:#e9ecf7;
+  --agora-border:rgba(72,88,132,.16);
+  --agora-muted:#65718c;
+  --agora-text:#202a40;
+  --agora-accent:#7465c8;
+  --agora-accent-strong:#5e50b2;
+  --agora-profile-accent:var(--agora-accent);
+}
+body{
+  background:
+    radial-gradient(ellipse at 12% 0%,rgba(116,101,200,.17),transparent 38%),
+    radial-gradient(ellipse at 90% 85%,rgba(78,123,180,.12),transparent 34%),
+    var(--agora-bg);
+  color:var(--agora-text);
+}
+:root:not([data-theme="light"]) .rail{background:rgba(11,18,32,.88)}
+:root[data-theme="light"] .rail{background:rgba(255,255,255,.88)}
+.brand-mark{
+  border-color:rgba(183,167,255,.48);
+  background:linear-gradient(145deg,rgba(183,167,255,.25),rgba(92,119,178,.12));
+  box-shadow:0 8px 28px rgba(79,98,163,.18);
+  color:#e7e0ff;
+}
+.rail nav button:hover,.rail nav a:hover{background:rgba(183,167,255,.11)}
+.rail nav button.active,.rail nav a.active{
+  background:linear-gradient(105deg,rgba(149,130,240,.22),rgba(91,119,177,.10));
+  border-color:rgba(183,167,255,.22);
+  box-shadow:inset 3px 0 var(--agora-accent);
+}
+.grid article,.directory-server-card,.feature-panel,.server-cards button,.chat-panel,.staff-card,.staff-stats article,.auth-panel{
+  background:linear-gradient(145deg,rgba(27,41,64,.88),rgba(18,28,45,.96));
+}
+:root[data-theme="light"] .grid article,
+:root[data-theme="light"] .directory-server-card,
+:root[data-theme="light"] .feature-panel,
+:root[data-theme="light"] .server-cards button,
+:root[data-theme="light"] .chat-panel,
+:root[data-theme="light"] .staff-card,
+:root[data-theme="light"] .staff-stats article,
+:root[data-theme="light"] .auth-panel{
+  background:linear-gradient(145deg,#fff,#f1f3fb);
+}
+.directory-search input,.search input,.server-create input,.message-composer input,
+.suggestion-form input,.suggestion-form select,.suggestion-form textarea,
+.feature-panel input,.feature-panel textarea,.feature-panel select,.inline-form input,
+.auth-form input,.auth-form select,.support-composer textarea{
+  background:rgba(8,15,28,.62);
+}
+:root[data-theme="light"] .directory-search input,
+:root[data-theme="light"] .search input,
+:root[data-theme="light"] .server-create input,
+:root[data-theme="light"] .message-composer input,
+:root[data-theme="light"] .suggestion-form input,
+:root[data-theme="light"] .suggestion-form select,
+:root[data-theme="light"] .suggestion-form textarea,
+:root[data-theme="light"] .feature-panel input,
+:root[data-theme="light"] .feature-panel textarea,
+:root[data-theme="light"] .feature-panel select,
+:root[data-theme="light"] .inline-form input,
+:root[data-theme="light"] .auth-form input,
+:root[data-theme="light"] .auth-form select{background:#fff;color:#202a40}
+.message-composer button,.server-create button,.auth-form button,.feature-panel button,
+.inline-form button,.support-composer button,.suggestion-form button{
+  background:linear-gradient(135deg,#9b8bea,#7165c9);
+  border-color:rgba(183,167,255,.34);
+  box-shadow:0 5px 16px rgba(91,91,173,.22);
+}
+.server-list{background:rgba(18,28,45,.78)}
+.server-list button:hover,.message-list article:hover{background:rgba(183,167,255,.08)}
+.server-list button.selected{background:rgba(149,130,240,.17);border-color:rgba(183,167,255,.25)}
+input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(183,167,255,.18)}
