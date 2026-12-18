@@ -18,6 +18,7 @@ from sqlalchemy import (
     Integer,
     String,
     UniqueConstraint,
+    func,
     select,
 )
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -384,7 +385,7 @@ def boost_server(server_id: UUID, user: User = VERIFIED, db: Session = DB):
     else:
         item.active = True
     db.commit()
-    count = db.scalar(select(__import__("sqlalchemy").func.coalesce(__import__("sqlalchemy").func.sum(ServerBoost.quantity), 0)).where(ServerBoost.server_id == server_id, ServerBoost.active.is_(True)))
+    count = db.scalar(select(func.coalesce(func.sum(ServerBoost.quantity), 0)).where(ServerBoost.server_id == server_id, ServerBoost.active.is_(True)))
     return {"boosted": True, "server_role": "Booster", "badge": "Serveur boosté", "boost_count": int(count or 0)}
 
 
