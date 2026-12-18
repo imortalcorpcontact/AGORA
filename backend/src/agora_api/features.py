@@ -264,16 +264,24 @@ def ensure_class_server(classroom: Classroom, owner: User, db: Session) -> Serve
         )
         db.add(server)
         db.flush()
-        db.add(ServerMember(server_id=server.id, user_id=owner.id, role="owner"))
-        db.add(ServerChannel(server_id=server.id, name="general", channel_type="text", created_by=owner.id))
-    enrollments = db.scalars(select(ClassEnrollment).where(ClassEnrollment.classroom_id == classroom.id)).all()
+
+    # Track pending additions too: db.get() does not reliably find objects
+    # that are only pending in this session, which could create duplicate PKs.
+    member_ids = set(db.scalars(
+        select(ServerMember.user_id).where(ServerMember.server_id == server.id)
+    ).all())
+    enrollments = db.scalars(
+        select(ClassEnrollment).where(ClassEnrollment.classroom_id == classroom.id)
+    ).all()
     for enrollment in enrollments:
-        if db.get(ServerMember, (server.id, enrollment.user_id)) is None:
-            db.add(ServerMember(server_id=server.id, user_id=enrollment.user_id, role="member"))
-    if db.get(ServerMember, (server.id, owner.id)) is None:
+        if enrollment.user_id not in member_ids:
+            role = "owner" if enrollment.user_id == owner.id else "member"
+            db.add(ServerMember(server_id=server.id, user_id=enrollment.user_id, role=role))
+            member_ids.add(enrollment.user_id)
+
+    if owner.id not in member_ids:
         db.add(ServerMember(server_id=server.id, user_id=owner.id, role="owner"))
     return server
-
 
 @router.get("/public/classes")
 def public_classes(db: Session = DB):
