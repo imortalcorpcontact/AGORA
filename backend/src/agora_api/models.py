@@ -179,10 +179,25 @@ class ServerMember(Base):
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
+class ServerChannel(Base):
+    __tablename__ = "server_channels"
+    __table_args__ = (
+        CheckConstraint("channel_type IN ('text','voice')", name="ck_server_channels_type"),
+        UniqueConstraint("server_id", "name", "channel_type", name="uq_server_channel_name_type"),
+    )
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    server_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    channel_type: Mapped[str] = mapped_column(String(8), nullable=False)
+    created_by: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
 class Message(Base):
     __tablename__ = "messages"
     id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
     server_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), nullable=False, index=True)
+    channel_id: Mapped[UUID | None] = mapped_column(UUIDType(), ForeignKey("server_channels.id", ondelete="SET NULL"), nullable=True, index=True)
     author_user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
     content: Mapped[str] = mapped_column(String(10000), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
