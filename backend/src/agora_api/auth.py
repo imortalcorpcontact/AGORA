@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from agora_api.database import get_db
 from agora_api.models import (
+    EmailAction,
     LoginChallenge,
     PlatformRole,
     SchoolCardEvidence,
@@ -130,25 +131,80 @@ def register(payload: RegisterInput, db: Session = DB) -> dict[str, str]:
     handle = payload.handle.lower()
     if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
         raise HTTPException(status_code=422, detail="Adresse e-mail invalide.")
-    if db.scalar(select(User.id).where((User.email == email) | (User.handle == handle))):
-        raise HTTPException(status_code=409, detail="Adresse e-mail ou identifiant déjà utilisé.")
-    user = User(
-        id=uuid4(), email=email, username=payload.username.strip(), handle=handle,
-        account_type=payload.account_type, verification_status="pending",
-        password_hash=_password_hash(payload.password),
-    )
-    db.add(user)
-    db.flush()
+    existing_email = db.scalar(select(User).where(User.email == email))
+    existing_handle = db.scalar(select(User).where(User.handle == handle))
+    evidence_storage_key = None
+
+    if existing_email is not None or existing_handle is not None:
+        can_reapply = (
+            existing_email is not None
+            and existing_email.verification_status == "rejected"
+            and (existing_handle is None or existing_handle.id == existing_email.id)
+            and _verify_password(payload.password, existing_email.password_hash)
+        )
+        if not can_reapply:
+            raise HTTPException(status_code=409, detail="Adresse e-mail ou identifiant déjà utilisé.")
+
+        # A rejected applicant can submit a fresh request only by proving
+        # possession of the existing account password.
+        user = existing_email
+        user.username = payload.username.strip()
+        user.handle = handle
+        user.verification_status = "pending"
+        user.email_verified_at = None
+        now = datetime.now(UTC)
+
+        for session in db.scalars(select(UserSession).where(
+            UserSession.user_id == user.id, UserSession.revoked_at.is_(None)
+        )).all():
+            session.revoked_at = now
+        for challenge in db.scalars(select(LoginChallenge).where(
+            LoginChallenge.user_id == user.id, LoginChallenge.used_at.is_(None)
+        )).all():
+            challenge.used_at = now
+        for action in db.scalars(select(EmailAction).where(
+            EmailAction.user_id == user.id, EmailAction.used_at.is_(None)
+        )).all():
+            action.used_at = now
+
+        evidence = db.scalar(select(SchoolCardEvidence).where(SchoolCardEvidence.user_id == user.id))
+        if evidence is not None:
+            evidence_storage_key = evidence.storage_key
+            db.delete(evidence)
+    else:
+        user = User(
+            id=uuid4(), email=email, username=payload.username.strip(), handle=handle,
+            account_type=payload.account_type, verification_status="pending",
+            password_hash=_password_hash(payload.password),
+        )
+        db.add(user)
+        db.flush()
+
     if payload.classroom_id is not None:
         from agora_api.features import ClassEnrollment, Classroom
         classroom = db.get(Classroom, payload.classroom_id)
         if classroom is None:
             raise HTTPException(status_code=422, detail="Classe inconnue.")
-        db.add(ClassEnrollment(classroom_id=classroom.id, user_id=user.id, school_year=classroom.school_year))
+        enrollment = db.scalar(select(ClassEnrollment).where(
+            ClassEnrollment.user_id == user.id,
+            ClassEnrollment.school_year == classroom.school_year,
+        ))
+        if enrollment is None:
+            db.add(ClassEnrollment(classroom_id=classroom.id, user_id=user.id, school_year=classroom.school_year))
+        else:
+            enrollment.classroom_id = classroom.id
+
     from agora_api.account_security import send_action
     send_action(db, user, "verify")
     db.commit()
-    return {"id": str(user.id), "verification_status": "pending", "message": "Compte créé. La vérification est nécessaire avant l'accès à la communauté."}
+    if evidence_storage_key:
+        (settings.school_card_dir.resolve() / evidence_storage_key).unlink(missing_ok=True)
+    message = (
+        "Nouvelle demande envoyée. Vérifie ton adresse e-mail ; ton dossier sera réexaminé."
+        if existing_email is not None
+        else "Compte créé. La vérification est nécessaire avant l'accès à la communauté."
+    )
+    return {"id": str(user.id), "verification_status": "pending", "message": message}
 
 
 def _school_card_image_type(data: bytes) -> str | None:
