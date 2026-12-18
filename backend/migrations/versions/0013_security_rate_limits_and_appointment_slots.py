@@ -15,6 +15,11 @@ def upgrade() -> None:
         sa.Column("window_started_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("hits", sa.Integer(), nullable=False, server_default="0"),
     )
+    op.create_index(
+        "ix_security_rate_limits_window_started_at",
+        "security_rate_limits",
+        ["window_started_at"],
+    )
     op.add_column(
         "cash_appointments",
         sa.Column("confirmed_for", sa.DateTime(timezone=True), nullable=True),
@@ -23,4 +28,5 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_column("cash_appointments", "confirmed_for")
+    op.drop_index("ix_security_rate_limits_window_started_at", table_name="security_rate_limits")
     op.drop_table("security_rate_limits")
