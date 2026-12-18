@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 import hashlib\nimport os\nimport secrets\nfrom pathlib import Path\nfrom datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -16,7 +15,6 @@ from agora_api.models import Attachment, Base, Server, ServerMember, UUIDType, U
 router = APIRouter(prefix="/features", tags=["classes", "boosts", "premium", "resources"])
 DB = Depends(get_db)
 VERIFIED = Depends(require_verified)
-COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 PLANS = {
     "plus": {"name": "AGORA Plus", "features": ["Couleur de profil personnalisée", "Bannière et avatar animés", "Limites de fichiers étendues", "Options de personnalisation avancées"]},
 }

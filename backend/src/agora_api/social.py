@@ -26,6 +26,7 @@ router = APIRouter(tags=["social", "messaging", "files", "server-permissions"])
 DB = Depends(get_db)
 VERIFIED = Depends(require_verified)
 MAX_UPLOAD = 25 * 1024 * 1024
+PREMIUM_MAX_UPLOAD = 100 * 1024 * 1024
 ALLOWED_MIME = {"image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain",
                 "application/zip", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -470,9 +471,12 @@ async def upload_file(file: UploadFile = File(...),  # noqa: B008
         conversation = db.get(DirectConversation, direct_message.conversation_id) if direct_message else None
         if conversation is None or user.id not in {conversation.user_low_id, conversation.user_high_id} or not are_friends(conversation.user_low_id, conversation.user_high_id, db):
             raise HTTPException(status_code=403, detail="Conversation privée.")
-    data = await file.read(MAX_UPLOAD + 1)
-    if not data or len(data) > MAX_UPLOAD:
-        raise HTTPException(status_code=413, detail="Fichier vide ou supérieur à 25 Mo.")
+    from agora_api.features import active_premium
+    upload_limit = PREMIUM_MAX_UPLOAD if active_premium(user.id, db) else MAX_UPLOAD
+    data = await file.read(upload_limit + 1)
+    if not data or len(data) > upload_limit:
+        limit_mb = upload_limit // (1024 * 1024)
+        raise HTTPException(status_code=413, detail=f"Fichier vide ou supérieur à {limit_mb} Mo.")
     mime = file.content_type or "application/octet-stream"
     if mime not in ALLOWED_MIME:
         raise HTTPException(status_code=415, detail="Type de fichier non autorisé.")
