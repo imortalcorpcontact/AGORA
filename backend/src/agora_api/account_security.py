@@ -12,7 +12,7 @@ from urllib.parse import quote
 from uuid import uuid4
 
 from cryptography.fernet import Fernet, InvalidToken
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -21,6 +21,7 @@ from agora_api.auth import _password_hash, _verify_password, current_user
 from agora_api.database import get_db
 from agora_api.models import EmailAction, LoginChallenge, TwoFactorSecret, User, UserSession
 from agora_api.settings import settings
+from agora_api.rate_limit import client_ip, enforce_rate_limit
 
 router = APIRouter(tags=["account-security"])
 DB = Depends(get_db)
@@ -107,7 +108,9 @@ class Login2FAInput(BaseModel):
 
 
 @router.post("/auth/resend-verification")
-def resend_verification(user: User = CURRENT, db: Session = DB):
+def resend_verification(request: Request, user: User = CURRENT, db: Session = DB):
+    enforce_rate_limit(db, "resend-verification-user", str(user.id), limit=3, window_seconds=3600)
+    enforce_rate_limit(db, "resend-verification-ip", client_ip(request), limit=10, window_seconds=3600)
     if user.verification_status == "verified":
         return {"sent": True}
     send_action(db, user, "verify")
@@ -116,7 +119,8 @@ def resend_verification(user: User = CURRENT, db: Session = DB):
 
 
 @router.post("/auth/verify-email")
-def verify_email(payload: TokenInput, db: Session = DB):
+def verify_email(payload: TokenInput, request: Request, db: Session = DB):
+    enforce_rate_limit(db, "verify-email-ip", client_ip(request), limit=10, window_seconds=900)
     digest = hashlib.sha256(payload.token.encode()).hexdigest()
     action = db.scalar(select(EmailAction).where(EmailAction.token_hash == digest, EmailAction.action == "verify"))
     if action is None or action.used_at is not None or _is_expired(action.expires_at):
@@ -131,8 +135,10 @@ def verify_email(payload: TokenInput, db: Session = DB):
 
 
 @router.post("/auth/password-reset/request")
-def request_password_reset(payload: EmailInput, db: Session = DB):
+def request_password_reset(payload: EmailInput, request: Request, db: Session = DB):
     email = payload.email.strip().lower()
+    enforce_rate_limit(db, "password-reset-ip", client_ip(request), limit=10, window_seconds=3600)
+    enforce_rate_limit(db, "password-reset-email", email, limit=3, window_seconds=3600)
     user = db.scalar(select(User).where(User.email == email))
     if user is not None:
         send_action(db, user, "reset")
@@ -141,7 +147,8 @@ def request_password_reset(payload: EmailInput, db: Session = DB):
 
 
 @router.post("/auth/password-reset/confirm")
-def confirm_password_reset(payload: ResetInput, db: Session = DB):
+def confirm_password_reset(payload: ResetInput, request: Request, db: Session = DB):
+    enforce_rate_limit(db, "password-reset-confirm-ip", client_ip(request), limit=10, window_seconds=900)
     digest = hashlib.sha256(payload.token.encode()).hexdigest()
     action = db.scalar(select(EmailAction).where(EmailAction.token_hash == digest, EmailAction.action == "reset"))
     if action is None or action.used_at is not None or _is_expired(action.expires_at):
@@ -165,7 +172,8 @@ def two_factor_status(user: User = CURRENT, db: Session = DB):
 
 
 @router.post("/auth/2fa/setup")
-def setup_2fa(user: User = CURRENT, db: Session = DB):
+def setup_2fa(request: Request, user: User = CURRENT, db: Session = DB):
+    enforce_rate_limit(db, "2fa-setup-user", str(user.id), limit=5, window_seconds=900)
     existing = db.get(TwoFactorSecret, user.id)
     if existing and existing.enabled:
         raise HTTPException(status_code=409, detail="La double authentification est déjà activée.")
@@ -182,7 +190,8 @@ def setup_2fa(user: User = CURRENT, db: Session = DB):
 
 
 @router.post("/auth/2fa/enable")
-def enable_2fa(payload: CodeInput, user: User = CURRENT, db: Session = DB):
+def enable_2fa(payload: CodeInput, request: Request, user: User = CURRENT, db: Session = DB):
+    enforce_rate_limit(db, "2fa-enable-user", str(user.id), limit=5, window_seconds=900)
     item = db.get(TwoFactorSecret, user.id)
     if item is None:
         raise HTTPException(status_code=404, detail="Commence par configurer la double authentification.")
@@ -199,7 +208,8 @@ def enable_2fa(payload: CodeInput, user: User = CURRENT, db: Session = DB):
 
 
 @router.post("/auth/2fa/disable")
-def disable_2fa(payload: dict, user: User = CURRENT, db: Session = DB):
+def disable_2fa(payload: dict, request: Request, user: User = CURRENT, db: Session = DB):
+    enforce_rate_limit(db, "2fa-disable-user", str(user.id), limit=5, window_seconds=900)
     item = db.get(TwoFactorSecret, user.id)
     if item is None or not item.enabled or not _verify_password(str(payload.get("password", "")), user.password_hash):
         raise HTTPException(status_code=400, detail="Mot de passe incorrect ou 2FA inactive.")
@@ -216,8 +226,10 @@ def disable_2fa(payload: dict, user: User = CURRENT, db: Session = DB):
 
 
 @router.post("/auth/2fa/login")
-def complete_2fa_login(payload: Login2FAInput, db: Session = DB):
+def complete_2fa_login(payload: Login2FAInput, request: Request, db: Session = DB):
+    enforce_rate_limit(db, "2fa-login-ip", client_ip(request), limit=20, window_seconds=900)
     challenge_hash = hashlib.sha256(payload.challenge_token.encode()).hexdigest()
+    enforce_rate_limit(db, "2fa-login-challenge", challenge_hash, limit=5, window_seconds=900)
     challenge = db.scalar(select(LoginChallenge).where(LoginChallenge.token_hash == challenge_hash))
     now = datetime.now(UTC)
     if challenge is None or challenge.used_at is not None or _is_expired(challenge.expires_at):
