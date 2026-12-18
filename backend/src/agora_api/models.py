@@ -32,6 +32,8 @@ class User(Base):
     __table_args__ = (
         CheckConstraint("account_type IN ('student', 'teacher', 'admin')", name="ck_users_account_type"),
         CheckConstraint("verification_status IN ('pending', 'verified', 'rejected')", name="ck_users_verification_status"),
+        UniqueConstraint("email", name="uq_users_email"),
+        UniqueConstraint("handle", name="uq_users_handle"),
     )
     id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True, nullable=False)
@@ -40,8 +42,8 @@ class User(Base):
     account_type: Mapped[str] = mapped_column(String(16), nullable=False)
     verification_status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=True)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     sessions: Mapped[list["UserSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
@@ -53,7 +55,7 @@ class UserSession(Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=True)
     user: Mapped[User] = relationship(back_populates="sessions")
 
 
@@ -82,9 +84,10 @@ class PlatformRole(Base):
     __tablename__ = "platform_roles"
     __table_args__ = (
         CheckConstraint("role IN ('moderator', 'admin', 'founder')", name="ck_platform_roles_role"),
+        UniqueConstraint("user_id", "role", name="uq_platform_roles_user_role"),
     )
     id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
-    user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     role: Mapped[str] = mapped_column(String(24), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
@@ -95,7 +98,7 @@ class Report(Base):
         CheckConstraint("status IN ('received', 'reviewing', 'action_taken', 'dismissed')", name="ck_reports_status"),
     )
     id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
-    reporter_user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    reporter_user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
     target_user_id: Mapped[UUID | None] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=True)
     message_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     reason: Mapped[str] = mapped_column(String(40), nullable=False)
@@ -161,7 +164,7 @@ class Server(Base):
     owner_user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     description: Mapped[str] = mapped_column(String(1000), default="", nullable=False)
-    visibility: Mapped[str] = mapped_column(String(12), nullable=False)
+    visibility: Mapped[str] = mapped_column(String(12), nullable=False, index=True)
     category: Mapped[str] = mapped_column(String(80), default="", nullable=False)
     subcategory: Mapped[str] = mapped_column(String(100), default="", nullable=False)
     tags: Mapped[str] = mapped_column(String(500), default="", nullable=False)
@@ -171,7 +174,7 @@ class Server(Base):
 class ServerMember(Base):
     __tablename__ = "server_members"
     server_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), primary_key=True)
-    user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
     role: Mapped[str] = mapped_column(String(20), default="member", nullable=False)
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
@@ -216,7 +219,7 @@ class Suggestion(Base):
         CheckConstraint("category IN ('subject', 'feature', 'improvement', 'design', 'bug', 'other')", name="ck_suggestions_category"),
     )
     id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
-    author_user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    author_user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
     title: Mapped[str] = mapped_column(String(120), nullable=False)
     category: Mapped[str] = mapped_column(String(20), nullable=False)
     description: Mapped[str] = mapped_column(String(4000), nullable=False)
@@ -240,8 +243,8 @@ class ServerJoinRequest(Base):
         UniqueConstraint("server_id", "user_id", name="uq_server_join_requests_server_user"),
     )
     id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
-    server_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), nullable=False)
-    user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    server_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     status: Mapped[str] = mapped_column(String(12), default="pending", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
