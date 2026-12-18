@@ -62,7 +62,8 @@ export function StaffPanel({token,roles,username}:Props) {
     <nav className="staff-tabs">
       {founder&&<button className={tab==="overview"?"active":""} onClick={()=>setTab("overview")}>Vue générale</button>}
       {founder&&<button className={tab==="staff"?"active":""} onClick={()=>setTab("staff")}>Équipe & rôles</button>}
-      {(admin||founder)&&<button className={tab==="verification"?"active":""} onClick={()=>setTab("verification")}>Comptes</button>\n      {(admin||founder)&&<button className={tab==="entitlements"?"active":""} onClick={()=>{setTab("entitlements");void loadEntitlementUsers();}}>Premium & boosts</button>}
+      {(admin||founder)&&<button className={tab==="verification"?"active":""} onClick={()=>setTab("verification")}>Comptes</button>
+      {(admin||founder)&&<button className={tab==="entitlements"?"active":""} onClick={()=>{setTab("entitlements");void loadEntitlementUsers();}}>Premium & boosts</button>}
       <button className={tab==="reports"?"active":""} onClick={()=>setTab("reports")}>Signalements</button>
       <button className={tab==="support"?"active":""} onClick={()=>setTab("support")}>Assistance</button>
     </nav>
