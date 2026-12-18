@@ -10,6 +10,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from agora_api import account_security
 from agora_api.database import get_db
 from agora_api.main import app
 from agora_api.models import Base, PlatformRole, User
@@ -18,6 +19,8 @@ from agora_api.settings import settings
 
 @pytest.fixture()
 def test_client(tmp_path, monkeypatch) -> Generator[tuple[TestClient, sessionmaker[Session]], None, None]:
+    # Never send real emails from automated tests, even when the developer .env has SMTP configured.
+    monkeypatch.setattr(account_security, "_send_email", lambda recipient, subject, body: None)
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
