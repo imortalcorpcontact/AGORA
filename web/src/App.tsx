@@ -189,6 +189,7 @@ export default function App() {
             username,
             handle,
             account_type: "student",
+            classroom_id: registrationClassId || null,
             password,
           }),
         });
