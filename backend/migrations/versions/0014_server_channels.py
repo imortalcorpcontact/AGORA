@@ -60,6 +60,20 @@ def upgrade() -> None:
             {"channel_id": channel_id, "server_id": server_id},
         )
 
+        voice_id = str(uuid4())
+        connection.execute(
+            sa.text(
+                "INSERT INTO voice_rooms (id, server_id, name, created_by, created_at) "
+                "VALUES (:id, :server_id, 'Vocal général', :owner_id, :created_at)"
+            ),
+            {
+                "id": voice_id,
+                "server_id": server_id,
+                "owner_id": owner_id,
+                "created_at": datetime.now(UTC),
+            },
+        )
+
 
 def downgrade() -> None:
     op.drop_index("ix_messages_channel_id", table_name="messages")
