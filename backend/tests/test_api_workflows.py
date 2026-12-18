@@ -582,6 +582,15 @@ def test_cash_appointment_only_activates_premium_after_staff_confirms_payment(te
     assert client.get("/api/v1/features/premium/me", headers=headers).json()["active"] is False
 
     admin_headers = {"Authorization": f"Bearer {admin_token}"}
+    # Staff must not bypass the confirmation step by marking a fresh request paid.
+    skipped_confirmation = client.patch(
+        f"/api/v1/features/admin/premium/appointments/{appointment_id}",
+        headers=admin_headers,
+        json={"status": "completed", "payment_received": True, "staff_note": "Tentative de saut d'étape."},
+    )
+    assert skipped_confirmation.status_code == 409
+    assert client.get("/api/v1/features/premium/me", headers=headers).json()["active"] is False
+
     confirmed = client.patch(f"/api/v1/features/admin/premium/appointments/{appointment_id}", headers=admin_headers,
         json={"status": "confirmed", "payment_received": False, "staff_note": ""})
     assert confirmed.status_code == 200
