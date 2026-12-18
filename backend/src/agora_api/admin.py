@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
+from datetime import UTC, datetime
+
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -9,6 +11,7 @@ from sqlalchemy.orm import Session
 from agora_api.auth import current_user, require_staff
 from agora_api.database import get_db
 from agora_api.models import PlatformRole, SchoolCardEvidence, User
+from agora_api.features import ServerBoost, Subscription
 from agora_api.settings import settings
 
 router = APIRouter(prefix="/admin", tags=["administration"])
@@ -127,3 +130,91 @@ def all_users(actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
         "created_at": item.created_at.isoformat(),
         "roles": sorted(db.scalars(select(PlatformRole.role).where(PlatformRole.user_id == item.id)).all()),
     } for item in users]
+
+
+
+class EntitlementChange(BaseModel):
+    user_id: str = Field(min_length=36, max_length=36)
+    active: bool = True
+
+
+class AdminBoostChange(BaseModel):
+    user_id: str = Field(min_length=36, max_length=36)
+    server_id: str = Field(min_length=36, max_length=36)
+    quantity: int = Field(ge=1, le=1000000)
+
+
+def _require_admin(actor: User, db: Session) -> set[str]:
+    roles = require_staff(actor, db)
+    if not roles.intersection({"admin", "founder"}):
+        raise HTTPException(status_code=403, detail="Accès réservé aux administrateurs.")
+    return roles
+
+
+@router.get("/entitlements/users")
+def entitlement_users(q: str = "", actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
+    _require_admin(actor, db)
+    query = select(User).order_by(User.username.asc()).limit(500)
+    if q.strip():
+        needle = f"%{q.strip().lower()}%"
+        query = query.where(
+            User.username.ilike(needle) | User.handle.ilike(needle) | User.email.ilike(needle)
+        )
+    users = db.scalars(query).all()
+    return [
+        {
+            "id": str(item.id),
+            "username": item.username,
+            "handle": item.handle,
+            "email": item.email,
+            "premium": bool(db.scalar(select(Subscription.id).where(
+                Subscription.user_id == item.id, Subscription.plan == "plus",
+                Subscription.status == "active",
+                (Subscription.expires_at.is_(None)) | (Subscription.expires_at > datetime.now(UTC)),
+            ).limit(1))),
+        }
+        for item in users
+    ]
+
+
+@router.put("/entitlements/premium")
+def set_user_premium(payload: EntitlementChange, actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
+    _require_admin(actor, db)
+    target = db.get(User, payload.user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Compte introuvable.")
+    now = datetime.now(UTC)
+    rows = db.scalars(select(Subscription).where(
+        Subscription.user_id == target.id, Subscription.plan == "plus",
+        Subscription.status == "active",
+    )).all()
+    if payload.active:
+        if not rows:
+            db.add(Subscription(user_id=target.id, plan="plus", status="active", starts_at=now, expires_at=None))
+    else:
+        for row in rows:
+            row.status = "cancelled"
+            row.expires_at = now
+    db.commit()
+    return {"user_id": str(target.id), "premium": payload.active}
+
+
+@router.put("/entitlements/boost")
+def grant_user_boost(payload: AdminBoostChange, actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
+    _require_admin(actor, db)
+    target = db.get(User, payload.user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Compte introuvable.")
+    if not db.get(__import__("agora_api.models", fromlist=["Server"]).Server, payload.server_id):
+        raise HTTPException(status_code=404, detail="Serveur introuvable.")
+    row = db.scalar(select(ServerBoost).where(
+        ServerBoost.user_id == target.id, ServerBoost.server_id == payload.server_id,
+    ))
+    if row is None:
+        row = ServerBoost(user_id=target.id, server_id=payload.server_id, active=True, quantity=payload.quantity)
+        db.add(row)
+    else:
+        row.active = True
+        row.quantity = payload.quantity
+    db.commit()
+    return {"user_id": str(target.id), "server_id": payload.server_id, "quantity": row.quantity}
