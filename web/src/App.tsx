@@ -140,7 +140,7 @@ export default function App() {
         setPageState("directory");
         setDirectoryQuery(new URLSearchParams(window.location.search).get("q") ?? "");
       } else if (known.includes(route)) setPageState(route as typeof page);
-      if (route === "servers" && parts[1]) { setSelectedServer(decodeURIComponent(parts[1])); if(parts[3]) setSelectedChannel(decodeURIComponent(parts[3])); }
+      if (route === "servers") { setSelectedServer(parts[1] ? decodeURIComponent(parts[1]) : ""); setSelectedChannel(parts[3] ? decodeURIComponent(parts[3]) : ""); }
     };
     window.addEventListener("popstate", restoreRoute);
     restoreRoute();
