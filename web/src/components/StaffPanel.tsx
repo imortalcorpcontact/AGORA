@@ -8,6 +8,30 @@ type StaffUser = { id:string; email:string; username:string; handle:string; veri
 type EntitlementUser = {id:string;username:string;handle:string;email:string;premium:boolean};
 type Props = { token:string; roles:string[]; username:string };
 
+function readableApiError(detail: unknown, fallback: string): string {
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (Array.isArray(detail)) {
+    const messages = detail.map((item) => {
+      if (typeof item === "string") return item;
+      if (item && typeof item === "object") {
+        const entry = item as { msg?: unknown; loc?: unknown };
+        const location = Array.isArray(entry.loc) ? entry.loc.filter((part) => typeof part === "string" || typeof part === "number").join(" → ") : "";
+        const message = typeof entry.msg === "string" ? entry.msg : "Donnée invalide";
+        return location ? `${location} : ${message}` : message;
+      }
+      return String(item);
+    }).filter(Boolean);
+    return messages.join(" ; ") || fallback;
+  }
+  if (detail && typeof detail === "object") {
+    const value = detail as { message?: unknown; msg?: unknown; detail?: unknown };
+    for (const candidate of [value.message, value.msg, value.detail]) {
+      if (typeof candidate === "string" && candidate.trim()) return candidate;
+    }
+  }
+  return fallback;
+}
+
 export function StaffPanel({token,roles,username}:Props) {
   const founder=roles.includes("founder"), admin=roles.includes("admin"), moderator=roles.includes("moderator");
   const [tab,setTab]=useState(founder?"overview":admin?"verification":"reports");
@@ -25,7 +49,7 @@ export function StaffPanel({token,roles,username}:Props) {
   async function loadUsers(){
     setLoading(true);setError("");
     try { const r=await fetch(`${API}/api/v1/admin/users`,{headers:{Authorization:`Bearer ${token}`}});
-      const data=await r.json();if(!r.ok)throw new Error(data.detail??"Chargement des comptes impossible.");setUsers(data);
+      const data=await r.json();if(!r.ok)throw new Error(readableApiError(data.detail,"Chargement des comptes impossible."));setUsers(data);
     } catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");} finally{setLoading(false);}
   }
   useEffect(()=>{if(founder)void loadUsers();},[token,founder]);
@@ -33,13 +57,13 @@ export function StaffPanel({token,roles,username}:Props) {
     setLoading(true);setError("");
     try{const params=new URLSearchParams();if(entitlementQuery.trim())params.set("q",entitlementQuery.trim());
       const r=await fetch(`${API}/api/v1/admin/entitlements/users?${params}`,{headers:{Authorization:`Bearer ${token}`}});
-      const data=await r.json();if(!r.ok)throw new Error(data.detail??"Chargement des membres impossible.");setEntitlementUsers(data);
+      const data=await r.json();if(!r.ok)throw new Error(readableApiError(data.detail,"Chargement des membres impossible."));setEntitlementUsers(data);
     }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setLoading(false);}
   }
   async function setPremium(member:EntitlementUser,active:boolean){
     setBusy(member.id+"premium");setError("");
     try{const r=await fetch(`${API}/api/v1/admin/entitlements/premium`,{method:"PUT",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({user_id:member.id,active})});
-      const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.detail??"Action refusée.");await loadEntitlementUsers();
+      const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(readableApiError(data.detail,"Action refusée."));await loadEntitlementUsers();
     }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
   }
   async function setBoost(member:EntitlementUser){
