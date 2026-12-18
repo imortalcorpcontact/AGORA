@@ -24,8 +24,8 @@ from agora_api.models import (
     UserSanction,
     UserSession,
 )
-from agora_api.settings import settings
 from agora_api.rate_limit import client_ip, enforce_rate_limit
+from agora_api.settings import settings
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 DB = Depends(get_db)
