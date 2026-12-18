@@ -13,7 +13,8 @@ type Resource={id:string;title:string;subject:string;grade:string;description:st
 export function FeatureCenter({token,roles}:{token:string;roles:string[]}){
   const admin=roles.some(r=>r==="admin"||r==="founder");
   const [classes,setClasses]=useState<Classroom[]>([]);const [mine,setMine]=useState<{classroom:Classroom|null;is_delegate:boolean}>({classroom:null,is_delegate:false});
-  const [selected,setSelected]=useState("");const [members,setMembers]=useState<{id:string;username:string;handle:string;delegate:boolean}[]>([]);\n  const [classMessages,setClassMessages]=useState<{id:string;author_id:string;content:string;created_at:string}[]>([]);const [classMessageText,setClassMessageText]=useState("");
+  const [selected,setSelected]=useState("");const [members,setMembers]=useState<{id:string;username:string;handle:string;delegate:boolean}[]>([]);
+  const [classMessages,setClassMessages]=useState<{id:string;author_id:string;content:string;created_at:string}[]>([]);const [classMessageText,setClassMessageText]=useState("");
   const [appointments,setAppointments]=useState<Appointment[]>([]);const [adminAppointments,setAdminAppointments]=useState<Appointment[]>([]);
   const [resources,setResources]=useState<Resource[]>([]);const [premium,setPremium]=useState<{active:boolean;subscription:{status:string;plan:string}|null}>({active:false,subscription:null});
   const [grade,setGrade]=useState("3e");const [section,setSection]=useState("1");const [year,setYear]=useState("2026-2027");
@@ -23,14 +24,16 @@ export function FeatureCenter({token,roles}:{token:string;roles:string[]}){
   async function load(){
     try{
       const [c,m,p,a,r]=await Promise.all([api<Classroom[]>("/classes",token),api<typeof mine>("/classes/me",token),api<typeof premium>("/premium/me",token),api<Appointment[]>("/premium/appointments",token),api<Resource[]>("/resources",token)]);
-      setClasses(c);setMine(m);setPremium(p);setAppointments(a);setResources(r);\n      if(m.classroom)setClassMessages(await api(`/classes/${m.classroom.id}/messages`,token));
+      setClasses(c);setMine(m);setPremium(p);setAppointments(a);setResources(r);
+      if(m.classroom)setClassMessages(await api(`/classes/${m.classroom.id}/messages`,token));
       if(m.classroom)setSelected(m.classroom.id);
       if(admin)setAdminAppointments(await api<Appointment[]>("/admin/premium/appointments",token));
       setColors(await api<typeof colors>("/profile/appearance",token));
     }catch(e){setError(e instanceof Error?e.message:"Chargement impossible.");}
   }
   useEffect(()=>{void load();},[token]);
-  async function sendClassMessage(e:FormEvent){e.preventDefault();if(!mine.classroom||!classMessageText.trim())return;try{await api(`/classes/${mine.classroom.id}/messages`,token,{method:"POST",body:JSON.stringify({content:classMessageText})});setClassMessageText("");setClassMessages(await api(`/classes/${mine.classroom.id}/messages`,token));}catch(e){setError(e instanceof Error?e.message:"Envoi impossible.");}}\n  async function enroll(){setError("");try{await api("/classes/me",token,{method:"POST",body:JSON.stringify({classroom_id:selected})});setNotice("Tu as rejoint ta classe.");await load();}catch(e){setError(e instanceof Error?e.message:"Inscription impossible.");}}
+  async function sendClassMessage(e:FormEvent){e.preventDefault();if(!mine.classroom||!classMessageText.trim())return;try{await api(`/classes/${mine.classroom.id}/messages`,token,{method:"POST",body:JSON.stringify({content:classMessageText})});setClassMessageText("");setClassMessages(await api(`/classes/${mine.classroom.id}/messages`,token));}catch(e){setError(e instanceof Error?e.message:"Envoi impossible.");}}
+  async function enroll(){setError("");try{await api("/classes/me",token,{method:"POST",body:JSON.stringify({classroom_id:selected})});setNotice("Tu as rejoint ta classe.");await load();}catch(e){setError(e instanceof Error?e.message:"Inscription impossible.");}}
   async function createClass(e:FormEvent){e.preventDefault();setError("");try{await api("/admin/classes",token,{method:"POST",body:JSON.stringify({school_year:year,grade,section:Number(section),establishment:"Établissement AGORA"})});setNotice("Classe créée.");await load();}catch(e){setError(e instanceof Error?e.message:"Création impossible.");}}
   async function loadMembers(id:string){setSelected(id);try{setMembers(await api(`/admin/classes/${id}/members`,token));}catch(e){setError(e instanceof Error?e.message:"Membres indisponibles.");}}
   async function appoint(id:string){if(!selected)return;try{await api(`/admin/classes/${selected}/delegates`,token,{method:"POST",body:JSON.stringify({user_id:id})});setNotice("Délégué nommé par l'administration.");await loadMembers(selected);}catch(e){setError(e instanceof Error?e.message:"Nomination impossible.");}}
