@@ -101,7 +101,7 @@ def test_registration_rejects_teacher_accounts_and_school_card_rejects_non_image
     fake_png = client.post(
         "/api/v1/auth/school-card",
         headers=headers,
-        files={"file": ("fake.png", b"\\x89PNG\\r\\n\\x1a\\nnot-a-real-image", "image/png")},
+        files={"file": ("fake.png", b"\x89PNG\r\n\x1a\nnot-a-real-image", "image/png")},
     )
     assert fake_png.status_code == 415
 
