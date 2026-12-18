@@ -91,7 +91,16 @@ export default function App() {
   const [directorySubcategory, setDirectorySubcategory] = useState("");
   const [directoryServers, setDirectoryServers] = useState<Server[]>([]);
   const [reportMessage, setReportMessage] = useState<string | null>(null);
-  const [page, setPage] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification" | "profile" | "friends" | "messages" | "settings" | "features" | "staff">("directory");
+  const [page, setPageState] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification" | "profile" | "friends" | "messages" | "settings" | "features" | "staff">("directory");
+  const setPage = (next: typeof page) => {
+    setPageState(next);
+    const paths: Record<typeof page, string> = { directory: "/directory", servers: selectedServer ? `/servers/${selectedServer}` : "/servers", moderation: "/moderation", suggestions: "/suggestions", support: "/support", verification: "/verification", profile: "/profile", friends: "/friends", messages: "/messages", settings: "/settings", features: "/features", staff: "/staff" };
+    if (window.location.pathname !== paths[next]) window.history.pushState({ agora: true }, "", paths[next]);
+  };
+  const openConversation = (personId: string, from: "friends" | "messages") => {
+    window.history.pushState({ agora: true }, "", `/${from}/${encodeURIComponent(personId)}`);
+    setPageState(from);
+  };
   const [supportMessages, setSupportMessages] = useState<{ id: string; sender_user_id: string; body: string; created_at: string }[]>([]);
   const [supportText, setSupportText] = useState("");
   const [suggestions, setSuggestions] = useState<{ id: string; title: string; category: string; description: string; status: string; votes: number; staff_response: string }[]>([]);
@@ -114,13 +123,25 @@ export default function App() {
       const lastServer = sessionStorage.getItem("agora-last-server");
       if (lastServer && ownServers.some((item) => item.id === lastServer)) {
         setSelectedServer(lastServer);
-        setPage("servers");
+        setPageState("servers");
       } else {
         setPage("directory");
       }
     }
   }
 
+  useEffect(() => {
+    const restoreRoute = () => {
+      const parts = window.location.pathname.split("/").filter(Boolean);
+      const known = ["directory","servers","moderation","suggestions","support","verification","profile","friends","messages","settings","features","staff"];
+      const route = parts[0] ?? "directory";
+      if (known.includes(route)) setPageState(route as typeof page);
+      if (route === "servers" && parts[1]) { setSelectedServer(decodeURIComponent(parts[1])); if(parts[3]) setSelectedChannel(decodeURIComponent(parts[3])); }
+    };
+    window.addEventListener("popstate", restoreRoute);
+    restoreRoute();
+    return () => window.removeEventListener("popstate", restoreRoute);
+  }, []);
   useEffect(() => {
     if (mode === "register") {
       void request<{id:string;name:string;school_year:string}[]>("/features/public/classes").then(items => setRegistrationClasses(items)).catch(() => setRegistrationClasses([]));
@@ -295,6 +316,7 @@ export default function App() {
       setNewServerTags("");
       setSelectedServer(created.id);
       setSelectedChannel("");
+      window.history.pushState({ agora: true }, "", `/servers/${created.id}`);
       sessionStorage.setItem("agora-last-server", created.id);
       setPage("servers");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Création impossible."); }
@@ -312,6 +334,7 @@ export default function App() {
       }
       setSelectedServer(server.id);
       setSelectedChannel("");
+      window.history.pushState({ agora: true }, "", `/servers/${server.id}`);
       sessionStorage.setItem("agora-last-server", server.id);
       setPage("servers");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Accès impossible."); }
@@ -545,7 +568,7 @@ export default function App() {
       </>}      {page === "servers" && <>
         <div className="intro"><p>VOTRE ESPACE</p><h1>Mes serveurs</h1><label>Retrouve les discussions de tes communautés.</label></div>
         <div className="server-workspace">
-          <aside className="server-list"><div className="channel-server-picker"><small>MES SERVEURS</small>{servers.map((server) => <button className={selectedServer === server.id ? "selected" : ""} key={server.id} onClick={() => void openServer(server)}>{server.name}</button>)}</div>{selectedServer&&<><div className="channel-group-title">SALONS TEXTUELS</div>{channels.filter(item=>item.type==="text").map(channel=><button className={selectedChannel===channel.id?"selected":""} key={channel.id} onClick={()=>setSelectedChannel(channel.id)}># {channel.name}</button>)}<div className="channel-group-title">SALONS VOCAUX</div>{channels.filter(item=>item.type==="voice").map(channel=><button className={selectedChannel===channel.id?"selected":""} key={channel.id} onClick={()=>setSelectedChannel(channel.id)}>◖ {channel.name}</button>)}<form className="channel-create-form" onSubmit={async event=>{event.preventDefault();try{await request(`/servers/${selectedServer}/channels`,token,{method:"POST",body:JSON.stringify({name:newChannelName,channel_type:newChannelType})});setNewChannelName("");setChannels(await request<Channel[]>(`/servers/${selectedServer}/channels`,token));}catch(cause){setError(cause instanceof Error?cause.message:"Création du salon impossible.");}}}><input value={newChannelName} onChange={e=>setNewChannelName(e.target.value)} placeholder="Nouveau salon" minLength={2} maxLength={80} required/><select value={newChannelType} onChange={e=>setNewChannelType(e.target.value as "text"|"voice")}><option value="text">Textuel</option><option value="voice">Vocal</option></select><button type="submit">+</button></form></>}</aside>
+          <aside className="server-list"><div className="channel-server-picker"><small>MES SERVEURS</small>{servers.map((server) => <button className={selectedServer === server.id ? "selected" : ""} key={server.id} onClick={() => void openServer(server)}>{server.name}</button>)}</div>{selectedServer&&<><div className="channel-group-title">SALONS TEXTUELS</div>{channels.filter(item=>item.type==="text").map(channel=><button className={selectedChannel===channel.id?"selected":""} key={channel.id} onClick={()=>{setSelectedChannel(channel.id);window.history.pushState({agora:true},"",`/servers/${selectedServer}/channels/${channel.id}`);}}># {channel.name}</button>)}<div className="channel-group-title">SALONS VOCAUX</div>{channels.filter(item=>item.type==="voice").map(channel=><button className={selectedChannel===channel.id?"selected":""} key={channel.id} onClick={()=>setSelectedChannel(channel.id)}>◖ {channel.name}</button>)}<form className="channel-create-form" onSubmit={async event=>{event.preventDefault();try{await request(`/servers/${selectedServer}/channels`,token,{method:"POST",body:JSON.stringify({name:newChannelName,channel_type:newChannelType})});setNewChannelName("");setChannels(await request<Channel[]>(`/servers/${selectedServer}/channels`,token));}catch(cause){setError(cause instanceof Error?cause.message:"Création du salon impossible.");}}}><input value={newChannelName} onChange={e=>setNewChannelName(e.target.value)} placeholder="Nouveau salon" minLength={2} maxLength={80} required/><select value={newChannelType} onChange={e=>setNewChannelType(e.target.value as "text"|"voice")}><option value="text">Textuel</option><option value="voice">Vocal</option></select><button type="submit">+</button></form></>}</aside>
           <section className="chat-panel">
             {selectedServer ? <>
               {channels.find(item=>item.id===selectedChannel)?.type==="voice" ? <div className="voice-channel-placeholder"><span className="voice-channel-icon">◖</span><h2>{channels.find(item=>item.id===selectedChannel)?.name}</h2><p>Salon vocal AGORA. La signalisation WebRTC est disponible côté serveur ; l’interface audio et les contrôles micro arrivent dans la prochaine étape.</p></div> : <>
@@ -566,8 +589,8 @@ export default function App() {
       </>}
       {page === "features" && <FeatureCenter token={token} roles={user.platform_roles}/> }
       {page === "profile" && <ProfileFriends token={token} user={user} mode="profile"/>}
-      {page === "friends" && <ProfileFriends token={token} user={user} mode="friends"/>}
-      {page === "messages" && <ProfileFriends token={token} user={user} mode="messages"/>}
+      {page === "friends" && <ProfileFriends token={token} user={user} mode="friends" onOpenConversation={(id)=>openConversation(id,"friends")}/>}
+      {page === "messages" && <ProfileFriends token={token} user={user} mode="messages" onOpenConversation={(id)=>openConversation(id,"messages")}/>}
       {page === "settings" && <>
         <div className="intro"><p>PERSONNALISATION</p><h1>Paramètres</h1><label>Gère l’apparence et la sécurité de ton compte AGORA.</label></div>
         <section className="settings-grid">
