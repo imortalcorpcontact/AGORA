@@ -1,6 +1,6 @@
 """Add text channels and attach messages to channels."""
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0014_server_channels"
 down_revision = "0013_admin_boost_quantities"
