@@ -106,6 +106,7 @@ class ServerBoost(Base):
     server_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     active: Mapped[bool] = mapped_column(default=True, nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
@@ -383,8 +384,8 @@ def boost_server(server_id: UUID, user: User = VERIFIED, db: Session = DB):
     else:
         item.active = True
     db.commit()
-    count = db.scalars(select(ServerBoost.id).where(ServerBoost.server_id == server_id, ServerBoost.active.is_(True))).all()
-    return {"boosted": True, "server_role": "Booster", "badge": "Serveur boosté", "boost_count": len(count)}
+    count = db.scalar(select(__import__("sqlalchemy").func.coalesce(__import__("sqlalchemy").func.sum(ServerBoost.quantity), 0)).where(ServerBoost.server_id == server_id, ServerBoost.active.is_(True)))
+    return {"boosted": True, "server_role": "Booster", "badge": "Serveur boosté", "boost_count": int(count or 0)}
 
 
 @router.delete("/servers/{server_id}/boost")
@@ -401,7 +402,7 @@ def server_boosts(server_id: UUID, user: User = VERIFIED, db: Session = DB):
     if db.get(ServerMember, (server_id, user.id)) is None:
         raise HTTPException(status_code=403, detail="Accès réservé aux membres du serveur.")
     rows = db.execute(select(ServerBoost, User).join(User, User.id == ServerBoost.user_id).where(ServerBoost.server_id == server_id, ServerBoost.active.is_(True))).all()
-    return {"count": len(rows), "boosters": [{"username": member.username, "handle": member.handle, "is_me": member.id == user.id} for _, member in rows]}
+    return {"count": sum(item.quantity for item, _ in rows), "boosters": [{"username": member.username, "handle": member.handle, "is_me": member.id == user.id, "quantity": item.quantity} for item, member in rows]}
 
 
 @router.get("/premium/plans")
