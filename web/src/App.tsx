@@ -97,9 +97,11 @@ export default function App() {
     const paths: Record<typeof page, string> = { directory: "/directory", servers: selectedServer ? `/servers/${selectedServer}` : "/servers", moderation: "/moderation", suggestions: "/suggestions", support: "/support", verification: "/verification", profile: "/profile", friends: "/friends", messages: "/messages", settings: "/settings", features: "/features", staff: "/staff" };
     if (window.location.pathname !== paths[next]) window.history.pushState({ agora: true }, "", paths[next]);
   };
+  const [, setRouteRevision] = useState(0);
   const openConversation = (personId: string, from: "friends" | "messages") => {
     window.history.pushState({ agora: true }, "", `/${from}/${encodeURIComponent(personId)}`);
     setPageState(from);
+    setRouteRevision((revision) => revision + 1);
   };
   const [supportMessages, setSupportMessages] = useState<{ id: string; sender_user_id: string; body: string; created_at: string }[]>([]);
   const [supportText, setSupportText] = useState("");
@@ -527,6 +529,21 @@ export default function App() {
       {error && <p className="form-error">{error}</p>}
       <button className="text-button" onClick={logout}>Se déconnecter</button>
     </section></main>;
+  }
+
+  const directMessageParts = window.location.pathname.split("/").filter(Boolean);
+  if (directMessageParts.length === 2 && (directMessageParts[0] === "friends" || directMessageParts[0] === "messages")) {
+    const directMessageMode = directMessageParts[0] as "friends" | "messages";
+    return <ProfileFriends
+      token={token}
+      user={user}
+      mode={directMessageMode}
+      onOpenConversation={(id) => openConversation(id, directMessageMode)}
+      onCloseConversation={() => {
+        setPageState(directMessageMode);
+        setRouteRevision((revision) => revision + 1);
+      }}
+    />;
   }
 
   if (page === "staff" && user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role))) { return <main className="shell"><aside className="rail"><div className="brand-mark">A</div><nav><button onClick={()=>setPage("directory")}>Annuaire</button><button className="active">Administration</button><button onClick={logout}>Déconnexion</button></nav><small>AGORA · {user.handle}</small></aside><section className="content"><StaffPanel token={token} roles={user.platform_roles} username={user.username}/></section></main>; }
