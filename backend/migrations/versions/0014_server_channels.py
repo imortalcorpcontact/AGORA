@@ -11,7 +11,7 @@ depends_on = None
 def upgrade() -> None:
     op.create_table(
         "server_channels",
-        sa.Column("id", sa.String(length=36), nullable=False),
+        sa.Column("id", sa.CHAR(length=36), nullable=False),
         sa.Column("server_id", sa.String(length=36), nullable=False),
         sa.Column("name", sa.String(length=80), nullable=False),
         sa.Column("channel_type", sa.String(length=8), nullable=False),
