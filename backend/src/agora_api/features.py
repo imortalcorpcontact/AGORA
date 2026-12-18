@@ -3,8 +3,8 @@ from __future__ import annotations
 import hashlib
 import os
 import secrets
-from io import BytesIO
 from datetime import UTC, datetime
+from io import BytesIO
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -533,7 +533,7 @@ def create_resource(payload: ResourceInput, user: User = VERIFIED, db: Session =
 
 
 @router.post("/profile/animated-assets/{kind}", status_code=201)
-async def upload_animated_asset(kind: str, file: UploadFile = File(...), user: User = VERIFIED, db: Session = DB):
+async def upload_animated_asset(kind: str, file: UploadFile = File(...), user: User = VERIFIED, db: Session = DB):  # noqa: B008
     if kind not in {"avatar", "banner"}:
         raise HTTPException(status_code=422, detail="Type d'image animé invalide.")
     if not active_premium(user.id, db):
