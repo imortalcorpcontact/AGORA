@@ -25,7 +25,16 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from agora_api.auth import require_staff, require_verified
 from agora_api.database import get_db
-from agora_api.models import Attachment, Base, Server, ServerChannel, ServerMember, User, UUIDType, utc_now
+from agora_api.models import (
+    Attachment,
+    Base,
+    Server,
+    ServerChannel,
+    ServerMember,
+    User,
+    UUIDType,
+    utc_now,
+)
 from agora_api.settings import settings
 
 router = APIRouter(prefix="/features", tags=["classes", "boosts", "premium", "resources"])
