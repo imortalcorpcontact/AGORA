@@ -38,6 +38,7 @@ export default function App() {
   const [token, setToken] = useState(() => sessionStorage.getItem("agora-token") ?? "");
   const [theme, setTheme] = useState<"dark" | "light">(() => (localStorage.getItem("agora-theme") as "dark" | "light") || "dark");
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem("agora-theme", theme); }, [theme]);
+  const [user, setUser] = useState<User | null>(null);
   useEffect(() => {
     if (!token || user?.verification_status !== "verified") {
       document.documentElement.style.removeProperty("--agora-profile-accent");
@@ -55,7 +56,6 @@ export default function App() {
       }).catch(() => undefined);
     return () => { active = false; };
   }, [token, user?.verification_status]);
-  const [user, setUser] = useState<User | null>(null);
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
