@@ -27,7 +27,7 @@ DB = Depends(get_db)
 VERIFIED = Depends(require_verified)
 MAX_UPLOAD = 25 * 1024 * 1024
 PREMIUM_MAX_UPLOAD = 100 * 1024 * 1024
-ALLOWED_MIME = {"image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain",
+ALLOWED_MIME = {"image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf", "text/plain",
                 "application/zip", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "application/vnd.openxmlformats-officedocument.presentationml.presentation"}
@@ -483,7 +483,7 @@ async def upload_file(file: UploadFile = File(...),  # noqa: B008
     signature_ok = (
         (mime == "image/png" and data.startswith(b"\x89PNG\r\n\x1a\n")) or
         (mime == "image/jpeg" and data.startswith(b"\xff\xd8\xff")) or
-        (mime == "image/webp" and data.startswith(b"RIFF") and data[8:12] == b"WEBP") or
+        (mime == "image/webp" and data.startswith(b"RIFF") and data[8:12] == b"WEBP") or\n        (mime == "image/gif" and (data.startswith(b"GIF87a") or data.startswith(b"GIF89a"))) or
         (mime == "application/pdf" and data.startswith(b"%PDF-")) or
         mime in {"text/plain", "application/zip", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
