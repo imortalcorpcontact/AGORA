@@ -4,7 +4,7 @@ import { StaffPanel } from "./components/StaffPanel";
 import { ReportMessageDialog } from "./components/ReportMessageDialog";
 import { SupportInbox } from "./components/SupportInbox";
 import { VerificationQueue } from "./components/VerificationQueue";
-import { ProfileFriends, ServerFeatures, RealtimeNotifications, AccountSecurity } from "./components/CommunityFeatures";
+import { ProfileFriends, ServerFeatures, RealtimeNotifications, AccountSecurity } from "./components/CommunityFeatures";\nimport { FeatureCenter } from "./components/FeatureCenter";
 
 const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
 type User = { id: string; email: string; username: string; handle: string; account_type: string; verification_status: string; platform_roles: string[] };
@@ -66,7 +66,7 @@ export default function App() {
   const [directorySubcategory, setDirectorySubcategory] = useState("");
   const [directoryServers, setDirectoryServers] = useState<Server[]>([]);
   const [reportMessage, setReportMessage] = useState<string | null>(null);
-  const [page, setPage] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification" | "profile" | "friends" | "messages" | "settings" | "staff">("directory");
+  const [page, setPage] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification" | "profile" | "friends" | "messages" | "settings" | "features" | "staff">("directory");
   const [supportMessages, setSupportMessages] = useState<{ id: string; sender_user_id: string; body: string; created_at: string }[]>([]);
   const [supportText, setSupportText] = useState("");
   const [suggestions, setSuggestions] = useState<{ id: string; title: string; category: string; description: string; status: string; votes: number; staff_response: string }[]>([]);
@@ -472,7 +472,7 @@ export default function App() {
       <button className={page === "profile" ? "active" : ""} onClick={() => setPage("profile")}>Profil</button>
       <button className={page === "friends" ? "active" : ""} onClick={() => setPage("friends")}>Amis</button>
       <button className={page === "messages" ? "active" : ""} onClick={() => setPage("messages")}>Messages</button>
-      <button className={page === "settings" ? "active" : ""} onClick={() => setPage("settings")}>Paramètres</button>
+      <button className={page === "settings" ? "active" : ""} onClick={() => setPage("settings")}>Paramètres</button>\n      <button className={page === "features" ? "active" : ""} onClick={() => setPage("features")}>Classes & Plus</button>
       {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <>
         <button onClick={() => setPage("staff")}>Centre du personnel</button><button onClick={() => setPage("moderation")}>Modération</button>
         <button className={page === "support" ? "active" : ""} onClick={() => setPage("support")}>Assistance</button>
@@ -510,7 +510,7 @@ export default function App() {
           </section>
         </div>
       </>}
-      {page === "profile" && <ProfileFriends token={token} user={user} mode="profile"/>}
+      {page === "features" && <FeatureCenter token={token} roles={user.platform_roles}/> }\n      {page === "profile" && <ProfileFriends token={token} user={user} mode="profile"/>}
       {page === "friends" && <ProfileFriends token={token} user={user} mode="friends"/>}
       {page === "messages" && <ProfileFriends token={token} user={user} mode="messages"/>}
       {page === "settings" && <>
