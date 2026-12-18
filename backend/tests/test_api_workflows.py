@@ -1,7 +1,7 @@
 # ruff: noqa: I001
 import base64
 from collections.abc import Generator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
 
 from cryptography.fernet import Fernet
@@ -626,9 +626,20 @@ def test_cash_appointment_only_activates_premium_after_staff_confirms_payment(te
     assert skipped_confirmation.status_code == 409
     assert client.get("/api/v1/features/premium/me", headers=headers).json()["active"] is False
 
+    missing_slot = client.patch(
+        f"/api/v1/features/admin/premium/appointments/{appointment_id}",
+        headers=admin_headers,
+        json={"status": "confirmed", "payment_received": False, "staff_note": ""},
+    )
+    assert missing_slot.status_code == 422
+
+    confirmed_for = (datetime.now(UTC) + timedelta(days=2)).replace(microsecond=0)
     confirmed = client.patch(f"/api/v1/features/admin/premium/appointments/{appointment_id}", headers=admin_headers,
-        json={"status": "confirmed", "payment_received": False, "staff_note": ""})
+        json={"status": "confirmed", "confirmed_for": confirmed_for.isoformat(), "payment_received": False, "staff_note": ""})
     assert confirmed.status_code == 200
+    assert confirmed.json()["confirmed_for"] is not None
+    student_appointments = client.get("/api/v1/features/premium/appointments", headers=headers)
+    assert student_appointments.json()[0]["confirmed_for"] is not None
     assert client.get("/api/v1/features/premium/me", headers=headers).json()["active"] is False
 
     completed = client.patch(f"/api/v1/features/admin/premium/appointments/{appointment_id}", headers=admin_headers,
@@ -668,3 +679,17 @@ def test_registration_automatically_enrolls_student_in_selected_class(test_clien
     mine = client.get("/api/v1/features/classes/me", headers={"Authorization": f"Bearer {login.json()['access_token']}"})
     assert mine.status_code == 200
     assert mine.json()["classroom"]["name"] == "2nde 1"
+
+
+def test_login_rate_limit_blocks_repeated_attempts(test_client) -> None:
+    client, _factory = test_client
+    responses = [
+        client.post(
+            "/api/v1/auth/login",
+            json={"email": "target@example.test", "password": "Wrong-Password-123"},
+        )
+        for _ in range(9)
+    ]
+    assert all(response.status_code == 401 for response in responses[:8])
+    assert responses[8].status_code == 429
+    assert int(responses[8].headers["retry-after"]) > 0
