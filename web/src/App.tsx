@@ -99,9 +99,9 @@ export default function App() {
   };
   const [, setRouteRevision] = useState(0);
   const openConversation = (personId: string, from: "friends" | "messages") => {
-    window.history.pushState({ agora: true }, "", `/${from}/${encodeURIComponent(personId)}`);
-    setPageState(from);
-    setRouteRevision((revision) => revision + 1);
+    // A full navigation guarantees that the conversation route is mounted independently
+    // of the current application shell and that ProfileFriends reads the route on startup.
+    window.location.assign(`/${from}/${encodeURIComponent(personId)}`);
   };
   const [supportMessages, setSupportMessages] = useState<{ id: string; sender_user_id: string; body: string; created_at: string }[]>([]);
   const [supportText, setSupportText] = useState("");
