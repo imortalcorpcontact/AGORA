@@ -5,7 +5,10 @@ import hmac
 import os
 import secrets
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 from uuid import UUID, uuid4
+
+from PIL import Image, UnidentifiedImageError
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
 from pydantic import BaseModel, Field
@@ -178,6 +181,16 @@ async def upload_school_card(
     mime_type = _school_card_image_type(data)
     if mime_type is None:
         raise HTTPException(status_code=415, detail="Format refusé : utilise une image JPEG, PNG ou WebP.")
+    try:
+        with Image.open(BytesIO(data)) as image:
+            expected_format = {"image/png": "PNG", "image/jpeg": "JPEG", "image/webp": "WEBP"}[mime_type]
+            if image.format != expected_format or image.width < 1 or image.height < 1:
+                raise ValueError("Format d'image incohérent.")
+            if image.width * image.height > 20_000_000:
+                raise ValueError("Image trop volumineuse en pixels.")
+            image.verify()
+    except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError) as exc:
+        raise HTTPException(status_code=415, detail="Le fichier envoyé n'est pas une image valide.") from exc
     root = settings.school_card_dir.resolve()
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(root, 0o700)
