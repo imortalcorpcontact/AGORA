@@ -128,6 +128,7 @@ class CashAppointment(Base):
     user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     subscription_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("subscriptions.id", ondelete="CASCADE"), nullable=False)
     preferred_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    confirmed_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="requested")
     payment_status: Mapped[str] = mapped_column(String(12), nullable=False, default="unpaid")
@@ -194,6 +195,7 @@ class AppointmentInput(BaseModel):
 
 class AppointmentDecision(BaseModel):
     status: str = Field(pattern=r"^(confirmed|completed|cancelled)$")
+    confirmed_for: datetime | None = None
     payment_received: bool = False
     staff_note: str = Field(default="", max_length=500)
 
@@ -434,14 +436,14 @@ def request_appointment(payload: AppointmentInput, user: User = VERIFIED, db: Se
 @router.get("/premium/appointments")
 def my_appointments(user: User = VERIFIED, db: Session = DB):
     rows = db.scalars(select(CashAppointment).where(CashAppointment.user_id == user.id).order_by(CashAppointment.created_at.desc()).limit(30)).all()
-    return [{"id": str(row.id), "status": row.status, "payment_status": row.payment_status, "preferred_at": row.preferred_at.isoformat() if row.preferred_at else None, "staff_note": row.staff_note} for row in rows]
+    return [{"id": str(row.id), "status": row.status, "payment_status": row.payment_status, "preferred_at": row.preferred_at.isoformat() if row.preferred_at else None, "confirmed_for": row.confirmed_for.isoformat() if row.confirmed_for else None, "staff_note": row.staff_note} for row in rows]
 
 
 @router.get("/admin/premium/appointments")
 def admin_appointments(user: User = VERIFIED, db: Session = DB):
     is_admin(user, db)
     rows = db.execute(select(CashAppointment, User, Subscription).join(User, User.id == CashAppointment.user_id).join(Subscription, Subscription.id == CashAppointment.subscription_id).order_by(CashAppointment.created_at.desc()).limit(200)).all()
-    return [{"id": str(item.id), "username": member.username, "handle": member.handle, "plan": sub.plan, "status": item.status, "payment_status": item.payment_status, "preferred_at": item.preferred_at.isoformat() if item.preferred_at else None} for item, member, sub in rows]
+    return [{"id": str(item.id), "username": member.username, "handle": member.handle, "plan": sub.plan, "status": item.status, "payment_status": item.payment_status, "preferred_at": item.preferred_at.isoformat() if item.preferred_at else None, "confirmed_for": item.confirmed_for.isoformat() if item.confirmed_for else None} for item, member, sub in rows]
 
 
 @router.patch("/admin/premium/appointments/{appointment_id}")
@@ -460,6 +462,13 @@ def decide_appointment(appointment_id: UUID, payload: AppointmentDecision, user:
         raise HTTPException(status_code=409, detail="Ce rendez-vous est déjà terminé ou annulé.")
     if payload.status == "confirmed" and item.status != "requested":
         raise HTTPException(status_code=409, detail="Seule une demande en attente peut être confirmée.")
+    if payload.status == "confirmed" and payload.confirmed_for is None:
+        raise HTTPException(status_code=422, detail="Choisis une date et une heure précises pour confirmer le rendez-vous.")
+    if payload.confirmed_for is not None:
+        if payload.confirmed_for.tzinfo is None:
+            raise HTTPException(status_code=422, detail="Le créneau confirmé doit inclure un fuseau horaire.")
+        if payload.confirmed_for <= datetime.now(UTC) or payload.confirmed_for > datetime.now(UTC) + timedelta(days=180):
+            raise HTTPException(status_code=422, detail="Le rendez-vous doit être prévu dans les 180 prochains jours.")
     if payload.status == "completed" and item.status != "confirmed":
         raise HTTPException(status_code=409, detail="Le rendez-vous doit être confirmé avant d'être terminé.")
     if payload.status == "cancelled" and item.status not in {"requested", "confirmed"}:
@@ -473,6 +482,7 @@ def decide_appointment(appointment_id: UUID, payload: AppointmentDecision, user:
     item.staff_note = payload.staff_note.strip()
     if payload.status == "confirmed":
         item.confirmed_at = datetime.now(UTC)
+        item.confirmed_for = payload.confirmed_for
     elif payload.status == "completed":
         item.payment_status = "paid"
         sub.status = "active"
