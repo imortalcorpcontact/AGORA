@@ -190,22 +190,27 @@ export function ServerFeatures({ token, serverId }: { token: string; serverId: s
     catch(cause){setError(cause instanceof Error?cause.message:"Permission refusée.");}
   }
   async function createRoom(event:FormEvent){event.preventDefault();try{await api(`/servers/${serverId}/voice-rooms`,token,{method:"POST",body:JSON.stringify({name:roomName})});await loadRooms();}catch(cause){setError(cause instanceof Error?cause.message:"Création impossible.");}}
-  return <section className="server-extra">
-    {error&&<p className="form-error">{error}</p>}{notice&&<p className="success-note">{notice}</p>}
-    <div className="server-extra-grid">
-      <article className="feature-panel"><h3>Invitations</h3><button onClick={()=>void makeInvite()}>Créer un lien d'invitation</button>{invite&&<p className="invite-url"><a href={invite}>{invite}</a></p>}</article>
-      <article className="feature-panel"><h3>Fichiers</h3><input type="file" onChange={e=>setFile(e.target.files?.[0]??null)}/><button disabled={!file} onClick={()=>void upload()}>Envoyer le fichier</button><small>25 Mo maximum · formats autorisés contrôlés par le serveur.</small></article>
-      <article className="feature-panel"><h3>Permissions du serveur</h3><label>Rôle</label><select value={role} onChange={e=>setRole(e.target.value)}><option value="member">Membre</option><option value="moderator">Modérateur</option><option value="guest">Invité</option></select>
-        <label>Permission</label><select value={permission} onChange={e=>setPermission(e.target.value)}>{["view_channels","read_messages","send_messages","upload_files","manage_messages","manage_channels","manage_roles","invite_members","kick_members","join_voice","manage_voice"].map(p=><option key={p} value={p}>{p}</option>)}</select>
-        <label><input type="checkbox" checked={allowed} onChange={e=>setAllowed(e.target.checked)}/> Autorisée</label><button onClick={()=>void savePermission()}>Enregistrer</button>
+  return <section className="server-extra agora-server-settings">
+    {error&&<p className="form-error" role="alert">{error}</p>}{notice&&<p className="success-note" role="status">{notice}</p>}
+    <header className="server-settings-heading"><div><span>PARAMÈTRES DU SERVEUR</span><h2>Gestion de la communauté</h2><p>Configure les membres, les rôles, les accès et les salons.</p></div></header>
+    <div className="server-quick-actions">
+      <article className="server-management-card invite-management"><div className="server-card-icon">↗</div><div><h3>Invitations</h3><p>Fais venir de nouveaux membres dans ce serveur.</p></div><button type="button" onClick={()=>void makeInvite()}>Créer une invitation</button>{invite&&<a className="invite-url" href={invite}>{invite}</a>}</article>
+      <article className="server-management-card file-management"><div className="server-card-icon">＋</div><div><h3>Fichiers du serveur</h3><p>Partage un document avec la communauté · 25 Mo maximum.</p></div><input type="file" onChange={e=>setFile(e.target.files?.[0]??null)}/><button type="button" disabled={!file} onClick={()=>void upload()}>Envoyer le fichier</button></article>
+    </div>
+    <div className="server-admin-layout">
+      <article className="server-management-card server-members-card"><div className="server-card-heading"><div><span>COMMUNAUTÉ</span><h3>Membres et rôles</h3></div><b>{members.length}</b></div>
+        <p className="server-card-description">Attribue un rôle à chaque membre selon ses responsabilités.</p>
+        <div className="server-member-list">{members.map(m=><div className="server-member-row" key={m.id}><div className="server-member-avatar">{m.username.trim().slice(0,1).toUpperCase()}</div><div className="server-member-identity"><strong>{m.username}</strong><small>@{m.handle}</small></div><span className={`server-role-pill role-${m.role}`}>{m.role==="owner"?"Propriétaire":m.role==="admin"?"Administrateur":m.role==="moderator"?"Modérateur":m.role==="guest"?"Invité":"Membre"}{m.server_roles?.includes("Booster")?" · ✨":""}</span>{m.role!=="owner"&&m.can_manage_roles&&<div className="server-member-edit"><select aria-label={`Rôle de ${m.username}`} value={memberRoles[m.id]??m.role} onChange={e=>setMemberRoles(current=>({...current,[m.id]:e.target.value}))}><option value="member">Membre</option><option value="moderator">Modérateur</option><option value="guest">Invité</option><option value="admin">Admin serveur</option></select><button type="button" onClick={()=>void saveMemberRole(m.id)}>Appliquer</button></div>}</div>)}</div>
+      </article>
+      <article className="server-management-card server-permissions-card"><div className="server-card-heading"><div><span>ACCÈS ET SÉCURITÉ</span><h3>Permissions des rôles</h3></div><span className="server-card-icon">⚙</span></div>
+        <p className="server-card-description">Choisis un rôle, puis règle précisément ce qu'il peut faire.</p>
+        <label>Rôle concerné<select value={role} onChange={e=>setRole(e.target.value)}><option value="member">Membre</option><option value="moderator">Modérateur</option><option value="guest">Invité</option></select></label>
+        <label>Permission<select value={permission} onChange={e=>setPermission(e.target.value)}>{[["view_channels","Voir les salons"],["read_messages","Lire les messages"],["send_messages","Envoyer des messages"],["upload_files","Joindre des fichiers"],["manage_messages","Gérer les messages"],["manage_channels","Gérer les salons"],["manage_roles","Gérer les rôles"],["invite_members","Créer des invitations"],["kick_members","Expulser des membres"],["join_voice","Rejoindre les salons vocaux"],["manage_voice","Gérer les salons vocaux"]].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+        <label className="server-permission-toggle"><input type="checkbox" checked={allowed} onChange={e=>setAllowed(e.target.checked)}/><span><strong>{allowed?"Permission autorisée":"Permission refusée"}</strong><small>Appliquer cette règle à tous les membres de ce rôle.</small></span></label>
+        <button className="server-primary-action" type="button" onClick={()=>void savePermission()}>Enregistrer les permissions</button>
       </article>
     </div>
-    <div className="feature-panel"><h3>Membres et rôles</h3>
-      {members.map(m=><div className="friend-row" key={m.id}><span>{m.username} · @{m.handle} · {m.role}{m.server_roles?.includes("Booster")?" · ✨ Booster":""}</span>{m.role!=="owner"&&m.can_manage_roles&&<><select value={memberRoles[m.id]??m.role} onChange={e=>setMemberRoles(current=>({...current,[m.id]:e.target.value}))}><option value="member">Membre</option><option value="moderator">Modérateur</option><option value="guest">Invité</option><option value="admin">Admin serveur</option></select><button onClick={()=>void saveMemberRole(m.id)}>Enregistrer</button></>}</div>)}
-    </div>
-    <div className="feature-panel"><h3>Salons vocaux</h3><form className="inline-form" onSubmit={createRoom}><input value={roomName} onChange={e=>setRoomName(e.target.value)} maxLength={80}/><button>Créer un salon</button></form>
-      <div className="voice-list">{rooms.map(r=><VoiceRoom key={r.id} token={token} room={r}/>)}</div>
-    </div>
+    <article className="server-management-card server-voice-card"><div className="server-card-heading"><div><span>ORGANISATION</span><h3>Salons vocaux</h3></div></div><p className="server-card-description">Crée des espaces pour discuter à l'oral.</p><form className="server-create-room" onSubmit={createRoom}><span>◖</span><input aria-label="Nom du salon vocal" value={roomName} onChange={e=>setRoomName(e.target.value)} maxLength={80} placeholder="Ex. Discussion générale"/><button type="submit">＋ Créer un salon vocal</button></form><div className="voice-list">{rooms.map(r=><VoiceRoom key={r.id} token={token} room={r}/>)}</div></article>
   </section>;
 }
 
