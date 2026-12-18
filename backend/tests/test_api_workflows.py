@@ -511,3 +511,84 @@ def test_legacy_non_student_account_cannot_use_existing_session_or_login(test_cl
         "password": "Strong-Test-Password-123",
     })
     assert login.status_code == 403
+
+
+
+def test_class_enrollment_and_admin_appointed_delegate(test_client) -> None:
+    client, factory = test_client
+    admin_token = create_account(client, factory, "classadmin@example.test", "class_admin")
+    student_token = create_account(client, factory, "delegate@example.test", "delegate_student")
+    with factory() as db:
+        admin_user = db.scalar(select(User).where(User.email == "classadmin@example.test"))
+        assert admin_user is not None
+        db.add(PlatformRole(user_id=admin_user.id, role="admin"))
+        db.commit()
+
+    created = client.post("/api/v1/features/admin/classes", headers={"Authorization": f"Bearer {admin_token}"}, json={
+        "school_year": "2026-2027", "grade": "3e", "section": 2,
+    })
+    assert created.status_code == 201
+    classroom_id = created.json()["id"]
+    enrolled = client.post("/api/v1/features/classes/me", headers={"Authorization": f"Bearer {student_token}"}, json={"classroom_id": classroom_id})
+    assert enrolled.status_code == 201
+
+    with factory() as db:
+        student = db.scalar(select(User).where(User.email == "delegate@example.test"))
+        assert student is not None
+        student_id = str(student.id)
+
+    appointed = client.post(f"/api/v1/features/admin/classes/{classroom_id}/delegates",
+        headers={"Authorization": f"Bearer {admin_token}"}, json={"user_id": student_id})
+    assert appointed.status_code == 201
+    mine = client.get("/api/v1/features/classes/me", headers={"Authorization": f"Bearer {student_token}"})
+    assert mine.json()["is_delegate"] is True
+
+
+def test_boost_and_server_word_filter_are_enforced(test_client) -> None:
+    client, factory = test_client
+    token = create_account(client, factory, "boost@example.test", "boost_user")
+    headers = {"Authorization": f"Bearer {token}"}
+    server = client.post("/api/v1/servers", headers=headers, json={
+        "name": "Serveur test", "description": "", "visibility": "public",
+    })
+    assert server.status_code == 201
+    server_id = server.json()["id"]
+
+    boost = client.post(f"/api/v1/features/servers/{server_id}/boost", headers=headers)
+    assert boost.status_code == 201
+    assert boost.json()["server_role"] == "Booster"
+    assert client.get(f"/api/v1/features/servers/{server_id}/boosts", headers=headers).json()["count"] == 1
+
+    added = client.post(f"/api/v1/features/servers/{server_id}/word-filters", headers=headers, json={"word": "spamword"})
+    assert added.status_code == 201
+    blocked = client.post(f"/api/v1/servers/{server_id}/messages", headers=headers, json={"content": "This contains spamword."})
+    assert blocked.status_code == 422
+
+
+def test_cash_appointment_only_activates_premium_after_staff_confirms_payment(test_client) -> None:
+    client, factory = test_client
+    student_token = create_account(client, factory, "premiumstudent@example.test", "premium_student")
+    admin_token = create_account(client, factory, "premiumadmin@example.test", "premium_admin")
+    with factory() as db:
+        admin_user = db.scalar(select(User).where(User.email == "premiumadmin@example.test"))
+        assert admin_user is not None
+        db.add(PlatformRole(user_id=admin_user.id, role="admin"))
+        db.commit()
+
+    headers = {"Authorization": f"Bearer {student_token}"}
+    requested = client.post("/api/v1/features/premium/appointments", headers=headers, json={"plan": "plus"})
+    assert requested.status_code == 201
+    appointment_id = requested.json()["appointment_id"]
+    assert client.get("/api/v1/features/premium/me", headers=headers).json()["active"] is False
+
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+    confirmed = client.patch(f"/api/v1/features/admin/premium/appointments/{appointment_id}", headers=admin_headers,
+        json={"status": "confirmed", "payment_received": False, "staff_note": ""})
+    assert confirmed.status_code == 200
+    assert client.get("/api/v1/features/premium/me", headers=headers).json()["active"] is False
+
+    completed = client.patch(f"/api/v1/features/admin/premium/appointments/{appointment_id}", headers=admin_headers,
+        json={"status": "completed", "payment_received": True, "staff_note": "Espèces reçues."})
+    assert completed.status_code == 200
+    assert completed.json()["payment_status"] == "paid"
+    assert client.get("/api/v1/features/premium/me", headers=headers).json()["active"] is True
