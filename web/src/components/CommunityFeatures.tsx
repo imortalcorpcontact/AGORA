@@ -251,6 +251,9 @@ function VoiceRoom({token,room}:{token:string;room:{id:string;name:string}}){
 
 export function RealtimeNotifications({token}:{token:string}){
   const [items,setItems]=useState<{id:string;title:string;body:string;created_at:string}[]>([]);
+  const [open,setOpen]=useState(false);
+  const [unread,setUnread]=useState(0);
+  const [permission,setPermission]=useState<NotificationPermission>(()=>"Notification" in window?Notification.permission:"denied");
   useEffect(()=>{
     let socket:WebSocket|undefined;let active=true;
     async function start(){
@@ -260,17 +263,35 @@ export function RealtimeNotifications({token}:{token:string}){
         const wsBase=window.location.origin.replace(/^http/,"ws");
         socket=new WebSocket(`${wsBase}/api/v1/realtime/notifications?ticket=${encodeURIComponent(response.ticket)}`);
         socket.onmessage=event=>{
-          const data=JSON.parse(event.data) as {items:{id:string;title:string;body:string;created_at:string}[]};
-          setItems(old=>[...data.items,...old].slice(0,8));
-          if("Notification" in window && Notification.permission==="granted")data.items.forEach(n=>new Notification(n.title,{body:n.body}));
+          try{
+            const data=JSON.parse(event.data) as {items:{id:string;title:string;body:string;created_at:string}[]};
+            if(!Array.isArray(data.items)||!data.items.length)return;
+            setItems(old=>[...data.items,...old.filter(item=>!data.items.some(next=>next.id===item.id))].slice(0,20));
+            setUnread(old=>open?old:Math.min(old+data.items.length,99));
+            if("Notification" in window && Notification.permission==="granted")data.items.forEach(n=>new Notification(n.title,{body:n.body}));
+          }catch{/* Ignore malformed realtime payloads. */}
         };
       }catch{/* Notifications remain available from the inbox endpoint. */}
     }
     void start();return()=>{active=false;socket?.close();};
   },[token]);
+  async function enableNotifications(){
+    if(!("Notification" in window))return;
+    const result=await Notification.requestPermission();
+    setPermission(result);
+  }
   return <div className="realtime-notices" aria-live="polite">
-    <button className="quiet" onClick={()=>{if("Notification" in window)void Notification.requestPermission();}}>Activer les notifications</button>
-    {items.map(n=><article key={n.id}><strong>{n.title}</strong><span>{n.body}</span></article>)}
+    <button className={`notification-trigger${open?" is-open":""}`} type="button" aria-label={unread? `Notifications, ${unread} non lues`:"Notifications"} aria-expanded={open} onClick={()=>{setOpen(value=>!value);setUnread(0);}}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+      <span>Notifications</span>{unread>0&&<b className="notification-count">{unread>9?"9+":unread}</b>}
+    </button>
+    {open&&<section className="notification-popover" aria-label="Centre de notifications">
+      <header className="notification-popover-head"><div><strong>Notifications</strong><small>{items.length? "Les dernières nouvelles de ton espace":"Reste au courant de ton activité"}</small></div><button type="button" className="notification-close" aria-label="Fermer" onClick={()=>setOpen(false)}>×</button></header>
+      <div className="notification-list">
+        {items.length===0?<div className="notification-empty"><span className="notification-empty-icon">♧</span><strong>Tout est calme ici</strong><p>Les nouvelles notifications apparaîtront ici.</p></div>:items.map(n=><article className="notification-item" key={n.id}><span className="notification-dot"/><div><strong>{n.title}</strong><p>{n.body}</p><time>{Number.isNaN(Date.parse(n.created_at))?"À l’instant":new Date(n.created_at).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}</time></div></article>)}
+      </div>
+      <footer className="notification-popover-foot"><span>{permission==="granted"?"Alertes du navigateur activées":permission==="denied"?"Alertes du navigateur bloquées":"Ne rien manquer"}</span>{permission!=="granted"&&permission!=="denied"&&<button type="button" onClick={()=>void enableNotifications()}>Activer les alertes</button>}</footer>
+    </section>}
   </div>;
 }
 
