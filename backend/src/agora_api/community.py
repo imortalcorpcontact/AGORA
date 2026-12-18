@@ -69,6 +69,8 @@ def create_server(payload: ServerInput, user: User = VERIFIED_USER_DEPENDENCY, d
     db.add(server)
     db.flush()
     db.add(ServerMember(server_id=server.id, user_id=user.id, role="owner"))
+    db.add(ServerChannel(server_id=server.id, name="general", channel_type="text", created_by=user.id))
+    db.add(VoiceRoom(server_id=server.id, name="Vocal général", created_by=user.id))
     db.commit()
     return {"id": str(server.id), "name": server.name, "description": server.description, "visibility": server.visibility, "category": server.category, "subcategory": server.subcategory, "tags": clean_tags, "creator": user.username}
 
