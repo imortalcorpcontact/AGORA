@@ -1,7 +1,4 @@
 """Add text channels and attach messages to channels."""
-from datetime import UTC, datetime
-from uuid import uuid4
-
 from alembic import op
 import sqlalchemy as sa
 
@@ -38,41 +35,7 @@ def upgrade() -> None:
     )
     op.create_index("ix_messages_channel_id", "messages", ["channel_id"])
 
-    connection = op.get_bind()
-    servers = connection.execute(sa.text("SELECT id, owner_user_id FROM servers")).all()
-    for server_id, owner_id in servers:
-        channel_id = str(uuid4())
-        connection.execute(
-            sa.text(
-                "INSERT INTO server_channels "
-                "(id, server_id, name, channel_type, created_by, created_at) "
-                "VALUES (:id, :server_id, 'general', 'text', :owner_id, :created_at)"
-            ),
-            {
-                "id": channel_id,
-                "server_id": server_id,
-                "owner_id": owner_id,
-                "created_at": datetime.now(UTC),
-            },
-        )
-        connection.execute(
-            sa.text("UPDATE messages SET channel_id = :channel_id WHERE server_id = :server_id AND channel_id IS NULL"),
-            {"channel_id": channel_id, "server_id": server_id},
-        )
 
-        voice_id = str(uuid4())
-        connection.execute(
-            sa.text(
-                "INSERT INTO voice_rooms (id, server_id, name, created_by, created_at) "
-                "VALUES (:id, :server_id, 'Vocal général', :owner_id, :created_at)"
-            ),
-            {
-                "id": voice_id,
-                "server_id": server_id,
-                "owner_id": owner_id,
-                "created_at": datetime.now(UTC),
-            },
-        )
 
 
 def downgrade() -> None:
