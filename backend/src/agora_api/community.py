@@ -187,9 +187,13 @@ def list_channel_messages(server_id: UUID, channel_id: UUID, user: User = VERIFI
         raise HTTPException(status_code=404, detail="Salon introuvable.")
     if not can(server_id, user.id, "read_messages", db):
         raise HTTPException(status_code=403, detail="Permission de lecture manquante.")
+    channel_message_filter = Message.channel_id == channel_id
+    if channel.name == "general":
+        # Keep legacy server-wide messages visible in the default channel.
+        channel_message_filter = or_(channel_message_filter, Message.channel_id.is_(None))
     messages = db.scalars(select(Message).where(
         Message.server_id == server_id,
-        or_(Message.channel_id == channel_id, (channel.name == "general") & Message.channel_id.is_(None)),
+        channel_message_filter,
         Message.deleted_at.is_(None),
     ).order_by(Message.created_at.asc()).limit(200)).all()
     return [{"id": str(m.id), "author_id": str(m.author_user_id), "content": m.content,
