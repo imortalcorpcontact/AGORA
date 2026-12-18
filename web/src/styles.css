@@ -418,3 +418,48 @@ html[data-theme="light"] .notification-popover{background:#fff;box-shadow:0 22px
 html[data-theme="light"] .notification-item strong{color:#29263f}
 @media(max-width:850px){.realtime-notices{display:block;max-width:none}.notification-trigger{min-height:38px;padding:0 11px}.notification-popover{right:0}}
 @media(max-width:390px){.notification-trigger>span:not(.notification-count){display:none}.notification-trigger{width:40px;padding:0}.notification-popover{right:-2px}}
+
+
+/* AGORA server workspace — compact, channel-first community layout */
+.server-detail-page{padding:0!important;overflow:hidden;min-height:calc(100vh - 190px);background:#111827!important;border:1px solid #293449!important;border-radius:12px!important;color:#e8edf7}
+.server-workspace{grid-template-columns:252px minmax(0,1fr)!important;gap:0!important;min-height:calc(100vh - 190px);background:#111827;border:1px solid #293449;border-radius:12px;overflow:hidden}
+.server-list{display:flex!important;flex-direction:column;align-content:stretch!important;gap:0!important;padding:14px 10px 12px;background:#172235;border-right:1px solid #293449;min-width:0}
+.channel-server-picker{display:grid;gap:5px;padding-bottom:14px;border-bottom:1px solid #2a3850}
+.channel-server-picker>small,.channel-group-title{padding:5px 9px;color:#91a0b8;font-size:10px;font-weight:750;letter-spacing:.13em}
+.channel-server-picker>button{display:flex;align-items:center;gap:11px;width:100%;min-width:0;padding:8px 9px!important;border:0!important;border-radius:8px!important;background:transparent!important;color:#c5d0e2!important;font-size:13px;font-weight:550;transition:background .15s,color .15s}
+.channel-server-picker>button:hover{background:#26364e!important;color:#fff!important}
+.channel-server-picker>button.selected{background:#344563!important;color:#fff!important}
+.server-guild-avatar{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:11px;background:#665d9d;color:#fff;font-size:11px;font-weight:800;letter-spacing:.03em}
+.channel-server-picker>button:nth-of-type(3n) .server-guild-avatar{background:#386b79}
+.channel-server-picker>button:nth-of-type(3n + 2) .server-guild-avatar{background:#8a654f}
+.server-guild-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.server-list>.channel-group-title{margin-top:13px;padding:8px 9px 5px}
+.server-list>button:not(.channel-server-picker button){display:flex;align-items:center;gap:8px;padding:8px 10px!important;border:0!important;border-radius:6px!important;background:transparent!important;color:#aab8cd!important;font-size:13px}
+.server-list>button:not(.channel-server-picker button):hover{background:#25344a!important;color:#fff!important}
+.server-list>button.selected{background:#2b3b55!important;color:#fff!important}
+.channel-create-form{display:grid;grid-template-columns:minmax(0,1fr) 82px 34px;gap:5px;margin:12px 3px 0;padding-top:12px;border-top:1px solid #2a3850}
+.channel-create-form input,.channel-create-form select{min-width:0;width:100%;padding:8px 7px;background:#101a2a;border:1px solid #34445e;border-radius:6px;color:#e5eaf4;font-size:11px}
+.channel-create-form button{padding:6px;border:0;border-radius:6px;background:#766bc0;color:white;font-size:18px;cursor:pointer}
+.chat-panel.server-detail-page{display:flex;flex-direction:column;gap:0;border:0!important;border-radius:0!important;padding:0!important;background:#111827!important}
+.server-detail-page>.page-back{align-self:flex-start;margin:12px 18px 0;padding:7px 10px;border:1px solid #34445e;border-radius:6px;background:#1a2940;color:#aebbd0;font-size:11px;cursor:pointer}
+.channel-heading{display:flex;align-items:center;gap:10px;min-height:62px;padding:0 22px;border-bottom:1px solid #293449;color:#f2f5fb}
+.channel-heading>span{font-size:23px;color:#8f9bb0}
+.channel-heading strong{font-size:15px;font-weight:700}
+.channel-heading small{margin-left:5px;color:#8290a7;font-size:11px}
+.message-list{max-height:none!important;min-height:260px;padding:22px 24px;gap:18px}
+.message-list article{padding:4px 0 13px;border:0!important}
+.message-list article>div{align-items:center;justify-content:flex-start;gap:12px}
+.message-list article>div strong{color:#f1f4fa;font-size:13px}
+.message-list article>div small{color:#7f8da5}
+.message-list article p{margin:6px 0 0;color:#d0d8e6;font-size:13px;line-height:1.65}
+.message-composer{margin:0 18px 18px!important;padding:10px;background:#1b2a40;border:1px solid #34445d;border-radius:9px}
+.message-composer input{background:#101a2a!important;border-color:#34445d!important;color:#edf2fa!important}
+.message-composer input[type=file]{max-width:180px;font-size:11px}
+.message-composer button{background:#7166b8!important;border:0!important;border-radius:7px!important;font-weight:650}
+.server-detail-page>.server-extra{margin:0 18px 18px}
+.server-detail-page .voice-channel-placeholder{display:grid;place-content:center;justify-items:center;flex:1;min-height:300px;padding:30px;text-align:center}
+.server-detail-page .voice-channel-icon{display:grid;place-items:center;width:58px;height:58px;border-radius:18px;background:#263650;color:#c6c0ff;font-size:28px}
+.server-detail-page .voice-channel-placeholder h2{color:#f1f4fa}
+.server-detail-page .voice-channel-placeholder p{max-width:480px;color:#9eabc0;font-size:13px;line-height:1.65}
+@media(max-width:900px){.server-workspace{grid-template-columns:210px minmax(0,1fr)!important}.server-list{padding:10px 7px}.channel-heading{padding:0 15px}.message-list{padding:16px}}
+@media(max-width:700px){.server-workspace{grid-template-columns:1fr!important;min-height:0}.server-list{border-right:0;border-bottom:1px solid #293449;padding:9px}.channel-server-picker{display:flex;align-items:center;overflow-x:auto;border:0;padding:0 0 8px}.channel-server-picker>small{display:none}.channel-server-picker>button{width:auto;flex:0 0 auto;padding:5px!important}.server-guild-avatar{width:32px;height:32px;flex-basis:32px}.server-guild-name{max-width:115px}.server-list>.channel-group-title{display:none}.server-list>button:not(.channel-server-picker button){display:inline-flex;white-space:nowrap}.channel-create-form{margin-top:7px}.chat-panel.server-detail-page{min-height:440px}.channel-heading{min-height:54px}.message-composer{flex-direction:column;margin:0 10px 12px!important}.message-composer input[type=file]{max-width:none}}
