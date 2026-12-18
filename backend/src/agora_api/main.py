@@ -14,10 +14,15 @@ from agora_api.realtime import router as realtime_router
 from agora_api.routes import router
 from agora_api.settings import settings
 
+is_production = settings.env.lower() == "production"
+
 app = FastAPI(
     title="AGORA API",
     version="0.2.0",
-    description="API AGORA en développement. Vérifier la configuration et la sécurité avant toute ouverture publique.",
+    description="API de la plateforme communautaire AGORA.",
+    docs_url=None if is_production else "/docs",
+    redoc_url=None if is_production else "/redoc",
+    openapi_url=None if is_production else "/openapi.json",
 )
 
 app.add_middleware(
