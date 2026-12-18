@@ -593,3 +593,24 @@ def get_animated_asset(kind: str, user: User = VERIFIED, db: Session = DB):
     if path.parent != root or not path.is_file():
         raise HTTPException(status_code=404, detail="Image introuvable.")
     return FileResponse(path, media_type="image/gif", headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+
+@router.get("/profiles/{handle}/animated-assets/{kind}")
+def get_profile_animated_asset(handle: str, kind: str, user: User = VERIFIED, db: Session = DB):
+    if kind not in {"avatar", "banner"}:
+        raise HTTPException(status_code=404, detail="Image introuvable.")
+    target = db.scalar(select(User).where(User.handle == handle.lower()))
+    if target is None:
+        raise HTTPException(status_code=404, detail="Profil introuvable.")
+    item = db.get(ProfileAppearance, target.id)
+    key = item.avatar_gif_key if item and kind == "avatar" else item.banner_gif_key if item else None
+    if not key:
+        raise HTTPException(status_code=404, detail="Image introuvable.")
+    attachment = db.scalar(select(Attachment).where(Attachment.storage_key == key, Attachment.uploader_id == target.id))
+    if attachment is None:
+        raise HTTPException(status_code=404, detail="Image introuvable.")
+    root = settings.attachment_dir.resolve()
+    path = (root / key).resolve()
+    if path.parent != root or not path.is_file():
+        raise HTTPException(status_code=404, detail="Image introuvable.")
+    return FileResponse(path, media_type="image/gif", headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+

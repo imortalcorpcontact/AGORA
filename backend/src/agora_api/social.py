@@ -96,12 +96,14 @@ def get_profile(handle: str, user: User = VERIFIED, db: Session = DB):
     if target is None:
         raise HTTPException(status_code=404, detail="Profil introuvable.")
     profile = db.get(UserProfile, target.id)
+    from agora_api.features import ProfileAppearance
+    appearance = db.get(ProfileAppearance, target.id)
     return {"id": str(target.id), "username": target.username, "handle": target.handle,
             "account_type": target.account_type, "bio": profile.bio if profile else "",
             "avatar_url": f"/api/v1/profiles/{target.handle}/assets/avatar" if profile and profile.avatar_key else None,
             "banner_url": f"/api/v1/profiles/{target.handle}/assets/banner" if profile and profile.banner_key else None,
             "status": profile.status if profile else "online", "theme": profile.theme if profile else "system",
-            "pronouns": profile.pronouns if profile else "", "is_self": target.id == user.id}
+            "pronouns": profile.pronouns if profile else "", "animated_avatar_url": f"/api/v1/features/profiles/{target.handle}/animated-assets/avatar" if appearance and appearance.avatar_gif_key else None, "animated_banner_url": f"/api/v1/features/profiles/{target.handle}/animated-assets/banner" if appearance and appearance.banner_gif_key else None, "accent_color": appearance.accent_color if appearance else "#8275d8", "background_color": appearance.background_color if appearance else "#17171c", "text_color": appearance.text_color if appearance else "#ececf0", "is_self": target.id == user.id}
 
 
 @router.put("/profiles/me")
