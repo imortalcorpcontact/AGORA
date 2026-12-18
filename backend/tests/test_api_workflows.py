@@ -574,6 +574,9 @@ def test_boost_and_server_word_filter_are_enforced(test_client) -> None:
     assert boost.status_code == 201
     assert boost.json()["server_role"] == "Booster"
     assert client.get(f"/api/v1/features/servers/{server_id}/boosts", headers=headers).json()["count"] == 1
+    members = client.get(f"/api/v1/servers/{server_id}/members", headers=headers)
+    assert members.status_code == 200
+    assert members.json()[0]["server_roles"] == ["Booster"]
 
     added = client.post(f"/api/v1/features/servers/{server_id}/word-filters", headers=headers, json={"word": "spamword"})
     assert added.status_code == 201
