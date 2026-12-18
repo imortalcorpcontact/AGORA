@@ -1,6 +1,6 @@
 """Allow administrator-granted boost quantities."""
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0013_admin_boost_quantities"
 down_revision = "0012_premium_file_capacity"
