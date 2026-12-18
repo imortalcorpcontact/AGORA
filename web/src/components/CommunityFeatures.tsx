@@ -23,7 +23,7 @@ type ChatMessage = { id: string; sender_id: string; content: string; created_at:
 
 export function ProfileFriends({ token, user, mode }: { token: string; user: Person; mode: "profile" | "friends" | "messages" }) {
   const [profile, setProfile] = useState({ username: user.username, bio: "", status: "online", theme: "system", pronouns: "" });
-  const [avatarUrl,setAvatarUrl]=useState("");const [bannerUrl,setBannerUrl]=useState("");
+  const [avatarUrl,setAvatarUrl]=useState("");const [bannerUrl,setBannerUrl]=useState("");const [animatedAvatarUrl,setAnimatedAvatarUrl]=useState("");const [animatedBannerUrl,setAnimatedBannerUrl]=useState("");
   const [friends, setFriends] = useState<Person[]>([]);
   const [conversationIds, setConversationIds] = useState<string[]>([]);
   const [requests, setRequests] = useState<{ id: string; handle: string }[]>([]);
@@ -45,7 +45,7 @@ export function ProfileFriends({ token, user, mode }: { token: string; user: Per
     void Promise.all([
       api<Record<string, string>>(`/profiles/${user.handle}`, token),
       refreshFriends(),
-    ]).then(([p]) => { setProfile({ username: p.username ?? user.username, bio: p.bio ?? "", status: p.status ?? "online", theme: p.theme ?? "system", pronouns: p.pronouns ?? "" }); setAvatarUrl(p.avatar_url ?? ""); setBannerUrl(p.banner_url ?? ""); })
+    ]).then(([p]) => { setProfile({ username: p.username ?? user.username, bio: p.bio ?? "", status: p.status ?? "online", theme: p.theme ?? "system", pronouns: p.pronouns ?? "" }); setAvatarUrl(p.avatar_url ?? ""); setBannerUrl(p.banner_url ?? ""); setAnimatedAvatarUrl(p.animated_avatar_url ?? ""); setAnimatedBannerUrl(p.animated_banner_url ?? ""); })
       .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Chargement impossible."));
   }, [token, user.handle]);
 
@@ -89,7 +89,7 @@ export function ProfileFriends({ token, user, mode }: { token: string; user: Per
     {mode === "profile" && <form className="feature-panel profile-editor" onSubmit={saveProfile}>
       <h2>Informations du profil</h2>
       {bannerUrl && <img className="profile-banner-preview" src={`${API}${bannerUrl}`} alt="Bannière du profil"/>}
-      {avatarUrl && <img className="profile-avatar-preview" src={`${API}${avatarUrl}`} alt="Avatar du profil"/>}
+      {avatarUrl && <img className="profile-avatar-preview" src={`${API}${avatarUrl}`} alt="Avatar du profil"/>}{animatedAvatarUrl && <img className="profile-avatar-preview" src={`${API}${animatedAvatarUrl}`} alt="Avatar animé du profil"/>}{animatedBannerUrl && <img className="profile-banner-preview" src={`${API}${animatedBannerUrl}`} alt="Bannière animée du profil"/>}
       <label>Nom affiché</label><input value={profile.username} onChange={e => setProfile({...profile, username:e.target.value})} minLength={2} maxLength={40} required/>
       <label>Photo de profil</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const file=e.target.files?.[0];if(file)void uploadProfileAsset("avatar",file);}}/>
       <label>Bannière</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const file=e.target.files?.[0];if(file)void uploadProfileAsset("banner",file);}}/>
@@ -126,7 +126,7 @@ export function ServerFeatures({ token, serverId }: { token: string; serverId: s
   const [invite, setInvite] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [rooms, setRooms] = useState<{id:string;name:string}[]>([]);
-  const [members, setMembers] = useState<{id:string;username:string;handle:string;role:string;can_manage_roles?:boolean}[]>([]);
+  const [members, setMembers] = useState<{id:string;username:string;handle:string;role:string;server_roles?:string[];can_manage_roles?:boolean}[]>([]);
   const [memberRoles, setMemberRoles] = useState<Record<string,string>>({});
   const [roomName, setRoomName] = useState("Salon vocal");
   const [permission, setPermission] = useState("send_messages");
@@ -163,7 +163,7 @@ export function ServerFeatures({ token, serverId }: { token: string; serverId: s
       </article>
     </div>
     <div className="feature-panel"><h3>Membres et rôles</h3>
-      {members.map(m=><div className="friend-row" key={m.id}><span>{m.username} · @{m.handle} · {m.role}</span>{m.role!=="owner"&&m.can_manage_roles&&<><select value={memberRoles[m.id]??m.role} onChange={e=>setMemberRoles(current=>({...current,[m.id]:e.target.value}))}><option value="member">Membre</option><option value="moderator">Modérateur</option><option value="guest">Invité</option><option value="admin">Admin serveur</option></select><button onClick={()=>void saveMemberRole(m.id)}>Enregistrer</button></>}</div>)}
+      {members.map(m=><div className="friend-row" key={m.id}><span>{m.username} · @{m.handle} · {m.role}{m.server_roles?.includes("Booster")?" · ✨ Booster":""}</span>{m.role!=="owner"&&m.can_manage_roles&&<><select value={memberRoles[m.id]??m.role} onChange={e=>setMemberRoles(current=>({...current,[m.id]:e.target.value}))}><option value="member">Membre</option><option value="moderator">Modérateur</option><option value="guest">Invité</option><option value="admin">Admin serveur</option></select><button onClick={()=>void saveMemberRole(m.id)}>Enregistrer</button></>}</div>)}
     </div>
     <div className="feature-panel"><h3>Salons vocaux</h3><form className="inline-form" onSubmit={createRoom}><input value={roomName} onChange={e=>setRoomName(e.target.value)} maxLength={80}/><button>Créer un salon</button></form>
       <div className="voice-list">{rooms.map(r=><VoiceRoom key={r.id} token={token} room={r}/>)}</div>

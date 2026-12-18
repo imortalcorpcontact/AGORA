@@ -292,7 +292,7 @@ class DirectMessage(Base):
 
 class Attachment(Base):
     __tablename__ = "attachments"
-    __table_args__ = (CheckConstraint("byte_size > 0 AND byte_size <= 26214400", name="ck_attachments_size"),)
+    __table_args__ = (CheckConstraint("byte_size > 0 AND byte_size <= 104857600", name="ck_attachments_size"),)
     id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
     uploader_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
     server_id: Mapped[UUID | None] = mapped_column(UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), nullable=True)

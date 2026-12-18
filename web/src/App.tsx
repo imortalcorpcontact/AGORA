@@ -5,6 +5,7 @@ import { ReportMessageDialog } from "./components/ReportMessageDialog";
 import { SupportInbox } from "./components/SupportInbox";
 import { VerificationQueue } from "./components/VerificationQueue";
 import { ProfileFriends, ServerFeatures, RealtimeNotifications, AccountSecurity } from "./components/CommunityFeatures";
+import { FeatureCenter, ServerBoostControls } from "./components/FeatureCenter";
 
 const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
 type User = { id: string; email: string; username: string; handle: string; account_type: string; verification_status: string; platform_roles: string[] };
@@ -38,6 +39,23 @@ export default function App() {
   const [theme, setTheme] = useState<"dark" | "light">(() => (localStorage.getItem("agora-theme") as "dark" | "light") || "dark");
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem("agora-theme", theme); }, [theme]);
   const [user, setUser] = useState<User | null>(null);
+  useEffect(() => {
+    if (!token || user?.verification_status !== "verified") {
+      document.documentElement.style.removeProperty("--agora-profile-accent");
+      document.documentElement.style.removeProperty("--agora-profile-background");
+      document.documentElement.style.removeProperty("--agora-profile-text");
+      return;
+    }
+    let active = true;
+    void request<{accent_color:string;background_color:string;text_color:string}>("/features/profile/appearance", token)
+      .then(value => {
+        if (!active) return;
+        document.documentElement.style.setProperty("--agora-profile-accent", value.accent_color);
+        document.documentElement.style.setProperty("--agora-profile-background", value.background_color);
+        document.documentElement.style.setProperty("--agora-profile-text", value.text_color);
+      }).catch(() => undefined);
+    return () => { active = false; };
+  }, [token, user?.verification_status]);
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -48,6 +66,8 @@ export default function App() {
   const [username, setUsername] = useState("");
   const [handle, setHandle] = useState("");
   const [schoolCardFile, setSchoolCardFile] = useState<File | null>(null);
+  const [registrationClasses, setRegistrationClasses] = useState<{id:string;name:string;school_year:string}[]>([]);
+  const [registrationClassId, setRegistrationClassId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
@@ -66,7 +86,7 @@ export default function App() {
   const [directorySubcategory, setDirectorySubcategory] = useState("");
   const [directoryServers, setDirectoryServers] = useState<Server[]>([]);
   const [reportMessage, setReportMessage] = useState<string | null>(null);
-  const [page, setPage] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification" | "profile" | "friends" | "messages" | "settings" | "staff">("directory");
+  const [page, setPage] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification" | "profile" | "friends" | "messages" | "settings" | "features" | "staff">("directory");
   const [supportMessages, setSupportMessages] = useState<{ id: string; sender_user_id: string; body: string; created_at: string }[]>([]);
   const [supportText, setSupportText] = useState("");
   const [suggestions, setSuggestions] = useState<{ id: string; title: string; category: string; description: string; status: string; votes: number; staff_response: string }[]>([]);
@@ -95,6 +115,12 @@ export default function App() {
       }
     }
   }
+
+  useEffect(() => {
+    if (mode === "register") {
+      void request<{id:string;name:string;school_year:string}[]>("/features/public/classes").then(items => setRegistrationClasses(items)).catch(() => setRegistrationClasses([]));
+    }
+  }, [mode]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -180,6 +206,7 @@ export default function App() {
             username,
             handle,
             account_type: "student",
+            classroom_id: registrationClassId || null,
             password,
           }),
         });
@@ -352,6 +379,8 @@ export default function App() {
             <label htmlFor="handle">Identifiant unique</label>
             <input id="handle" value={handle} onChange={(e) => setHandle(e.target.value)} required minLength={3} maxLength={32} pattern="[A-Za-z0-9_]+" />
             <p className="muted">AGORA est réservée aux élèves et étudiants.</p>
+            <label htmlFor="registration-class">Ta classe</label>
+            <select id="registration-class" value={registrationClassId} onChange={e=>setRegistrationClassId(e.target.value)} required><option value="">Choisir ta classe</option>{registrationClasses.map(item=><option key={item.id} value={item.id}>{item.name} · {item.school_year}</option>)}</select>
             <label htmlFor="school-card">Photo de ta carte scolaire</label>
             <input
               id="school-card"
@@ -473,6 +502,7 @@ export default function App() {
       <button className={page === "friends" ? "active" : ""} onClick={() => setPage("friends")}>Amis</button>
       <button className={page === "messages" ? "active" : ""} onClick={() => setPage("messages")}>Messages</button>
       <button className={page === "settings" ? "active" : ""} onClick={() => setPage("settings")}>Paramètres</button>
+      <button className={page === "features" ? "active" : ""} onClick={() => setPage("features")}>Classes & Plus</button>
       {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <>
         <button onClick={() => setPage("staff")}>Centre du personnel</button><button onClick={() => setPage("moderation")}>Modération</button>
         <button className={page === "support" ? "active" : ""} onClick={() => setPage("support")}>Assistance</button>
@@ -506,10 +536,12 @@ export default function App() {
               </article>)}</div>
               <form className="message-composer" onSubmit={sendMessage}><input value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder="Écrire un message…" maxLength={10000} /><input type="file" onChange={e=>setMessageFile(e.target.files?.[0]??null)}/><button type="submit">Envoyer</button></form>
               <ServerFeatures token={token} serverId={selectedServer}/>
+              <ServerBoostControls token={token} serverId={selectedServer}/>
             </> : <p>Sélectionne un serveur dans la liste.</p>}
           </section>
         </div>
       </>}
+      {page === "features" && <FeatureCenter token={token} roles={user.platform_roles}/> }
       {page === "profile" && <ProfileFriends token={token} user={user} mode="profile"/>}
       {page === "friends" && <ProfileFriends token={token} user={user} mode="friends"/>}
       {page === "messages" && <ProfileFriends token={token} user={user} mode="messages"/>}

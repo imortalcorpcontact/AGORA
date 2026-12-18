@@ -161,3 +161,9 @@ html[data-theme="light"] .directory-server-card{background:#fff;border-color:rgb
 html[data-theme="light"] .directory-server-card p,html[data-theme="light"] .directory-server-card footer{color:#65637e}
 html[data-theme="light"] .directory-search input{background:#fff;color:#29263f}
 @media(max-width:680px){.directory-search{flex-direction:column;align-items:stretch}.server-create form{grid-template-columns:minmax(0,1fr)}.server-create form button{grid-column:auto}}
+
+
+/* AGORA Plus profile palette */
+.profile-editor{border-color:var(--agora-profile-accent,#514e60);background:var(--agora-profile-background,#202027);color:var(--agora-profile-text,#ececf0)}
+.profile-editor h2,.profile-editor .profile-avatar-preview{border-color:var(--agora-profile-accent,#514e60)}
+.profile-editor .profile-avatar-preview{outline:2px solid var(--agora-profile-accent,#8275d8)}

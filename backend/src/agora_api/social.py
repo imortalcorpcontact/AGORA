@@ -26,7 +26,8 @@ router = APIRouter(tags=["social", "messaging", "files", "server-permissions"])
 DB = Depends(get_db)
 VERIFIED = Depends(require_verified)
 MAX_UPLOAD = 25 * 1024 * 1024
-ALLOWED_MIME = {"image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain",
+PREMIUM_MAX_UPLOAD = 100 * 1024 * 1024
+ALLOWED_MIME = {"image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf", "text/plain",
                 "application/zip", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "application/vnd.openxmlformats-officedocument.presentationml.presentation"}
@@ -95,12 +96,14 @@ def get_profile(handle: str, user: User = VERIFIED, db: Session = DB):
     if target is None:
         raise HTTPException(status_code=404, detail="Profil introuvable.")
     profile = db.get(UserProfile, target.id)
+    from agora_api.features import ProfileAppearance
+    appearance = db.get(ProfileAppearance, target.id)
     return {"id": str(target.id), "username": target.username, "handle": target.handle,
             "account_type": target.account_type, "bio": profile.bio if profile else "",
             "avatar_url": f"/api/v1/profiles/{target.handle}/assets/avatar" if profile and profile.avatar_key else None,
             "banner_url": f"/api/v1/profiles/{target.handle}/assets/banner" if profile and profile.banner_key else None,
             "status": profile.status if profile else "online", "theme": profile.theme if profile else "system",
-            "pronouns": profile.pronouns if profile else "", "is_self": target.id == user.id}
+            "pronouns": profile.pronouns if profile else "", "animated_avatar_url": f"/api/v1/features/profiles/{target.handle}/animated-assets/avatar" if appearance and appearance.avatar_gif_key else None, "animated_banner_url": f"/api/v1/features/profiles/{target.handle}/animated-assets/banner" if appearance and appearance.banner_gif_key else None, "accent_color": appearance.accent_color if appearance else "#8275d8", "background_color": appearance.background_color if appearance else "#17171c", "text_color": appearance.text_color if appearance else "#ececf0", "is_self": target.id == user.id}
 
 
 @router.put("/profiles/me")
@@ -470,9 +473,12 @@ async def upload_file(file: UploadFile = File(...),  # noqa: B008
         conversation = db.get(DirectConversation, direct_message.conversation_id) if direct_message else None
         if conversation is None or user.id not in {conversation.user_low_id, conversation.user_high_id} or not are_friends(conversation.user_low_id, conversation.user_high_id, db):
             raise HTTPException(status_code=403, detail="Conversation privée.")
-    data = await file.read(MAX_UPLOAD + 1)
-    if not data or len(data) > MAX_UPLOAD:
-        raise HTTPException(status_code=413, detail="Fichier vide ou supérieur à 25 Mo.")
+    from agora_api.features import active_premium
+    upload_limit = PREMIUM_MAX_UPLOAD if active_premium(user.id, db) else MAX_UPLOAD
+    data = await file.read(upload_limit + 1)
+    if not data or len(data) > upload_limit:
+        limit_mb = upload_limit // (1024 * 1024)
+        raise HTTPException(status_code=413, detail=f"Fichier vide ou supérieur à {limit_mb} Mo.")
     mime = file.content_type or "application/octet-stream"
     if mime not in ALLOWED_MIME:
         raise HTTPException(status_code=415, detail="Type de fichier non autorisé.")
@@ -480,6 +486,7 @@ async def upload_file(file: UploadFile = File(...),  # noqa: B008
         (mime == "image/png" and data.startswith(b"\x89PNG\r\n\x1a\n")) or
         (mime == "image/jpeg" and data.startswith(b"\xff\xd8\xff")) or
         (mime == "image/webp" and data.startswith(b"RIFF") and data[8:12] == b"WEBP") or
+        (mime == "image/gif" and (data.startswith((b"GIF87a", b"GIF89a")))) or
         (mime == "application/pdf" and data.startswith(b"%PDF-")) or
         mime in {"text/plain", "application/zip", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -487,6 +494,9 @@ async def upload_file(file: UploadFile = File(...),  # noqa: B008
     )
     if not signature_ok:
         raise HTTPException(status_code=415, detail="Le contenu du fichier ne correspond pas à son type.")
+    if mime == "image/gif":
+        from agora_api.features import sanitize_animated_gif
+        data = sanitize_animated_gif(data)
     key = secrets.token_hex(24)
     folder = settings.attachment_dir
     folder.mkdir(parents=True, exist_ok=True)
