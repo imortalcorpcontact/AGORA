@@ -8,9 +8,8 @@ from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from uuid import UUID, uuid4
 
-from PIL import Image, UnidentifiedImageError
-
 from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
+from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
