@@ -282,7 +282,7 @@ def login(payload: LoginInput, db: Session = DB) -> dict[str, str]:
     if user.account_type != "student":
         raise HTTPException(status_code=403, detail="AGORA est réservée aux élèves et étudiants.")
     if user.verification_status == "rejected":
-        raise HTTPException(status_code=403, detail="La vérification de ce compte a été refusée.")
+        raise HTTPException(status_code=403, detail="La vérification de ce compte a été refusée. Pour refaire une demande, choisis « Créer un compte » et utilise ton adresse e-mail et ton mot de passe précédents.")
     two_factor = db.get(TwoFactorSecret, user.id)
     if two_factor is not None and two_factor.enabled:
         challenge_token = secrets.token_urlsafe(40)
