@@ -200,6 +200,18 @@ def class_payload(item: Classroom) -> dict:
             "grade": item.grade, "section": item.section, "name": f"{item.grade} {item.section}"}
 
 
+@router.get("/public/classes")
+def public_classes():
+    rows = get_public_class_rows()
+    return [class_payload(item) for item in rows]
+
+
+def get_public_class_rows():
+    from agora_api.database import get_session_factory
+    with get_session_factory()() as db:
+        return db.scalars(select(Classroom).order_by(Classroom.school_year.desc(), Classroom.grade, Classroom.section)).all()
+
+
 @router.get("/classes")
 def list_classes(user: User = VERIFIED, db: Session = DB):
     rows = db.scalars(select(Classroom).order_by(Classroom.school_year.desc(), Classroom.grade, Classroom.section)).all()

@@ -48,7 +48,7 @@ export default function App() {
   const [newPassword, setNewPassword] = useState("");
   const [username, setUsername] = useState("");
   const [handle, setHandle] = useState("");
-  const [schoolCardFile, setSchoolCardFile] = useState<File | null>(null);
+  const [schoolCardFile, setSchoolCardFile] = useState<File | null>(null);\n  const [registrationClasses, setRegistrationClasses] = useState<{id:string;name:string;school_year:string}[]>([]);\n  const [registrationClassId, setRegistrationClassId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
@@ -352,7 +352,7 @@ export default function App() {
             <input id="username" value={username} onChange={(e) => setUsername(e.target.value)} required minLength={2} maxLength={40} />
             <label htmlFor="handle">Identifiant unique</label>
             <input id="handle" value={handle} onChange={(e) => setHandle(e.target.value)} required minLength={3} maxLength={32} pattern="[A-Za-z0-9_]+" />
-            <p className="muted">AGORA est réservée aux élèves et étudiants.</p>
+            <p className="muted">AGORA est réservée aux élèves et étudiants.</p>\n            <label htmlFor="registration-class">Ta classe</label>\n            <select id="registration-class" value={registrationClassId} onChange={e=>setRegistrationClassId(e.target.value)} required><option value="">Choisir ta classe</option>{registrationClasses.map(item=><option key={item.id} value={item.id}>{item.name} · {item.school_year}</option>)}</select>
             <label htmlFor="school-card">Photo de ta carte scolaire</label>
             <input
               id="school-card"
