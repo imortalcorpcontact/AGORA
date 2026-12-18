@@ -65,11 +65,10 @@ jobs:
           cache-dependency-path: |
             web/package-lock.json
             apps/android/package-lock.json
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
       - uses: android-actions/setup-android@v3
       - name: Install Web dependencies and build
         working-directory: web
