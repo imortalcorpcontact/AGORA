@@ -51,6 +51,7 @@ class RegisterInput(BaseModel):
     username: str = Field(min_length=2, max_length=40)
     handle: str = Field(min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_]+$")
     account_type: str
+    classroom_id: UUID | None = None
     password: str = Field(min_length=12, max_length=128)
 
 
@@ -138,6 +139,12 @@ def register(payload: RegisterInput, db: Session = DB) -> dict[str, str]:
     )
     db.add(user)
     db.flush()
+    if payload.classroom_id is not None:
+        from agora_api.features import ClassEnrollment, Classroom
+        classroom = db.get(Classroom, payload.classroom_id)
+        if classroom is None:
+            raise HTTPException(status_code=422, detail="Classe inconnue.")
+        db.add(ClassEnrollment(classroom_id=classroom.id, user_id=user.id, school_year=classroom.school_year))
     from agora_api.account_security import send_action
     send_action(db, user, "verify")
     db.commit()

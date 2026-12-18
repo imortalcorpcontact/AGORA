@@ -48,7 +48,9 @@ export default function App() {
   const [newPassword, setNewPassword] = useState("");
   const [username, setUsername] = useState("");
   const [handle, setHandle] = useState("");
-  const [schoolCardFile, setSchoolCardFile] = useState<File | null>(null);\n  const [registrationClasses, setRegistrationClasses] = useState<{id:string;name:string;school_year:string}[]>([]);\n  const [registrationClassId, setRegistrationClassId] = useState("");
+  const [schoolCardFile, setSchoolCardFile] = useState<File | null>(null);
+  const [registrationClasses, setRegistrationClasses] = useState<{id:string;name:string;school_year:string}[]>([]);
+  const [registrationClassId, setRegistrationClassId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
@@ -96,6 +98,12 @@ export default function App() {
       }
     }
   }
+
+  useEffect(() => {
+    if (mode === "register") {
+      void request<{id:string;name:string;school_year:string}[]>("/features/public/classes").then(items => setRegistrationClasses(items)).catch(() => setRegistrationClasses([]));
+    }
+  }, [mode]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -352,7 +360,9 @@ export default function App() {
             <input id="username" value={username} onChange={(e) => setUsername(e.target.value)} required minLength={2} maxLength={40} />
             <label htmlFor="handle">Identifiant unique</label>
             <input id="handle" value={handle} onChange={(e) => setHandle(e.target.value)} required minLength={3} maxLength={32} pattern="[A-Za-z0-9_]+" />
-            <p className="muted">AGORA est réservée aux élèves et étudiants.</p>\n            <label htmlFor="registration-class">Ta classe</label>\n            <select id="registration-class" value={registrationClassId} onChange={e=>setRegistrationClassId(e.target.value)} required><option value="">Choisir ta classe</option>{registrationClasses.map(item=><option key={item.id} value={item.id}>{item.name} · {item.school_year}</option>)}</select>
+            <p className="muted">AGORA est réservée aux élèves et étudiants.</p>
+            <label htmlFor="registration-class">Ta classe</label>
+            <select id="registration-class" value={registrationClassId} onChange={e=>setRegistrationClassId(e.target.value)} required><option value="">Choisir ta classe</option>{registrationClasses.map(item=><option key={item.id} value={item.id}>{item.name} · {item.school_year}</option>)}</select>
             <label htmlFor="school-card">Photo de ta carte scolaire</label>
             <input
               id="school-card"
@@ -507,7 +517,8 @@ export default function App() {
                 {message.author_id !== user.id && <button className="report-link" onClick={() => setReportMessage(message.id)}>Signaler</button>}
               </article>)}</div>
               <form className="message-composer" onSubmit={sendMessage}><input value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder="Écrire un message…" maxLength={10000} /><input type="file" onChange={e=>setMessageFile(e.target.files?.[0]??null)}/><button type="submit">Envoyer</button></form>
-              <ServerFeatures token={token} serverId={selectedServer}/>\n              <ServerBoostControls token={token} serverId={selectedServer}/>
+              <ServerFeatures token={token} serverId={selectedServer}/>
+              <ServerBoostControls token={token} serverId={selectedServer}/>
             </> : <p>Sélectionne un serveur dans la liste.</p>}
           </section>
         </div>
