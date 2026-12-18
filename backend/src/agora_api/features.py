@@ -496,7 +496,13 @@ def decide_appointment(appointment_id: UUID, payload: AppointmentDecision, user:
         sub.status = "cancelled"
 
     db.commit()
-    return {"updated": True, "status": item.status, "payment_status": item.payment_status, "subscription_status": sub.status}
+    return {
+        "updated": True,
+        "status": item.status,
+        "payment_status": item.payment_status,
+        "subscription_status": sub.status,
+        "confirmed_for": item.confirmed_for.isoformat() if item.confirmed_for else None,
+    }
 
 
 @router.put("/profile/appearance")
