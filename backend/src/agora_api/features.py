@@ -1,17 +1,17 @@
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
+import hashlib\nimport os\nimport secrets\nfrom pathlib import Path\nfrom datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile\nfrom fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, UniqueConstraint, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from agora_api.auth import require_staff, require_verified
 from agora_api.database import get_db
-from agora_api.models import Base, Server, ServerMember, UUIDType, User, utc_now
+from agora_api.models import Attachment, Base, Server, ServerMember, UUIDType, User, utc_now\nfrom agora_api.settings import settings
 
 router = APIRouter(prefix="/features", tags=["classes", "boosts", "premium", "resources"])
 DB = Depends(get_db)
@@ -494,3 +494,67 @@ def create_resource(payload: ResourceInput, user: User = VERIFIED, db: Session =
     db.add(row)
     db.commit()
     return {"id": str(row.id), "title": row.title}
+
+
+@router.post("/profile/animated-assets/{kind}", status_code=201)
+async def upload_animated_asset(kind: str, file: UploadFile = File(...), user: User = VERIFIED, db: Session = DB):
+    if kind not in {"avatar", "banner"}:
+        raise HTTPException(status_code=422, detail="Type d'image animé invalide.")
+    if not active_premium(user.id, db):
+        raise HTTPException(status_code=403, detail="Les images animées sont réservées à AGORA Plus.")
+    data = await file.read(8 * 1024 * 1024 + 1)
+    if not data or len(data) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Le GIF doit peser au maximum 8 Mo.")
+    if not (data.startswith(b"GIF87a") or data.startswith(b"GIF89a")):
+        raise HTTPException(status_code=415, detail="Seuls les fichiers GIF animés sont acceptés.")
+    root = settings.attachment_dir.resolve()
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(root, 0o700)
+    key = secrets.token_hex(32)
+    destination = root / key
+    descriptor = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "wb") as stored:
+        stored.write(data)
+    attachment = Attachment(id=uuid4(), uploader_id=user.id, filename=f"{kind}.gif", storage_key=key,
+        mime_type="image/gif", byte_size=len(data), sha256=hashlib.sha256(data).hexdigest())
+    item = db.get(ProfileAppearance, user.id)
+    if item is None:
+        item = ProfileAppearance(user_id=user.id)
+        db.add(item)
+    previous_key = item.avatar_gif_key if kind == "avatar" else item.banner_gif_key
+    if kind == "avatar":
+        item.avatar_gif_key = key
+    else:
+        item.banner_gif_key = key
+    db.add(attachment)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        destination.unlink(missing_ok=True)
+        raise
+    if previous_key:
+        old = db.scalar(select(Attachment).where(Attachment.storage_key == previous_key))
+        if old:
+            (root / old.storage_key).unlink(missing_ok=True)
+            db.delete(old)
+            db.commit()
+    return {"uploaded": True, "url": f"/api/v1/features/profile/animated-assets/{kind}"}
+
+
+@router.get("/profile/animated-assets/{kind}")
+def get_animated_asset(kind: str, user: User = VERIFIED, db: Session = DB):
+    if kind not in {"avatar", "banner"}:
+        raise HTTPException(status_code=404, detail="Image introuvable.")
+    item = db.get(ProfileAppearance, user.id)
+    key = item.avatar_gif_key if item and kind == "avatar" else item.banner_gif_key if item else None
+    if not key:
+        raise HTTPException(status_code=404, detail="Image introuvable.")
+    attachment = db.scalar(select(Attachment).where(Attachment.storage_key == key, Attachment.uploader_id == user.id))
+    if attachment is None:
+        raise HTTPException(status_code=404, detail="Image introuvable.")
+    root = settings.attachment_dir.resolve()
+    path = (root / key).resolve()
+    if path.parent != root or not path.is_file():
+        raise HTTPException(status_code=404, detail="Image introuvable.")
+    return FileResponse(path, media_type="image/gif", headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
