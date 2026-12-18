@@ -1,4 +1,7 @@
 """Add classrooms, delegates, boosts, cash appointments and premium profile features."""
+from datetime import datetime, timezone
+from uuid import NAMESPACE_URL, uuid5
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -14,6 +17,27 @@ def upgrade() -> None:
         sa.Column("school_year", sa.String(9), nullable=False), sa.Column("grade", sa.String(20), nullable=False),
         sa.Column("section", sa.Integer(), nullable=False), sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.UniqueConstraint("establishment", "school_year", "grade", "section", name="uq_classroom_identity"))
+    classroom_rows = sa.table(
+        "classrooms",
+        sa.column("id", sa.CHAR(36)),
+        sa.column("establishment", sa.String(120)),
+        sa.column("school_year", sa.String(9)),
+        sa.column("grade", sa.String(20)),
+        sa.column("section", sa.Integer()),
+        sa.column("created_at", sa.DateTime(timezone=True)),
+    )
+    op.bulk_insert(classroom_rows, [
+        {
+            "id": str(uuid5(NAMESPACE_URL, f"agora:2026-2027:{grade}:{section}")),
+            "establishment": "Établissement AGORA",
+            "school_year": "2026-2027",
+            "grade": grade,
+            "section": section,
+            "created_at": datetime(2026, 12, 18, tzinfo=timezone.utc),
+        }
+        for grade in ("6e", "5e", "4e", "3e", "2nde", "1re", "Terminale")
+        for section in range(1, 5)
+    ])
     op.create_table("class_enrollments",
         sa.Column("id", uid, primary_key=True), sa.Column("classroom_id", uid, sa.ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False),
         sa.Column("user_id", uid, sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
