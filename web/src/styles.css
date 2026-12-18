@@ -463,3 +463,46 @@ html[data-theme="light"] .notification-item strong{color:#29263f}
 .server-detail-page .voice-channel-placeholder p{max-width:480px;color:#9eabc0;font-size:13px;line-height:1.65}
 @media(max-width:900px){.server-workspace{grid-template-columns:210px minmax(0,1fr)!important}.server-list{padding:10px 7px}.channel-heading{padding:0 15px}.message-list{padding:16px}}
 @media(max-width:700px){.server-workspace{grid-template-columns:1fr!important;min-height:0}.server-list{border-right:0;border-bottom:1px solid #293449;padding:9px}.channel-server-picker{display:flex;align-items:center;overflow-x:auto;border:0;padding:0 0 8px}.channel-server-picker>small{display:none}.channel-server-picker>button{width:auto;flex:0 0 auto;padding:5px!important}.server-guild-avatar{width:32px;height:32px;flex-basis:32px}.server-guild-name{max-width:115px}.server-list>.channel-group-title{display:none}.server-list>button:not(.channel-server-picker button){display:inline-flex;white-space:nowrap}.channel-create-form{margin-top:7px}.chat-panel.server-detail-page{min-height:440px}.channel-heading{min-height:54px}.message-composer{flex-direction:column;margin:0 10px 12px!important}.message-composer input[type=file]{max-width:none}}
+
+/* AGORA server administration — Discord-inspired controls */
+.agora-server-settings{display:grid;gap:14px;margin:0 18px 20px!important;color:#e8edf7}
+.server-settings-heading{padding:5px 2px 3px}.server-settings-heading>div>span,.server-card-heading>div>span{font-size:10px;font-weight:800;letter-spacing:.14em;color:#9b91e8}.server-settings-heading h2{margin:5px 0;font-size:20px;color:#f4f6fb}.server-settings-heading p,.server-card-description{margin:4px 0 0;color:#9aa8bd;font-size:12px;line-height:1.55}
+.server-quick-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.server-management-card{min-width:0;padding:17px;background:#172438;border:1px solid #2b3a51;border-radius:11px;box-shadow:0 5px 18px #080f1c22}
+.server-quick-actions .server-management-card{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:5px 12px}
+.server-card-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:#2a3551;color:#c6bbff;font-size:19px}
+.server-management-card h3{margin:0;color:#f1f4fa;font-size:15px;font-weight:700}
+.server-management-card p{color:#9aa8bd}
+.server-quick-actions p{margin:4px 0;font-size:11px;line-height:1.5}
+.server-quick-actions button,.server-primary-action,.server-member-edit button,.server-create-room button{min-height:36px;padding:8px 13px;border:0;border-radius:7px;background:#766bc0;color:white;font-size:12px;font-weight:700;cursor:pointer}
+.server-quick-actions button{grid-column:2;justify-self:start}
+.server-quick-actions button:disabled{opacity:.45;cursor:not-allowed}
+.server-quick-actions input[type=file]{grid-column:2;max-width:100%;font-size:11px;color:#aab7ca}
+.server-quick-actions .invite-url{grid-column:2;overflow-wrap:anywhere;font-size:11px;color:#c5baff}
+.server-admin-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(270px,.85fr);gap:12px;align-items:start}
+.server-card-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:5px}
+.server-card-heading> b,.server-card-heading>b{display:grid;place-items:center;min-width:30px;height:26px;padding:0 8px;border-radius:14px;background:#293852;color:#c9c1ff;font-size:12px}
+.server-member-list{margin-top:13px}
+.server-member-row{display:flex;align-items:center;gap:10px;min-width:0;padding:10px 0;border-top:1px solid #2a3850}
+.server-member-avatar{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:50%;background:#3b4d6c;color:#f5f2ff;font-weight:750}
+.server-member-identity{display:grid;gap:2px;min-width:75px;flex:1}
+.server-member-identity strong{font-size:12px;color:#edf2fa}.server-member-identity small{font-size:10px;color:#8998af}
+.server-role-pill{padding:5px 8px;border-radius:5px;background:#263750;color:#c6d2e5;font-size:10px;font-weight:700;white-space:nowrap}
+.server-role-pill.role-owner{background:#3c315e;color:#d4c7ff}.server-role-pill.role-moderator{background:#254b4b;color:#9be0d0}.server-role-pill.role-admin{background:#4b3b2b;color:#f0c99b}
+.server-member-edit{display:flex;align-items:center;gap:6px}
+.server-member-edit select,.server-permissions-card select{min-width:0;padding:8px 9px;border:1px solid #35465f;border-radius:7px;background:#101b2b;color:#e6edf7;font-size:11px}
+.server-member-edit button{min-height:31px;padding:6px 9px;font-size:10px;white-space:nowrap}
+.server-permissions-card>label{display:grid;gap:6px;margin-top:13px;color:#aab8cd;font-size:11px;font-weight:650}
+.server-permissions-card>label select{width:100%;min-height:39px;font-size:12px}
+.server-permission-toggle{display:flex!important;align-items:center;gap:10px!important;padding:12px;margin:14px 0;background:#111e30;border:1px solid #2d3e56;border-radius:8px}
+.server-permission-toggle input{width:17px;height:17px;accent-color:#9585e7}
+.server-permission-toggle span{display:grid;gap:3px}.server-permission-toggle strong{font-size:11px;color:#e7edf7}.server-permission-toggle small{font-size:10px;color:#91a0b6;font-weight:400}
+.server-primary-action{width:100%;min-height:40px}
+.server-create-room{display:flex;align-items:center;gap:9px;margin:14px 0 10px;padding:8px 10px;background:#101c2c;border:1px solid #30415a;border-radius:8px}
+.server-create-room>span{font-size:19px;color:#a99df1}.server-create-room input{flex:1;min-width:0;padding:8px 5px;border:0!important;outline:0;background:transparent!important;color:#eef2fa!important;font-size:12px}
+.server-create-room button{white-space:nowrap}
+.server-voice-card .voice-list{display:grid;gap:7px}
+.server-voice-card .voice-list>*{padding:9px 11px;background:#111e30;border:1px solid #2c3b52;border-radius:7px}
+.agora-server-settings .form-error,.agora-server-settings .success-note{margin:0;padding:10px 12px;border-radius:7px;font-size:12px}
+@media(max-width:850px){.server-admin-layout{grid-template-columns:1fr}.server-member-row{flex-wrap:wrap}.server-member-edit{margin-left:44px}}
+@media(max-width:620px){.server-quick-actions{grid-template-columns:1fr}.agora-server-settings{margin:0 9px 14px!important}.server-management-card{padding:13px}.server-member-edit{width:100%;margin-left:44px}.server-member-edit select{flex:1}.server-create-room{flex-wrap:wrap}.server-create-room input{flex:1 1 60%}.server-create-room button{width:100%}}
