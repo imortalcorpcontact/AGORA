@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from agora_api.auth import current_user, require_staff
 from agora_api.database import get_db
-from agora_api.models import PlatformRole, SchoolCardEvidence, User
+from agora_api.models import PlatformRole, SchoolCardEvidence, Server, User
 from agora_api.features import ServerBoost, Subscription
 from agora_api.settings import settings
 
@@ -205,7 +205,7 @@ def grant_user_boost(payload: AdminBoostChange, actor: User = CURRENT_USER_DEPEN
     target = db.get(User, payload.user_id)
     if target is None:
         raise HTTPException(status_code=404, detail="Compte introuvable.")
-    if not db.get(__import__("agora_api.models", fromlist=["Server"]).Server, payload.server_id):
+    if not db.get(Server, payload.server_id):
         raise HTTPException(status_code=404, detail="Serveur introuvable.")
     row = db.scalar(select(ServerBoost).where(
         ServerBoost.user_id == target.id, ServerBoost.server_id == payload.server_id,
