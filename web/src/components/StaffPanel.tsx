@@ -14,6 +14,7 @@ export function StaffPanel({token,roles,username}:Props) {
   const [users,setUsers]=useState<StaffUser[]>([]);
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
   const [busy,setBusy]=useState("");
   const [query,setQuery]=useState("");
   const [selectedRole,setSelectedRole]=useState("moderator");
@@ -68,6 +69,7 @@ export function StaffPanel({token,roles,username}:Props) {
       <button className={tab==="support"?"active":""} onClick={()=>setTab("support")}>Assistance</button>
     </nav>
     {error&&<p className="form-error">{error}</p>}
+    {notice&&<p className="success-note">{notice}</p>}
     {tab==="overview"&&founder&&<><div className="staff-stats">
       <article><small>MEMBRES</small><strong>{stats.total}</strong><span>Comptes enregistrés</span></article>
       <article><small>EN ATTENTE</small><strong>{stats.pending}</strong><span>À examiner</span></article>
