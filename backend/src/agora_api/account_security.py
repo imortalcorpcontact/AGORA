@@ -20,8 +20,8 @@ from sqlalchemy.orm import Session
 from agora_api.auth import _password_hash, _verify_password, current_user
 from agora_api.database import get_db
 from agora_api.models import EmailAction, LoginChallenge, TwoFactorSecret, User, UserSession
-from agora_api.settings import settings
 from agora_api.rate_limit import client_ip, enforce_rate_limit
+from agora_api.settings import settings
 
 router = APIRouter(tags=["account-security"])
 DB = Depends(get_db)
