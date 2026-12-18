@@ -2,8 +2,10 @@
 import base64
 from collections.abc import Generator
 from datetime import UTC, datetime
+from io import BytesIO
 
 from cryptography.fernet import Fernet
+from PIL import Image
 from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy import create_engine, select
@@ -14,6 +16,13 @@ from agora_api.database import get_db
 from agora_api.main import app
 from agora_api.models import Base, PlatformRole, User
 from agora_api.settings import settings
+
+
+
+def valid_png_bytes() -> bytes:
+    output = BytesIO()
+    Image.new("RGB", (2, 2), color="white").save(output, format="PNG")
+    return output.getvalue()
 
 
 @pytest.fixture()
@@ -89,6 +98,13 @@ def test_registration_rejects_teacher_accounts_and_school_card_rejects_non_image
     )
     assert invalid_image.status_code == 415
 
+    fake_png = client.post(
+        "/api/v1/auth/school-card",
+        headers=headers,
+        files={"file": ("fake.png", b"\\x89PNG\\r\\n\\x1a\\nnot-a-real-image", "image/png")},
+    )
+    assert fake_png.status_code == 415
+
 
 def test_pending_user_can_only_use_support(test_client) -> None:
     client, factory = test_client
@@ -98,7 +114,7 @@ def test_pending_user_can_only_use_support(test_client) -> None:
     card_upload = client.post(
         "/api/v1/auth/school-card",
         headers=headers,
-        files={"file": ("carte.png", b"\x89PNG\r\n\x1a\ncarte-test", "image/png")},
+        files={"file": ("carte.png", valid_png_bytes(), "image/png")},
     )
     assert card_upload.status_code == 201
     assert client.get("/api/v1/servers", headers=headers).status_code == 403
