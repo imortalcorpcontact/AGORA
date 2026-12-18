@@ -628,7 +628,7 @@ def test_registration_automatically_enrolls_student_in_selected_class(test_clien
 def test_rejected_applicant_can_reapply_with_existing_password(test_client) -> None:
     client, factory = test_client
     password = "Strong-Test-Password-123"
-    applicant_token = create_account(client, factory, "reapply@example.test", "rejected_user")
+    create_account(client, factory, "reapply@example.test", "rejected_user")
     admin_token = create_account(client, factory, "reapply_admin@example.test", "reapply_admin")
 
     with factory() as db:
