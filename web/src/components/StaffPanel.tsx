@@ -69,7 +69,7 @@ export function StaffPanel({token,roles,username}:Props) {
   async function setBoost(member:EntitlementUser){
     setBusy(member.id+"boost");setError("");
     try{const r=await fetch(`${API}/api/v1/admin/entitlements/boost`,{method:"PUT",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({user_id:member.id,server_id:serverId,quantity:Number(boostQuantity)})});
-      const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.detail??"Action refusée.");setNotice("Boosts attribués à @"+member.handle+".");
+      const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(readableApiError(data.detail,"Attribution des boosts refusée."));setNotice("Boosts attribués à @"+member.handle+".");
     }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
   }
   async function changeRole(userId:string,role:string,grant:boolean){
@@ -77,7 +77,7 @@ export function StaffPanel({token,roles,username}:Props) {
     try {const r=await fetch(grant?`${API}/api/v1/admin/roles`:`${API}/api/v1/admin/roles/${userId}/${role}`,{
       method:grant?"POST":"DELETE",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},
       ...(grant?{body:JSON.stringify({user_id:userId,role})}:{})
-    });const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.detail??"Action refusée.");await loadUsers();
+    });const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(readableApiError(data.detail,"Modification du rôle refusée."));await loadUsers();
     }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
   }
   const filtered=users.filter(u=>[u.username,u.handle,u.email].some(v=>v.toLowerCase().includes(query.toLowerCase())));
