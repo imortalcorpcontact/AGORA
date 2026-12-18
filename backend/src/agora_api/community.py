@@ -132,6 +132,16 @@ def list_server_channels(server_id: UUID, user: User = VERIFIED_USER_DEPENDENCY,
     voice_channels = db.scalars(select(VoiceRoom).where(
         VoiceRoom.server_id == server_id
     ).order_by(VoiceRoom.created_at.asc())).all()
+    if not text_channels and not voice_channels:
+        db.add(ServerChannel(server_id=server_id, name="general", channel_type="text", created_by=user.id))
+        db.add(VoiceRoom(server_id=server_id, name="Vocal général", created_by=user.id))
+        db.commit()
+        text_channels = db.scalars(select(ServerChannel).where(
+            ServerChannel.server_id == server_id
+        ).order_by(ServerChannel.created_at.asc())).all()
+        voice_channels = db.scalars(select(VoiceRoom).where(
+            VoiceRoom.server_id == server_id
+        ).order_by(VoiceRoom.created_at.asc())).all()
     return [
         {"id": str(item.id), "name": item.name, "type": "text"}
         for item in text_channels
@@ -178,7 +188,8 @@ def list_channel_messages(server_id: UUID, channel_id: UUID, user: User = VERIFI
     if not can(server_id, user.id, "read_messages", db):
         raise HTTPException(status_code=403, detail="Permission de lecture manquante.")
     messages = db.scalars(select(Message).where(
-        Message.server_id == server_id, Message.channel_id == channel_id,
+        Message.server_id == server_id,
+        or_(Message.channel_id == channel_id, (channel.name == "general") & Message.channel_id.is_(None)),
         Message.deleted_at.is_(None),
     ).order_by(Message.created_at.asc()).limit(200)).all()
     return [{"id": str(m.id), "author_id": str(m.author_user_id), "content": m.content,
