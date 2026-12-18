@@ -592,3 +592,35 @@ def test_cash_appointment_only_activates_premium_after_staff_confirms_payment(te
     assert completed.status_code == 200
     assert completed.json()["payment_status"] == "paid"
     assert client.get("/api/v1/features/premium/me", headers=headers).json()["active"] is True
+
+
+
+def test_registration_automatically_enrolls_student_in_selected_class(test_client) -> None:
+    client, factory = test_client
+    admin_token = create_account(client, factory, "bootstrapadmin@example.test", "bootstrap_admin")
+    with factory() as db:
+        admin_user = db.scalar(select(User).where(User.email == "bootstrapadmin@example.test"))
+        assert admin_user is not None
+        db.add(PlatformRole(user_id=admin_user.id, role="admin"))
+        db.commit()
+    classroom = client.post("/api/v1/features/admin/classes", headers={"Authorization": f"Bearer {admin_token}"}, json={
+        "school_year": "2026-2027", "grade": "2nde", "section": 1,
+    })
+    assert classroom.status_code == 201
+    registered = client.post("/api/v1/auth/register", json={
+        "email": "newstudent@example.test", "username": "New Student", "handle": "new_student",
+        "account_type": "student", "classroom_id": classroom.json()["id"],
+        "password": "Strong-Test-Password-123",
+    })
+    assert registered.status_code == 201
+    with factory() as db:
+        student = db.get(User, registered.json()["id"])
+        assert student is not None
+        student.email_verified_at = datetime.now(UTC)
+        student.verification_status = "verified"
+        db.commit()
+    login = client.post("/api/v1/auth/login", json={"email": "newstudent@example.test", "password": "Strong-Test-Password-123"})
+    assert login.status_code == 200
+    mine = client.get("/api/v1/features/classes/me", headers={"Authorization": f"Bearer {login.json()['access_token']}"})
+    assert mine.status_code == 200
+    assert mine.json()["classroom"]["name"] == "2nde 1"
