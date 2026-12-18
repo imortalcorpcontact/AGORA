@@ -94,6 +94,32 @@ export function ProfileFriends({ token, user, mode, onOpenConversation }: { toke
     catch (cause) { setError(cause instanceof Error ? cause.message : "Envoi impossible."); }
   }
 
+  if (selected && (mode === "friends" || mode === "messages")) {
+    const conversationName = friends.find(friend => friend.id === selected)?.username ?? "ton ami";
+    return <main className="dm-route-page">
+      <header className="dm-route-header">
+        <button className="page-back" type="button" onClick={() => {
+          setSelected("");
+          window.history.pushState({ agora: true }, "", mode === "messages" ? "/messages" : "/friends");
+        }}>← Retour à {mode === "messages" ? "mes messages" : "mes amis"}</button>
+        <div><p className="eyebrow">MESSAGERIE PRIVÉE</p><h1>{mode === "messages" ? conversationName : "Conversation privée"}</h1><span>@{friends.find(friend => friend.id === selected)?.handle ?? ""}</span></div>
+      </header>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <section className="feature-panel dm-panel dm-full-page">
+        <div className="dm-history">{messages.map(item => <article key={item.id} className={item.sender_id === user.id ? "mine" : ""}>
+          <p>{item.content}</p>
+          {item.attachments?.map(attachment => <button key={attachment.id} className="attachment-link" onClick={() => void downloadProtectedFile(token, attachment.url, attachment.filename).catch(cause => setError(cause instanceof Error ? cause.message : "Téléchargement impossible."))}>{attachment.filename}</button>)}
+          <small>{new Date(item.created_at).toLocaleString("fr-FR")}</small>
+        </article>)}</div>
+        <form className="inline-form" onSubmit={sendDm}>
+          <input value={dmText} onChange={e => setDmText(e.target.value)} placeholder="Écrire un message privé…" maxLength={10000}/>
+          <input type="file" onChange={e => setDmFile(e.target.files?.[0] ?? null)}/>
+          <button type="submit">Envoyer</button>
+        </form>
+      </section>
+    </main>;
+  }
+
   return <section className="community-hub">
     <div className="intro"><p>{mode === "profile" ? "TON COMPTE" : mode === "messages" ? "MESSAGERIE PRIVÉE" : "TA COMMUNAUTÉ"}</p><h1>{mode === "profile" ? "Mon profil" : mode === "messages" ? "Messages" : "Mes amis"}</h1><label>{mode === "profile" ? "Personnalise ton identité et la présentation de ton profil." : mode === "messages" ? "Retrouve toutes tes conversations privées et contacte tes amis." : "Gère tes amitiés et tes demandes de contact."}</label></div>
     {error && <p className="form-error">{error}</p>}{message && <p className="success-note">{message}</p>}
