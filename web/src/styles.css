@@ -353,3 +353,44 @@ body{
 .server-list button:hover,.message-list article:hover{background:rgba(183,167,255,.08)}
 .server-list button.selected{background:rgba(149,130,240,.17);border-color:rgba(183,167,255,.25)}
 input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px rgba(183,167,255,.18)}
+
+
+/* AGORA — aplats unis, sans aucun dégradé */
+*{background-image:none!important}
+html,body{background-color:var(--agora-bg)!important}
+body{background:var(--agora-bg)!important}
+.auth-shell{background-color:var(--agora-bg)!important;background:var(--agora-bg)!important}
+.rail{background-color:var(--agora-surface)!important;background:var(--agora-surface)!important}
+.brand-mark{background-color:var(--agora-surface-raised)!important;background:var(--agora-surface-raised)!important}
+.grid article,.directory-server-card,.feature-panel,.server-cards button,
+.chat-panel,.staff-card,.staff-stats article,.auth-panel,
+.report-dialog,.report-detail,.support-thread,.report-row{
+  background-color:var(--agora-surface)!important;
+  background:var(--agora-surface)!important;
+}
+:root[data-theme="light"] .grid article,
+:root[data-theme="light"] .directory-server-card,
+:root[data-theme="light"] .feature-panel,
+:root[data-theme="light"] .server-cards button,
+:root[data-theme="light"] .chat-panel,
+:root[data-theme="light"] .staff-card,
+:root[data-theme="light"] .staff-stats article,
+:root[data-theme="light"] .auth-panel,
+:root[data-theme="light"] .report-dialog,
+:root[data-theme="light"] .report-detail,
+:root[data-theme="light"] .support-thread,
+:root[data-theme="light"] .report-row{
+  background-color:var(--agora-surface)!important;
+  background:var(--agora-surface)!important;
+}
+.message-composer,.dm-full-page .inline-form,.server-list,
+.support-chat article,.support-conversations button,.dm-history article{
+  background-color:var(--agora-surface-raised)!important;
+  background:var(--agora-surface-raised)!important;
+}
+.message-composer button,.server-create button,.auth-form button,
+.feature-panel button,.inline-form button,.support-composer button,
+.suggestion-form button{
+  background-color:var(--agora-accent-strong)!important;
+  background:var(--agora-accent-strong)!important;
+}
