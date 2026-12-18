@@ -451,20 +451,35 @@ def decide_appointment(appointment_id: UUID, payload: AppointmentDecision, user:
     if item is None:
         raise HTTPException(status_code=404, detail="Rendez-vous introuvable.")
     sub = db.get(Subscription, item.subscription_id)
+    if sub is None:
+        raise HTTPException(status_code=409, detail="Abonnement associé introuvable.")
+
+    # Enforce an explicit lifecycle: requested -> confirmed -> completed.
+    # A payment can only be recorded when completing a confirmed appointment.
+    if item.status in {"completed", "cancelled"}:
+        raise HTTPException(status_code=409, detail="Ce rendez-vous est déjà terminé ou annulé.")
+    if payload.status == "confirmed" and item.status != "requested":
+        raise HTTPException(status_code=409, detail="Seule une demande en attente peut être confirmée.")
+    if payload.status == "completed" and item.status != "confirmed":
+        raise HTTPException(status_code=409, detail="Le rendez-vous doit être confirmé avant d'être terminé.")
+    if payload.status == "cancelled" and item.status not in {"requested", "confirmed"}:
+        raise HTTPException(status_code=409, detail="Ce rendez-vous ne peut plus être annulé.")
+    if payload.payment_received and payload.status != "completed":
+        raise HTTPException(status_code=422, detail="Le paiement ne peut être confirmé qu'à la fin du rendez-vous.")
+    if payload.status == "completed" and not payload.payment_received:
+        raise HTTPException(status_code=422, detail="Le règlement en espèces doit être constaté avant l'activation de l'abonnement.")
+
     item.status = payload.status
     item.staff_note = payload.staff_note.strip()
     if payload.status == "confirmed":
         item.confirmed_at = datetime.now(UTC)
-    if payload.status == "completed" and not payload.payment_received and item.payment_status != "paid":
-        raise HTTPException(status_code=422, detail="Le rendez-vous ne peut être terminé qu'après confirmation du paiement.")
-    if payload.payment_received:
-        if payload.status != "completed":
-            raise HTTPException(status_code=422, detail="Le paiement ne peut être confirmé qu'à la fin du rendez-vous.")
+    elif payload.status == "completed":
         item.payment_status = "paid"
         sub.status = "active"
         sub.starts_at = datetime.now(UTC)
     elif payload.status == "cancelled":
         sub.status = "cancelled"
+
     db.commit()
     return {"updated": True, "status": item.status, "payment_status": item.payment_status, "subscription_status": sub.status}
 
