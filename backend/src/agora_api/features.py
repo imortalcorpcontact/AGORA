@@ -1,16 +1,21 @@
 from __future__ import annotations
 
-import hashlib\nimport os\nimport secrets\nfrom pathlib import Path\nfrom datetime import UTC, datetime
+import hashlib
+import os
+import secrets
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile\nfrom fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, UniqueConstraint, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from agora_api.auth import require_staff, require_verified
 from agora_api.database import get_db
-from agora_api.models import Attachment, Base, Server, ServerMember, UUIDType, User, utc_now\nfrom agora_api.settings import settings
+from agora_api.models import Attachment, Base, Server, ServerMember, UUIDType, User, utc_now
+from agora_api.settings import settings
 
 router = APIRouter(prefix="/features", tags=["classes", "boosts", "premium", "resources"])
 DB = Depends(get_db)

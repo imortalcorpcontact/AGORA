@@ -61,7 +61,9 @@ def upgrade() -> None:
         sa.Column("background_color", sa.String(7), nullable=False, server_default="#17171c"),
         sa.Column("text_color", sa.String(7), nullable=False, server_default="#ececf0"),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False))
-    op.add_column("profile_appearances", sa.Column("avatar_gif_key", sa.String(128), nullable=True))\n    op.add_column("profile_appearances", sa.Column("banner_gif_key", sa.String(128), nullable=True))\n    op.create_table("server_word_filters",
+    op.add_column("profile_appearances", sa.Column("avatar_gif_key", sa.String(128), nullable=True))
+    op.add_column("profile_appearances", sa.Column("banner_gif_key", sa.String(128), nullable=True))
+    op.create_table("server_word_filters",
         sa.Column("id", uid, primary_key=True), sa.Column("server_id", uid, sa.ForeignKey("servers.id", ondelete="CASCADE"), nullable=False),
         sa.Column("word", sa.String(80), nullable=False), sa.Column("normalized_word", sa.String(80), nullable=False),
         sa.Column("created_by", uid, sa.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False),
@@ -75,5 +77,7 @@ def upgrade() -> None:
     op.create_index("ix_study_resources_author_user_id", "study_resources", ["author_user_id"])
 
 def downgrade() -> None:
-    op.drop_column("profile_appearances", "banner_gif_key")\n    op.drop_column("profile_appearances", "avatar_gif_key")\n    for name in ("study_resources", "server_word_filters", "profile_appearances", "cash_appointments", "subscriptions", "server_boosts", "class_messages", "class_delegates", "class_enrollments", "classrooms"):
+    op.drop_column("profile_appearances", "banner_gif_key")
+    op.drop_column("profile_appearances", "avatar_gif_key")
+    for name in ("study_resources", "server_word_filters", "profile_appearances", "cash_appointments", "subscriptions", "server_boosts", "class_messages", "class_delegates", "class_enrollments", "classrooms"):
         op.drop_table(name)
