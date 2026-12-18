@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from agora_api.auth import require_verified
 from agora_api.database import get_db
+from agora_api.features import ServerBoost
 from agora_api.models import (
     AppNotification, Attachment, DirectConversation, DirectMessage, FriendRequest, Message,
     ServerInvite, ServerMember, ServerPermission, User, UserProfile, VoiceRoom,
@@ -347,11 +348,25 @@ def send_dm(other_user_id: UUID, payload: MessageInput, user: User = VERIFIED, d
 def list_server_members(server_id: UUID, user: User = VERIFIED, db: Session = DB):
     member_role(server_id, user.id, db)
     rows = db.scalars(select(ServerMember).where(ServerMember.server_id == server_id)).all()
+    active_boosters = set(
+        db.scalars(
+            select(ServerBoost.user_id).where(
+                ServerBoost.server_id == server_id,
+                ServerBoost.active.is_(True),
+            )
+        ).all()
+    )
     result = []
     for row in rows:
         person = db.get(User, row.user_id)
         if person:
-            result.append({"id": str(person.id), "username": person.username, "handle": person.handle, "role": row.role})
+            result.append({
+                "id": str(person.id),
+                "username": person.username,
+                "handle": person.handle,
+                "role": row.role,
+                "server_roles": ["Booster"] if row.user_id in active_boosters else [],
+            })
     can_manage_roles = member_role(server_id, user.id, db) == "owner"
     return [{**item, "can_manage_roles": can_manage_roles} for item in result]
 

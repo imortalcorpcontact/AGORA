@@ -1,9 +1,11 @@
 # ruff: noqa: I001
 import base64
 from collections.abc import Generator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from io import BytesIO
 
 from cryptography.fernet import Fernet
+from PIL import Image
 from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy import create_engine, select
@@ -14,6 +16,13 @@ from agora_api.database import get_db
 from agora_api.main import app
 from agora_api.models import Base, PlatformRole, User
 from agora_api.settings import settings
+
+
+
+def valid_png_bytes() -> bytes:
+    output = BytesIO()
+    Image.new("RGB", (2, 2), color="white").save(output, format="PNG")
+    return output.getvalue()
 
 
 @pytest.fixture()
@@ -89,6 +98,13 @@ def test_registration_rejects_teacher_accounts_and_school_card_rejects_non_image
     )
     assert invalid_image.status_code == 415
 
+    fake_png = client.post(
+        "/api/v1/auth/school-card",
+        headers=headers,
+        files={"file": ("fake.png", b"\x89PNG\r\n\x1a\nnot-a-real-image", "image/png")},
+    )
+    assert fake_png.status_code == 415
+
 
 def test_pending_user_can_only_use_support(test_client) -> None:
     client, factory = test_client
@@ -98,7 +114,7 @@ def test_pending_user_can_only_use_support(test_client) -> None:
     card_upload = client.post(
         "/api/v1/auth/school-card",
         headers=headers,
-        files={"file": ("carte.png", b"\x89PNG\r\n\x1a\ncarte-test", "image/png")},
+        files={"file": ("carte.png", valid_png_bytes(), "image/png")},
     )
     assert card_upload.status_code == 201
     assert client.get("/api/v1/servers", headers=headers).status_code == 403
@@ -461,7 +477,7 @@ def test_email_verification_and_password_recovery(test_client, monkeypatch) -> N
     target_card = client.post(
         "/api/v1/auth/school-card",
         headers={"Authorization": f"Bearer {target_login.json()['access_token']}"},
-        files={"file": ("carte.png", bytes.fromhex("89504e470d0a1a0a") + b"carte-test", "image/png")},
+        files={"file": ("carte.png", valid_png_bytes(), "image/png")},
     )
     assert target_card.status_code == 201
 
@@ -518,6 +534,7 @@ def test_class_enrollment_and_admin_appointed_delegate(test_client) -> None:
     client, factory = test_client
     admin_token = create_account(client, factory, "classadmin@example.test", "class_admin")
     student_token = create_account(client, factory, "delegate@example.test", "delegate_student")
+    outsider_token = create_account(client, factory, "outsider@example.test", "class_outsider")
     with factory() as db:
         admin_user = db.scalar(select(User).where(User.email == "classadmin@example.test"))
         assert admin_user is not None
@@ -529,6 +546,15 @@ def test_class_enrollment_and_admin_appointed_delegate(test_client) -> None:
     })
     assert created.status_code == 201
     classroom_id = created.json()["id"]
+    denied_create = client.post("/api/v1/features/admin/classes", headers={"Authorization": f"Bearer {student_token}"}, json={
+        "school_year": "2026-2027", "grade": "3e", "section": 3,
+    })
+    assert denied_create.status_code == 403
+    denied_messages = client.get(
+        f"/api/v1/features/classes/{classroom_id}/messages",
+        headers={"Authorization": f"Bearer {outsider_token}"},
+    )
+    assert denied_messages.status_code == 403
     enrolled = client.post("/api/v1/features/classes/me", headers={"Authorization": f"Bearer {student_token}"}, json={"classroom_id": classroom_id})
     assert enrolled.status_code == 201
 
@@ -540,6 +566,12 @@ def test_class_enrollment_and_admin_appointed_delegate(test_client) -> None:
     appointed = client.post(f"/api/v1/features/admin/classes/{classroom_id}/delegates",
         headers={"Authorization": f"Bearer {admin_token}"}, json={"user_id": student_id})
     assert appointed.status_code == 201
+    denied_appointment = client.post(
+        f"/api/v1/features/admin/classes/{classroom_id}/delegates",
+        headers={"Authorization": f"Bearer {student_token}"},
+        json={"user_id": student_id},
+    )
+    assert denied_appointment.status_code == 403
     mine = client.get("/api/v1/features/classes/me", headers={"Authorization": f"Bearer {student_token}"})
     assert mine.json()["is_delegate"] is True
 
@@ -558,6 +590,9 @@ def test_boost_and_server_word_filter_are_enforced(test_client) -> None:
     assert boost.status_code == 201
     assert boost.json()["server_role"] == "Booster"
     assert client.get(f"/api/v1/features/servers/{server_id}/boosts", headers=headers).json()["count"] == 1
+    members = client.get(f"/api/v1/servers/{server_id}/members", headers=headers)
+    assert members.status_code == 200
+    assert members.json()[0]["server_roles"] == ["Booster"]
 
     added = client.post(f"/api/v1/features/servers/{server_id}/word-filters", headers=headers, json={"word": "spamword"})
     assert added.status_code == 201
@@ -582,9 +617,29 @@ def test_cash_appointment_only_activates_premium_after_staff_confirms_payment(te
     assert client.get("/api/v1/features/premium/me", headers=headers).json()["active"] is False
 
     admin_headers = {"Authorization": f"Bearer {admin_token}"}
+    # Staff must not bypass the confirmation step by marking a fresh request paid.
+    skipped_confirmation = client.patch(
+        f"/api/v1/features/admin/premium/appointments/{appointment_id}",
+        headers=admin_headers,
+        json={"status": "completed", "payment_received": True, "staff_note": "Tentative de saut d'étape."},
+    )
+    assert skipped_confirmation.status_code == 409
+    assert client.get("/api/v1/features/premium/me", headers=headers).json()["active"] is False
+
+    missing_slot = client.patch(
+        f"/api/v1/features/admin/premium/appointments/{appointment_id}",
+        headers=admin_headers,
+        json={"status": "confirmed", "payment_received": False, "staff_note": ""},
+    )
+    assert missing_slot.status_code == 422
+
+    confirmed_for = (datetime.now(UTC) + timedelta(days=2)).replace(microsecond=0)
     confirmed = client.patch(f"/api/v1/features/admin/premium/appointments/{appointment_id}", headers=admin_headers,
-        json={"status": "confirmed", "payment_received": False, "staff_note": ""})
+        json={"status": "confirmed", "confirmed_for": confirmed_for.isoformat(), "payment_received": False, "staff_note": ""})
     assert confirmed.status_code == 200
+    assert confirmed.json()["confirmed_for"] is not None
+    student_appointments = client.get("/api/v1/features/premium/appointments", headers=headers)
+    assert student_appointments.json()[0]["confirmed_for"] is not None
     assert client.get("/api/v1/features/premium/me", headers=headers).json()["active"] is False
 
     completed = client.patch(f"/api/v1/features/admin/premium/appointments/{appointment_id}", headers=admin_headers,
@@ -624,3 +679,17 @@ def test_registration_automatically_enrolls_student_in_selected_class(test_clien
     mine = client.get("/api/v1/features/classes/me", headers={"Authorization": f"Bearer {login.json()['access_token']}"})
     assert mine.status_code == 200
     assert mine.json()["classroom"]["name"] == "2nde 1"
+
+
+def test_login_rate_limit_blocks_repeated_attempts(test_client) -> None:
+    client, _factory = test_client
+    responses = [
+        client.post(
+            "/api/v1/auth/login",
+            json={"email": "target@example.test", "password": "Wrong-Password-123"},
+        )
+        for _ in range(9)
+    ]
+    assert all(response.status_code == 401 for response in responses[:8])
+    assert responses[8].status_code == 429
+    assert int(responses[8].headers["retry-after"]) > 0

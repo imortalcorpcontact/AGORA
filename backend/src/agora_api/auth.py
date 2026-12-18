@@ -5,9 +5,11 @@ import hmac
 import os
 import secrets
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile
+from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -22,6 +24,7 @@ from agora_api.models import (
     UserSanction,
     UserSession,
 )
+from agora_api.rate_limit import client_ip, enforce_rate_limit
 from agora_api.settings import settings
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -123,7 +126,8 @@ def require_staff(user: User, db: Session) -> set[str]:
 
 
 @router.post("/register", status_code=201)
-def register(payload: RegisterInput, db: Session = DB) -> dict[str, str]:
+def register(payload: RegisterInput, request: Request, db: Session = DB) -> dict[str, str]:
+    enforce_rate_limit(db, "register-ip", client_ip(request), limit=6, window_seconds=3600)
     if payload.account_type != "student":
         raise HTTPException(status_code=422, detail="AGORA est réservée aux élèves et étudiants.")
     email = payload.email.strip().lower()
@@ -163,10 +167,13 @@ def _school_card_image_type(data: bytes) -> str | None:
 
 @router.post("/school-card", status_code=201)
 async def upload_school_card(
+    request: Request,
     file: UploadFile = SCHOOL_CARD_UPLOAD,
     user: User = CURRENT_USER_DEPENDENCY,
     db: Session = DB,
 ) -> dict[str, object]:
+    enforce_rate_limit(db, "school-card-user", str(user.id), limit=5, window_seconds=3600)
+    enforce_rate_limit(db, "school-card-ip", client_ip(request), limit=20, window_seconds=3600)
     if user.account_type != "student":
         raise HTTPException(status_code=403, detail="Seuls les comptes élèves peuvent envoyer une carte scolaire.")
     if user.verification_status != "pending":
@@ -178,6 +185,16 @@ async def upload_school_card(
     mime_type = _school_card_image_type(data)
     if mime_type is None:
         raise HTTPException(status_code=415, detail="Format refusé : utilise une image JPEG, PNG ou WebP.")
+    try:
+        with Image.open(BytesIO(data)) as image:
+            expected_format = {"image/png": "PNG", "image/jpeg": "JPEG", "image/webp": "WEBP"}[mime_type]
+            if image.format != expected_format or image.width < 1 or image.height < 1:
+                raise ValueError("Format d'image incohérent.")
+            if image.width * image.height > 20_000_000:
+                raise ValueError("Image trop volumineuse en pixels.")
+            image.verify()
+    except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError) as exc:
+        raise HTTPException(status_code=415, detail="Le fichier envoyé n'est pas une image valide.") from exc
     root = settings.school_card_dir.resolve()
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(root, 0o700)
@@ -219,8 +236,11 @@ async def upload_school_card(
 
 
 @router.post("/login")
-def login(payload: LoginInput, db: Session = DB) -> dict[str, str]:
-    user = db.scalar(select(User).where(User.email == payload.email.strip().lower()))
+def login(payload: LoginInput, request: Request, db: Session = DB) -> dict[str, str]:
+    email = payload.email.strip().lower()
+    enforce_rate_limit(db, "login-email", email, limit=8, window_seconds=900)
+    enforce_rate_limit(db, "login-ip", client_ip(request), limit=30, window_seconds=900)
+    user = db.scalar(select(User).where(User.email == email))
     if user is None or not _verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Identifiants incorrects.")
     if user.account_type != "student":
