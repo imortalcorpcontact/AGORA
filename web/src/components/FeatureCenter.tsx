@@ -12,7 +12,7 @@ type Appointment={id:string;status:string;payment_status:string;preferred_at:str
 type Resource={id:string;title:string;subject:string;grade:string;description:string;url:string};
 export function FeatureCenter({token,roles}:{token:string;roles:string[]}){
   const admin=roles.some(r=>r==="admin"||r==="founder");
-  const [classes,setClasses]=useState<Classroom[]>([]);const [mine,setMine]=useState<{classroom:Classroom|null;is_delegate:boolean}>({classroom:null,is_delegate:false});
+  const [classes,setClasses]=useState<Classroom[]>([]);const [mine,setMine]=useState<{classroom:Classroom|null;is_delegate:boolean;server_id?:string|null}>({classroom:null,is_delegate:false,server_id:null});
   const [selected,setSelected]=useState("");const [members,setMembers]=useState<{id:string;username:string;handle:string;delegate:boolean}[]>([]);
   const [appointments,setAppointments]=useState<Appointment[]>([]);const [adminAppointments,setAdminAppointments]=useState<Appointment[]>([]);
   const [resources,setResources]=useState<Resource[]>([]);const [premium,setPremium]=useState<{active:boolean;subscription:{status:string;plan:string}|null}>({active:false,subscription:null});
