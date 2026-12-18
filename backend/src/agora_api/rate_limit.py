@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 from ipaddress import ip_address
 
 from fastapi import HTTPException, Request
-from sqlalchemy import case
+from sqlalchemy import case, delete
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
@@ -63,6 +63,12 @@ def enforce_rate_limit(
         },
     ).returning(SecurityRateLimit.hits)
     hits = db.execute(statement).scalar_one()
+    if hits == 1:
+        db.execute(
+            delete(SecurityRateLimit).where(
+                SecurityRateLimit.window_started_at < now - timedelta(days=1)
+            )
+        )
     db.commit()
     if hits > limit:
         row = db.get(SecurityRateLimit, key)
