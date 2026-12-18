@@ -3,8 +3,11 @@ import { FormEvent, useEffect, useState } from "react";
 const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
 async function api<T>(path:string, token:string, init?:RequestInit):Promise<T>{
   const response=await fetch(`${API}/api/v1/features${path}`,{...init,headers:{...(init?.body instanceof FormData?{}:{"Content-Type":"application/json"}),Authorization:`Bearer ${token}`,...init?.headers}});
-  const body=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(body.detail??"Action impossible.");
+  const body=await response.json().catch(async()=>({raw:await response.clone().text().catch(()=>"Réponse illisible")}));
+  if(!response.ok){
+    const detail=typeof body.detail==="string"?body.detail:typeof body.message==="string"?body.message:typeof body.raw==="string"&&body.raw?body.raw.slice(0,500):"Aucun détail fourni par le serveur.";
+    throw new Error(`Erreur API ${response.status} sur ${path} : ${detail}`);
+  }
   return body as T;
 }
 type Classroom={id:string;name:string;grade:string;section:number;school_year:string;establishment:string;server_id?:string|null};
