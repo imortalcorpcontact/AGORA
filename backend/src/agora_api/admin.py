@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
-from datetime import UTC, datetime
 
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -10,8 +11,8 @@ from sqlalchemy.orm import Session
 
 from agora_api.auth import current_user, require_staff
 from agora_api.database import get_db
-from agora_api.models import PlatformRole, SchoolCardEvidence, Server, User
 from agora_api.features import ServerBoost, Subscription
+from agora_api.models import PlatformRole, SchoolCardEvidence, Server, User
 from agora_api.settings import settings
 
 router = APIRouter(prefix="/admin", tags=["administration"])
