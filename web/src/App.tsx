@@ -38,6 +38,23 @@ export default function App() {
   const [token, setToken] = useState(() => sessionStorage.getItem("agora-token") ?? "");
   const [theme, setTheme] = useState<"dark" | "light">(() => (localStorage.getItem("agora-theme") as "dark" | "light") || "dark");
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem("agora-theme", theme); }, [theme]);
+  useEffect(() => {
+    if (!token || user?.verification_status !== "verified") {
+      document.documentElement.style.removeProperty("--agora-profile-accent");
+      document.documentElement.style.removeProperty("--agora-profile-background");
+      document.documentElement.style.removeProperty("--agora-profile-text");
+      return;
+    }
+    let active = true;
+    void request<{accent_color:string;background_color:string;text_color:string}>("/features/profile/appearance", token)
+      .then(value => {
+        if (!active) return;
+        document.documentElement.style.setProperty("--agora-profile-accent", value.accent_color);
+        document.documentElement.style.setProperty("--agora-profile-background", value.background_color);
+        document.documentElement.style.setProperty("--agora-profile-text", value.text_color);
+      }).catch(() => undefined);
+    return () => { active = false; };
+  }, [token, user?.verification_status]);
   const [user, setUser] = useState<User | null>(null);
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
