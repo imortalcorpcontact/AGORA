@@ -1,19 +1,650 @@
-const sections = [
- { title: "Scolaire", items: ["Mathématiques","Français","Histoire-Géographie","Anglais","Espagnol","Allemand","Physique-Chimie","SVT","Technologie","Informatique","Arts plastiques","Musique","EPS","Philosophie","SES","Autres matières"] },
- { title: "Études supérieures", items: ["Droit","Médecine et santé","Informatique","Ingénierie","Commerce et gestion","Économie","Sciences","Lettres et langues","Arts et design","Architecture","Sciences humaines","BTS et BUT","Classes préparatoires","Autres formations"] },
- { title: "Communautés", items: ["Gaming","Art et création","Clubs et associations","Communauté","Projets","Technologie","Autres"] }
-];
+import { FormEvent, useEffect, useState } from "react";
+import { ModerationQueue } from "./components/ModerationQueue";
+import { StaffPanel } from "./components/StaffPanel";
+import { ReportMessageDialog } from "./components/ReportMessageDialog";
+import { SupportInbox } from "./components/SupportInbox";
+import { VerificationQueue } from "./components/VerificationQueue";
+import { ProfileFriends, ServerFeatures, RealtimeNotifications, AccountSecurity } from "./components/CommunityFeatures";
+import { FeatureCenter, ServerBoostControls } from "./components/FeatureCenter";
+
+const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
+type User = { id: string; email: string; username: string; handle: string; account_type: string; verification_status: string; platform_roles: string[] };
+type Server = { id: string; name: string; description: string; visibility: string; category?: string; subcategory?: string; tags?: string[]; creator?: string; creator_handle?: string };
+type Message = { id: string; author_id: string; content: string; created_at: string; attachments?: {id:string;filename:string;url:string}[] };
+type Channel = { id:string; name:string; type:"text"|"voice" };
+type Category = { slug: string; name: string; subcategories: string[] };
+
+async function downloadProtectedFile(token:string,url:string,filename:string) {
+  const response=await fetch(`${API}${url}`,{headers:{Authorization:`Bearer ${token}`}});
+  if(!response.ok) throw new Error("Téléchargement refusé.");
+  const objectUrl=URL.createObjectURL(await response.blob());
+  const anchor=document.createElement("a");anchor.href=objectUrl;anchor.download=filename;anchor.click();setTimeout(()=>URL.revokeObjectURL(objectUrl),1000);
+}
+
+async function request<T>(path: string, token?: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API}/api/v1${path}`, {
+    ...init,
+    headers: {
+      ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...init?.headers,
+    },
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.detail ?? "Une erreur est survenue.");
+  return result as T;
+}
+
 export default function App() {
- return <main className="shell">
-  <aside className="rail"><div className="brand-mark">A</div><nav>
-   {["Annuaire","Mes serveurs","Messages privés","Amis","Profil","Paramètres","Suggestions"].map((x,i)=><a className={i===0?"active":""} href="#annuaire" key={x}>{x}</a>)}
-  </nav><small>AGORA · PRÉVERSION</small></aside>
-  <section className="content" id="annuaire">
-   <header><span>ESPACE COMMUNAUTAIRE</span><span className="status">● Prototype d'interface</span></header>
-   <div className="intro"><p>DÉCOUVRIR</p><h1>L'annuaire</h1><label>Des espaces pour apprendre, créer et échanger.</label></div>
-   <div className="search"><label htmlFor="search">Rechercher un serveur</label><input id="search" placeholder="Nom, matière ou centre d'intérêt…" /><small>La recherche sera connectée à l'API dans une prochaine étape.</small></div>
-   <div className="grid">{sections.map(s=><article key={s.title}><div className="cathead"><h2>{s.title}</h2><small>{String(s.items.length).padStart(2,"0")}</small></div><ul>{s.items.map(item=><li key={item}><a href="#annuaire">{item}<b>↗</b></a></li>)}</ul></article>)}</div>
-   <footer><span>AGORA — Un lycée. Une communauté.</span><span>AGORA n'est pas affiliée à la Croix-Rouge de Brest et ne représente pas cet organisme.</span></footer>
-  </section>
- </main>;
+  const [token, setToken] = useState(() => sessionStorage.getItem("agora-token") ?? "");
+  const [theme, setTheme] = useState<"dark" | "light">(() => (localStorage.getItem("agora-theme") as "dark" | "light") || "dark");
+  useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem("agora-theme", theme); }, [theme]);
+  const [user, setUser] = useState<User | null>(null);
+  useEffect(() => {
+    if (!token || user?.verification_status !== "verified") {
+      document.documentElement.style.removeProperty("--agora-profile-accent");
+      document.documentElement.style.removeProperty("--agora-profile-background");
+      document.documentElement.style.removeProperty("--agora-profile-text");
+      return;
+    }
+    let active = true;
+    void request<{accent_color:string;background_color:string;text_color:string}>("/features/profile/appearance", token)
+      .then(value => {
+        if (!active) return;
+        document.documentElement.style.setProperty("--agora-profile-accent", value.accent_color);
+        document.documentElement.style.setProperty("--agora-profile-background", value.background_color);
+        document.documentElement.style.setProperty("--agora-profile-text", value.text_color);
+      }).catch(() => undefined);
+    return () => { active = false; };
+  }, [token, user?.verification_status]);
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [challengeToken, setChallengeToken] = useState("");
+  const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [recoveryToken, setRecoveryToken] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [username, setUsername] = useState("");
+  const [handle, setHandle] = useState("");
+  const [schoolCardFile, setSchoolCardFile] = useState<File | null>(null);
+  const [registrationClasses, setRegistrationClasses] = useState<{id:string;name:string;school_year:string}[]>([]);
+  const [registrationClassId, setRegistrationClassId] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [servers, setServers] = useState<Server[]>([]);
+  const [selectedServer, setSelectedServer] = useState("");
+  const [channels, setChannels] = useState<Channel[]>([]);
+  const [selectedChannel, setSelectedChannel] = useState("");
+  const [newChannelName, setNewChannelName] = useState("");
+  const [newChannelType, setNewChannelType] = useState<"text"|"voice">("text");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [messageText, setMessageText] = useState("");
+  const [messageFile, setMessageFile] = useState<File | null>(null);
+  const [newServerName, setNewServerName] = useState("");
+  const [newServerDescription, setNewServerDescription] = useState("");
+  const [newServerCategory, setNewServerCategory] = useState("Scolaire");
+  const [newServerSubcategory, setNewServerSubcategory] = useState("Mathématiques");
+  const [newServerTags, setNewServerTags] = useState("");
+  const [directoryQuery, setDirectoryQuery] = useState("");
+  const [directoryCategory, setDirectoryCategory] = useState("");
+  const [directorySubcategory, setDirectorySubcategory] = useState("");
+  const [directoryServers, setDirectoryServers] = useState<Server[]>([]);
+  const [reportMessage, setReportMessage] = useState<string | null>(null);
+  const [page, setPageState] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification" | "profile" | "friends" | "messages" | "settings" | "features" | "staff">("directory");
+  const setPage = (next: typeof page) => {
+    setPageState(next);
+    const paths: Record<typeof page, string> = { directory: "/directory", servers: selectedServer ? `/servers/${selectedServer}` : "/servers", moderation: "/moderation", suggestions: "/suggestions", support: "/support", verification: "/verification", profile: "/profile", friends: "/friends", messages: "/messages", settings: "/settings", features: "/features", staff: "/staff" };
+    if (window.location.pathname !== paths[next]) window.history.pushState({ agora: true }, "", paths[next]);
+  };
+  const [, setRouteRevision] = useState(0);
+  const openConversation = (personId: string, from: "friends" | "messages") => {
+    // A full navigation guarantees that the conversation route is mounted independently
+    // of the current application shell and that ProfileFriends reads the route on startup.
+    window.location.assign(`/${from}/${encodeURIComponent(personId)}`);
+  };
+  const [supportMessages, setSupportMessages] = useState<{ id: string; sender_user_id: string; body: string; created_at: string }[]>([]);
+  const [supportText, setSupportText] = useState("");
+  const [suggestions, setSuggestions] = useState<{ id: string; title: string; category: string; description: string; status: string; votes: number; staff_response: string }[]>([]);
+  const [suggestionTitle, setSuggestionTitle] = useState("");
+  const [suggestionCategory, setSuggestionCategory] = useState("feature");
+  const [suggestionDescription, setSuggestionDescription] = useState("");
+  const [suggestionStatuses, setSuggestionStatuses] = useState<Record<string, string>>({});
+  const [suggestionResponses, setSuggestionResponses] = useState<Record<string, string>>({});
+
+  async function loadWorkspace(activeToken: string) {
+    const profile = await request<User>("/auth/me", activeToken);
+    setUser(profile);
+    if (profile.verification_status === "verified") {
+      const [directory, ownServers] = await Promise.all([
+        request<{ categories: Category[] }>("/directory/categories"),
+        request<Server[]>("/servers", activeToken),
+      ]);
+      setCategories(directory.categories);
+      setServers(ownServers);
+      const routeParts = window.location.pathname.split("/").filter(Boolean);
+      const route = routeParts[0] ?? "directory";
+      const routeServer = route === "servers" ? routeParts[1] ?? "" : "";
+      if (routeServer && ownServers.some((item) => item.id === routeServer)) {
+        setSelectedServer(routeServer);
+        setPageState("servers");
+        if (routeParts[3]) setSelectedChannel(routeParts[3]);
+      } else if (route === "servers") {
+        setSelectedServer("");
+        setSelectedChannel("");
+        setPageState("servers");
+      } else if (["directory", "search", "moderation", "suggestions", "support", "verification", "profile", "friends", "messages", "settings", "features", "staff"].includes(route)) {
+        setPageState(route === "search" ? "directory" : route as typeof page);
+        if (route === "search") setDirectoryQuery(new URLSearchParams(window.location.search).get("q") ?? "");
+      } else {
+        setPageState("directory");
+        window.history.replaceState({ agora: true }, "", "/directory");
+      }
+    }
+  }
+
+  useEffect(() => {
+    const restoreRoute = () => {
+      const parts = window.location.pathname.split("/").filter(Boolean);
+      const known = ["directory","servers","moderation","suggestions","support","verification","profile","friends","messages","settings","features","staff"];
+      const route = parts[0] ?? "directory";
+      if (route === "search") {
+        setPageState("directory");
+        setDirectoryQuery(new URLSearchParams(window.location.search).get("q") ?? "");
+      } else if (known.includes(route)) setPageState(route as typeof page);
+      if (route === "servers") { setSelectedServer(parts[1] ? decodeURIComponent(parts[1]) : ""); setSelectedChannel(parts[3] ? decodeURIComponent(parts[3]) : ""); }
+    };
+    window.addEventListener("popstate", restoreRoute);
+    restoreRoute();
+    return () => window.removeEventListener("popstate", restoreRoute);
+  }, []);
+  useEffect(() => {
+    if (mode === "register") {
+      void request<{id:string;name:string;school_year:string}[]>("/features/public/classes").then(items => setRegistrationClasses(items)).catch(() => setRegistrationClasses([]));
+    }
+  }, [mode]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const actionToken = params.get("token");
+    if (window.location.pathname === "/verify-email" && actionToken) {
+      void request("/auth/verify-email", undefined, {
+        method: "POST", body: JSON.stringify({ token: actionToken }),
+      }).then(() => setNotice("Adresse e-mail vérifiée. L'équipe AGORA pourra ensuite valider ton compte."))
+        .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Lien invalide."));
+      window.history.replaceState({}, "", "/");
+    } else if (window.location.pathname === "/reset-password" && actionToken) {
+      setRecoveryToken(actionToken);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (token) {
+      const inviteParts = window.location.pathname.split("/");
+      const inviteCode = inviteParts.length === 3 && inviteParts[1] === "invite" ? inviteParts[2] : "";
+      if (inviteCode) {
+        void request<{server_id:string}>("/invites/" + inviteCode + "/accept", token, {method:"POST"})
+          .then(async result => { window.history.replaceState({}, "", "/"); await loadWorkspace(token); setSelectedServer(result.server_id); setPage("servers"); })
+          .catch((cause:unknown)=>setError(cause instanceof Error?cause.message:"Invitation invalide."));
+      } else {
+        void loadWorkspace(token).catch((cause: unknown) => {
+        sessionStorage.removeItem("agora-token");
+        setToken("");
+        setError(cause instanceof Error ? cause.message : "Session invalide.");
+        });
+      }
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (token && user?.verification_status !== "verified") {
+      void request<typeof supportMessages>("/support/messages", token).then(setSupportMessages)
+        .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Assistance indisponible."));
+    }
+  }, [token, user]);
+
+  useEffect(() => {
+    if (token && page === "suggestions" && user?.verification_status === "verified") {
+      void request<typeof suggestions>("/suggestions", token).then(setSuggestions)
+        .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Chargement impossible."));
+    }
+  }, [token, page, user]);
+
+  useEffect(() => {
+    if (token && selectedServer && user?.verification_status === "verified") {
+      void request<Channel[]>(`/servers/${selectedServer}/channels`, token)
+        .then(items => {
+          setChannels(items);
+          setSelectedChannel(current => items.some(item => item.id === current) ? current : (items.find(item => item.type === "text")?.id ?? ""));
+        })
+        .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Chargement des salons impossible."));
+    } else { setChannels([]); setSelectedChannel(""); }
+  }, [token, selectedServer, user]);
+
+  useEffect(() => {
+    const channel = channels.find(item => item.id === selectedChannel);
+    if (!token || !selectedServer || !channel || channel.type !== "text") { setMessages([]); return; }
+    void request<Message[]>(`/servers/${selectedServer}/channels/${selectedChannel}/messages`, token)
+      .then(setMessages)
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Chargement des messages impossible."));
+  }, [token, selectedServer, selectedChannel, channels]);
+
+  useEffect(() => {
+    if (token && page === "directory") {
+      const params = new URLSearchParams();
+      if (directoryQuery.trim()) params.set("q", directoryQuery.trim());
+      if (directoryCategory) params.set("category", directoryCategory);
+      if (directorySubcategory) params.set("subcategory", directorySubcategory);
+      void request<Server[]>("/directory/servers?" + params.toString(), token).then(setDirectoryServers)
+        .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Annuaire indisponible."));
+    }
+  }, [token, page, directoryQuery, directoryCategory, directorySubcategory]);
+  async function authenticate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    try {
+      if (mode === "register") {
+        if (!schoolCardFile) {
+          throw new Error("Ajoute une photo de ta carte scolaire pour continuer.");
+        }
+        if (schoolCardFile.size > 5 * 1024 * 1024) {
+          throw new Error("La photo doit peser 5 Mo maximum.");
+        }
+
+        await request("/auth/register", undefined, {
+          method: "POST",
+          body: JSON.stringify({
+            email,
+            username,
+            handle,
+            account_type: "student",
+            classroom_id: registrationClassId || null,
+            password,
+          }),
+        });
+
+        const loginResult = await request<{ access_token: string }>("/auth/login", undefined, {
+          method: "POST",
+          body: JSON.stringify({ email, password }),
+        });
+        if (!loginResult.access_token) {
+          throw new Error("Compte créé. Connecte-toi pour envoyer ta carte scolaire.");
+        }
+
+        sessionStorage.setItem("agora-token", loginResult.access_token);
+        setToken(loginResult.access_token);
+
+        const formData = new FormData();
+        formData.append("file", schoolCardFile);
+        await request("/auth/school-card", loginResult.access_token, {
+          method: "POST",
+          body: formData,
+        });
+
+        setSchoolCardFile(null);
+        setNotice("Compte créé ! Vérifie ton e-mail ; l'équipe AGORA examinera ensuite ta carte scolaire.");
+        return;
+      }
+      if (challengeToken) {
+        const result = await request<{ access_token: string }>("/auth/2fa/login", undefined, {
+          method: "POST", body: JSON.stringify({ challenge_token: challengeToken, code: twoFactorCode }),
+        });
+        sessionStorage.setItem("agora-token", result.access_token);
+        setToken(result.access_token);
+        setChallengeToken("");
+        return;
+      }
+      const result = await request<{ access_token?: string; requires_2fa?: string; challenge_token?: string }>("/auth/login", undefined, {
+        method: "POST", body: JSON.stringify({ email, password }),
+      });
+      if (result.requires_2fa && result.challenge_token) { setChallengeToken(result.challenge_token); setNotice("Saisis le code de ton application d'authentification."); return; }
+      if (!result.access_token) throw new Error("Réponse de connexion invalide.");
+      sessionStorage.setItem("agora-token", result.access_token);
+      setToken(result.access_token);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Connexion impossible.");
+    }
+  }
+
+  async function logout() {
+    try { await request("/auth/logout", token, { method: "POST" }); } catch { /* local logout still clears the session */ }
+    sessionStorage.removeItem("agora-token");
+    sessionStorage.removeItem("agora-last-server");
+    setToken("");
+    setUser(null);
+    setServers([]);
+    setSelectedServer("");
+    setMessages([]);
+  }
+
+  async function createServer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    try {
+      const created = await request<Server>("/servers", token, {
+        method: "POST",
+        body: JSON.stringify({ name: newServerName, description: newServerDescription, visibility: "public", category: newServerCategory, subcategory: newServerSubcategory, tags: newServerTags.split(",").map(tag => tag.trim()).filter(Boolean) }),
+      });
+      setServers((current) => [created, ...current]);
+      setNewServerName("");
+      setNewServerDescription("");
+      setNewServerTags("");
+      setSelectedServer(created.id);
+      setSelectedChannel("");
+      window.history.pushState({ agora: true }, "", `/servers/${created.id}`);
+      sessionStorage.setItem("agora-last-server", created.id);
+      setPage("servers");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Création impossible."); }
+  }
+
+  async function openServer(server: Server) {
+    setError("");
+    try {
+      if (server.visibility !== "private") {
+        const joined = await request<{ joined: boolean; request_pending?: boolean }>(`/servers/${server.id}/join`, token, { method: "POST" });
+        if (joined.request_pending) {
+          setNotice("Ta demande d'accès a été envoyée au propriétaire du serveur.");
+          return;
+        }
+      }
+      setSelectedServer(server.id);
+      setSelectedChannel("");
+      window.history.pushState({ agora: true }, "", `/servers/${server.id}`);
+      sessionStorage.setItem("agora-last-server", server.id);
+      setPage("servers");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Accès impossible."); }
+  }
+
+  async function sendMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedServer || (!messageText.trim() && !messageFile)) return;
+    setError("");
+    try {
+      const channel = channels.find(item => item.id === selectedChannel);
+      if (!channel || channel.type !== "text") throw new Error("Sélectionne un salon textuel.");
+      const sent = await request<{id:string}>(`/servers/${selectedServer}/channels/${selectedChannel}/messages`, token, {
+        method: "POST", body: JSON.stringify({ content: messageText || (messageFile ? "Pièce jointe" : "") }),
+      });
+      if (messageFile) {
+        const form = new FormData(); form.append("file", messageFile);
+        await request(`/files?server_id=${selectedServer}&message_id=${sent.id}`, token, {method:"POST", body:form});
+      }
+      setMessageText(""); setMessageFile(null);
+      setMessages(await request<Message[]>(`/servers/${selectedServer}/channels/${selectedChannel}/messages`, token));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Envoi impossible."); }
+  }
+
+  async function createSuggestion(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      await request("/suggestions", token, { method: "POST", body: JSON.stringify({
+        title: suggestionTitle, category: suggestionCategory, description: suggestionDescription,
+      }) });
+      setSuggestionTitle("");
+      setSuggestionDescription("");
+      setSuggestions(await request<typeof suggestions>("/suggestions", token));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Envoi impossible."); }
+  }
+
+  async function voteSuggestion(id: string) {
+    try {
+      await request(`/suggestions/${id}/vote`, token, { method: "POST" });
+      setSuggestions(await request<typeof suggestions>("/suggestions", token));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Vote impossible."); }
+  }
+
+  async function updateSuggestion(id: string, currentStatus: string, currentResponse: string) {
+    try {
+      await request(`/suggestions/${id}`, token, {
+        method: "PATCH",
+        body: JSON.stringify({
+          status: suggestionStatuses[id] ?? currentStatus,
+          staff_response: suggestionResponses[id] ?? currentResponse,
+        }),
+      });
+      setSuggestions(await request<typeof suggestions>("/suggestions", token));
+      setNotice("Suggestion mise à jour.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Mise à jour impossible."); }
+  }
+
+  if (!token || !user) {
+    if (recoveryToken) {
+      return <main className="auth-shell"><section className="auth-panel"><div className="brand-mark">A</div><h1>Nouveau mot de passe</h1>
+        <form className="auth-form" onSubmit={async event => {
+          event.preventDefault();
+          try {
+            await request("/auth/password-reset/confirm", undefined, {method:"POST", body:JSON.stringify({token:recoveryToken,password:newPassword})});
+            setRecoveryToken(""); setNewPassword(""); setNotice("Mot de passe modifié. Tu peux te connecter.");
+            window.history.replaceState({}, "", "/");
+          } catch (cause) { setError(cause instanceof Error ? cause.message : "Réinitialisation impossible."); }
+        }}>
+          <label>Nouveau mot de passe</label><input type="password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} minLength={12} maxLength={128} required/>
+          <button type="submit">Modifier le mot de passe</button>
+        </form>
+        {error && <p className="form-error">{error}</p>}
+      </section></main>;
+    }
+    return <main className="auth-shell">
+      <section className="auth-panel">
+        <div className="brand-mark">A</div>
+        <p className="eyebrow">AGORA · ESPACE COMMUNAUTAIRE</p>
+        <h1>{mode === "login" ? "Se connecter" : "Créer un compte"}</h1>
+        <p className="muted">Un espace pour apprendre, créer et échanger.</p>
+        <form onSubmit={authenticate} className="auth-form">
+          {mode === "register" && <>
+            <label htmlFor="username">Nom affiché</label>
+            <input id="username" value={username} onChange={(e) => setUsername(e.target.value)} required minLength={2} maxLength={40} />
+            <label htmlFor="handle">Identifiant unique</label>
+            <input id="handle" value={handle} onChange={(e) => setHandle(e.target.value)} required minLength={3} maxLength={32} pattern="[A-Za-z0-9_]+" />
+            <p className="muted">AGORA est réservée aux élèves et étudiants.</p>
+            <label htmlFor="registration-class">Ta classe</label>
+            <select id="registration-class" value={registrationClassId} onChange={e=>setRegistrationClassId(e.target.value)} required><option value="">Choisir ta classe</option>{registrationClasses.map(item=><option key={item.id} value={item.id}>{item.name} · {item.school_year}</option>)}</select>
+            <label htmlFor="school-card">Photo de ta carte scolaire</label>
+            <input
+              id="school-card"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(event) => setSchoolCardFile(event.target.files?.[0] ?? null)}
+              required
+            />
+            <small>JPEG, PNG ou WebP · 5 Mo maximum. Masque les informations inutiles avant l'envoi.</small>
+          </>}
+          <label htmlFor="email">Adresse e-mail</label>
+          <input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <label htmlFor="password">Mot de passe</label>
+          <input id="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={mode === "register" ? 12 : 1} />
+          {challengeToken && <><label htmlFor="two-factor-code">Code de double authentification</label><input id="two-factor-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={twoFactorCode} onChange={e=>setTwoFactorCode(e.target.value)} required /></>}
+          {error && <p className="form-error" role="alert">{error}</p>}
+          {notice && <p className="success-note" role="status">{notice}</p>}
+          <button type="submit">{mode === "login" ? "Connexion" : "Créer mon compte"}</button>
+        </form>
+        {mode === "login" && <button className="text-button" onClick={async()=>{try{await request("/auth/password-reset/request",undefined,{method:"POST",body:JSON.stringify({email})});setNotice("Si cette adresse existe, un e-mail de réinitialisation sera envoyé.");}catch(cause){setError(cause instanceof Error?cause.message:"Demande impossible.");}}}>Mot de passe oublié ?</button>}
+      <button className="text-button" onClick={() => { setMode(mode === "login" ? "register" : "login"); setChallengeToken(""); setError(""); setNotice(""); }}>
+          {mode === "login" ? "Créer un compte" : "J'ai déjà un compte"}
+        </button>
+        <small>Les comptes doivent être vérifiés avant de rejoindre la communauté.</small>
+      </section>
+    </main>;
+  }
+
+  async function sendSupportMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supportText.trim()) return;
+    try {
+      await request("/support/messages", token, { method: "POST", body: JSON.stringify({ body: supportText }) });
+      setSupportText("");
+      setSupportMessages(await request<typeof supportMessages>("/support/messages", token));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Envoi impossible."); }
+  }
+
+  async function submitSchoolCard(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!schoolCardFile) {
+      setError("Sélectionne une photo de ta carte scolaire.");
+      return;
+    }
+    if (schoolCardFile.size > 5 * 1024 * 1024) {
+      setError("La photo doit peser 5 Mo maximum.");
+      return;
+    }
+
+    setError("");
+    setNotice("");
+    const formData = new FormData();
+    formData.append("file", schoolCardFile);
+    try {
+      await request("/auth/school-card", token, {
+        method: "POST",
+        body: formData,
+      });
+      setSchoolCardFile(null);
+      setNotice("Carte scolaire envoyée. Elle sera supprimée après la décision de vérification.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Envoi de la carte impossible.");
+    }
+  }
+
+  if (user.verification_status !== "verified") {
+    return <main className="auth-shell"><section className="auth-panel support-panel">
+      <div className="brand-mark">A</div><p className="eyebrow">VÉRIFICATION DU COMPTE</p>
+      <h1>Assistance AGORA</h1>
+      <p className="muted">Ton compte est en attente de vérification. Envoie ta carte scolaire pour confirmer ton statut d'élève. Les autres espaces restent verrouillés jusque-là.</p>
+      <form className="support-composer" onSubmit={submitSchoolCard}>
+        <label htmlFor="pending-school-card">Carte scolaire (JPEG, PNG ou WebP · 5 Mo maximum)</label>
+        <input
+          id="pending-school-card"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={(event) => setSchoolCardFile(event.target.files?.[0] ?? null)}
+          required
+        />
+        <button type="submit">Envoyer la carte scolaire</button>
+      </form>
+      <small>La carte est privée, consultable uniquement par les administrateurs et supprimée après leur décision. Masque ton adresse, ta date de naissance, ton numéro d'élève et les codes-barres si ces éléments ne sont pas nécessaires.</small>
+      {notice && <p className="success-note" role="status">{notice}</p>}
+      <div className="support-chat">{supportMessages.map((message) => <article key={message.id}><small>{message.sender_user_id === user.id ? "Toi" : "Équipe AGORA"}</small><p>{message.body}</p></article>)}</div>
+      <button className="text-button" onClick={async()=>{try{await request("/auth/resend-verification",token,{method:"POST"});setNotice("Un nouvel e-mail de vérification a été demandé.");}catch(cause){setError(cause instanceof Error?cause.message:"Envoi impossible.");}}}>Renvoyer l'e-mail de vérification</button>
+      <form className="support-composer" onSubmit={sendSupportMessage}><textarea value={supportText} onChange={(e) => setSupportText(e.target.value)} placeholder="Écrire à l'assistance…" maxLength={4000} required /><button type="submit">Envoyer</button></form>
+      {error && <p className="form-error">{error}</p>}
+      <button className="text-button" onClick={logout}>Se déconnecter</button>
+    </section></main>;
+  }
+
+  const directMessageParts = window.location.pathname.split("/").filter(Boolean);
+  if (directMessageParts.length === 2 && (directMessageParts[0] === "friends" || directMessageParts[0] === "messages")) {
+    const directMessageMode = directMessageParts[0] as "friends" | "messages";
+    return <ProfileFriends
+      token={token}
+      user={user}
+      mode={directMessageMode}
+      onOpenConversation={(id) => openConversation(id, directMessageMode)}
+      onCloseConversation={() => {
+        setPageState(directMessageMode);
+        setRouteRevision((revision) => revision + 1);
+      }}
+    />;
+  }
+
+  return <main className={`shell theme-${theme}`}>
+    <aside className="rail"><div className="brand-mark">A</div><nav>
+      <button className={page === "directory" ? "active" : ""} onClick={() => setPage("directory")}>Annuaire</button>
+      <button className={page === "servers" ? "active" : ""} onClick={() => setPage("servers")}>Mes serveurs</button>
+      <button className={page === "suggestions" ? "active" : ""} onClick={() => setPage("suggestions")}>Suggestions</button>
+      <button className={page === "profile" ? "active" : ""} onClick={() => setPage("profile")}>Profil</button>
+      <button className={page === "friends" ? "active" : ""} onClick={() => setPage("friends")}>Amis</button>
+      <button className={page === "messages" ? "active" : ""} onClick={() => setPage("messages")}>Messages</button>
+      <button className={page === "settings" ? "active" : ""} onClick={() => setPage("settings")}>Paramètres</button>
+      <button className={page === "features" ? "active" : ""} onClick={() => setPage("features")}>Classes & Plus</button>
+      {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <>
+        <button className={page === "staff" ? "active" : ""} onClick={() => setPage("staff")}>Centre du personnel</button>
+        <button className={page === "moderation" ? "active" : ""} onClick={() => setPage("moderation")}>Modération</button>
+        <button className={page === "support" ? "active" : ""} onClick={() => setPage("support")}>Assistance</button>
+        {user.platform_roles.some((role) => ["admin", "founder"].includes(role)) && <button className={page === "verification" ? "active" : ""} onClick={() => setPage("verification")}>Vérifications</button>}
+      </>}
+      <button onClick={logout}>Déconnexion</button>
+    </nav><small>AGORA · {user.handle}</small></aside>
+    <section className="content">
+      <header className="topbar"><div><span className="topbar-kicker">ESPACE COMMUNAUTAIRE</span><strong className="topbar-greeting">Bonjour, {user.username}</strong></div><div className="topbar-actions"><button className="theme-toggle" type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Activer le thème clair" : "Activer le thème sombre"}>{theme === "dark" ? "☀︎ Thème clair" : "☾ Thème sombre"}</button><span className="status">● En ligne</span><RealtimeNotifications token={token}/></div></header>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {notice && <p className="success-note" role="status">{notice}</p>}
+      {page === "directory" && <>
+        <div className="intro"><p>DÉCOUVRIR</p><h1>{directorySubcategory || (directoryCategory || "L’annuaire")}</h1><label>Explore les communautés étudiantes et trouve ton espace.</label></div>
+        <section className="directory-search"><input value={directoryQuery} onChange={e=>{setDirectoryQuery(e.target.value);const q=e.target.value.trim();window.history.replaceState({agora:true},"",q?`/search?q=${encodeURIComponent(q)}`:"/directory");}} placeholder="Rechercher un serveur, un créateur ou un tag…"/><button type="button" onClick={()=>{setDirectoryCategory("");setDirectorySubcategory("");setDirectoryQuery("");}}>Tout l’annuaire</button></section>
+        {(directoryCategory || directorySubcategory) && <button className="directory-back" onClick={()=>{setDirectoryCategory("");setDirectorySubcategory("");}}>← Toutes les catégories</button>}
+        {!directoryCategory && <div className="grid">{categories.filter(category=>category.subcategories.length>0).map(category=><article key={category.slug}><div className="cathead"><h2>{category.name}</h2><small>{String(category.subcategories.length).padStart(2,"0")}</small></div><ul>{category.subcategories.map(item=><li key={item}><button className="category-link" onClick={()=>{setDirectoryCategory(category.name);setDirectorySubcategory(item);}}>{item} <span>↗</span></button></li>)}</ul></article>)}</div>}
+        <h2 className="section-heading">Serveurs {directorySubcategory ? "dans cette matière" : "correspondants"}</h2>
+        <div className="directory-server-grid">{directoryServers.map(server=><article className="directory-server-card" key={server.id}><div><small>{server.category}{server.subcategory ? " · "+server.subcategory : ""}</small><h3>{server.name}</h3><p>{server.description || "Aucune description."}</p></div><div className="directory-tags">{(server.tags ?? []).map(tag=><span key={tag}>#{tag}</span>)}</div><footer><span>Créé par {server.creator ?? "Membre AGORA"}</span><button onClick={()=>void openServer(server)}>Rejoindre ↗</button></footer></article>)}{directoryServers.length===0 && <p className="quiet">Aucun serveur ne correspond à ta recherche pour le moment.</p>}</div>
+        <details className="server-create"><summary>Créer un serveur</summary><form onSubmit={createServer}><input value={newServerName} onChange={e=>setNewServerName(e.target.value)} placeholder="Nom du serveur" required minLength={2} maxLength={80}/><input value={newServerDescription} onChange={e=>setNewServerDescription(e.target.value)} placeholder="Description" maxLength={1000}/><label>Catégorie</label><select value={newServerCategory} onChange={e=>{setNewServerCategory(e.target.value);const found=categories.find(item=>item.name===e.target.value);setNewServerSubcategory(found?.subcategories[0]??"");}}>{categories.map(item=><option key={item.slug} value={item.name}>{item.name}</option>)}</select><label>Matière / formation</label><select value={newServerSubcategory} onChange={e=>setNewServerSubcategory(e.target.value)}>{(categories.find(item=>item.name===newServerCategory)?.subcategories ?? []).map(item=><option key={item} value={item}>{item}</option>)}</select><label>Tags (virgules, 10 maximum)</label><input value={newServerTags} onChange={e=>setNewServerTags(e.target.value)} placeholder="révisions, brevet, entraide"/><button type="submit">Créer mon serveur</button></form></details>
+      </>}      {page === "servers" && <>
+        <div className="intro"><p>VOTRE ESPACE</p><h1>Mes serveurs</h1><label>Retrouve les discussions de tes communautés.</label></div>
+        <div className="server-workspace">
+          <aside className="server-list"><div className="channel-server-picker"><small>MES SERVEURS</small>{servers.map((server) => <button className={selectedServer === server.id ? "selected" : ""} key={server.id} title={server.name} onClick={() => void openServer(server)}><span className="server-guild-avatar">{server.name.trim().slice(0, 2).toUpperCase()}</span><span className="server-guild-name">{server.name}</span></button>)}</div>{selectedServer&&<><div className="channel-group-title">SALONS TEXTUELS</div>{channels.filter(item=>item.type==="text").map(channel=><button className={selectedChannel===channel.id?"selected":""} key={channel.id} onClick={()=>{setSelectedChannel(channel.id);window.history.pushState({agora:true},"",`/servers/${selectedServer}/channels/${channel.id}`);}}># {channel.name}</button>)}<div className="channel-group-title">SALONS VOCAUX</div>{channels.filter(item=>item.type==="voice").map(channel=><button className={selectedChannel===channel.id?"selected":""} key={channel.id} onClick={()=>setSelectedChannel(channel.id)}>◖ {channel.name}</button>)}<form className="channel-create-form" onSubmit={async event=>{event.preventDefault();try{await request(`/servers/${selectedServer}/channels`,token,{method:"POST",body:JSON.stringify({name:newChannelName,channel_type:newChannelType})});setNewChannelName("");setChannels(await request<Channel[]>(`/servers/${selectedServer}/channels`,token));}catch(cause){setError(cause instanceof Error?cause.message:"Création du salon impossible.");}}}><input value={newChannelName} onChange={e=>setNewChannelName(e.target.value)} placeholder="Nouveau salon" minLength={2} maxLength={80} required/><select value={newChannelType} onChange={e=>setNewChannelType(e.target.value as "text"|"voice")}><option value="text">Textuel</option><option value="voice">Vocal</option></select><button type="submit">+</button></form></>}</aside>
+          <section className="chat-panel server-detail-page"><button className="page-back" type="button" onClick={()=>{setSelectedServer("");setSelectedChannel("");window.history.pushState({agora:true},"","/servers");}}>← Retour à mes serveurs</button>
+            {selectedServer ? <>
+              {channels.find(item=>item.id===selectedChannel)?.type==="voice" ? <div className="voice-channel-placeholder"><span className="voice-channel-icon">◖</span><h2>{channels.find(item=>item.id===selectedChannel)?.name}</h2><p>Salon vocal AGORA. La signalisation WebRTC est disponible côté serveur ; l’interface audio et les contrôles micro arrivent dans la prochaine étape.</p></div> : <>
+              <div className="channel-heading"><span>#</span><strong>{channels.find(item=>item.id===selectedChannel)?.name ?? "Choisis un salon"}</strong><small>Les discussions restent séparées par salon.</small></div>
+              <div className="message-list">{messages.map((message) => <article key={message.id}>
+                <div><strong>{message.author_id === user.id ? "Toi" : message.author_id.slice(0, 8)}</strong><small>{new Date(message.created_at).toLocaleString("fr-FR")}</small></div>
+                <p>{message.content}</p>
+                {message.attachments?.map(a=><button key={a.id} className="attachment-link" onClick={()=>void downloadProtectedFile(token,a.url,a.filename).catch(cause=>setError(cause instanceof Error?cause.message:"Téléchargement impossible."))}>{a.filename}</button>)}
+                {message.author_id !== user.id && <button className="report-link" onClick={() => setReportMessage(message.id)}>Signaler</button>}
+              </article>)}</div>
+              <form className="message-composer" onSubmit={sendMessage}><input value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder="Écrire un message…" maxLength={10000} /><input type="file" onChange={e=>setMessageFile(e.target.files?.[0]??null)}/><button type="submit">Envoyer</button></form>
+              <ServerFeatures token={token} serverId={selectedServer}/>
+              <ServerBoostControls token={token} serverId={selectedServer}/>
+              </>}
+            </> : <p>Sélectionne un serveur dans la liste.</p>}
+          </section>
+        </div>
+      </>}
+      {page === "features" && <FeatureCenter token={token} roles={user.platform_roles}/> }
+      {page === "staff" && user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <StaffPanel token={token} roles={user.platform_roles} username={user.username}/>}
+      {page === "moderation" && user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <ModerationQueue token={token}/>}
+      {page === "profile" && <ProfileFriends token={token} user={user} mode="profile"/>}
+      {page === "friends" && <ProfileFriends token={token} user={user} mode="friends" onOpenConversation={(id)=>openConversation(id,"friends")}/>}
+      {page === "messages" && <ProfileFriends token={token} user={user} mode="messages" onOpenConversation={(id)=>openConversation(id,"messages")}/>}
+      {page === "settings" && <>
+        <div className="intro"><p>PERSONNALISATION</p><h1>Paramètres</h1><label>Gère l’apparence et la sécurité de ton compte AGORA.</label></div>
+        <section className="settings-grid">
+          <article className="feature-panel"><h2>Apparence</h2><p>Choisis le thème utilisé sur AGORA. Ton choix est conservé sur cet appareil.</p>
+            <div className="settings-theme-actions"><button type="button" className={theme==="dark"?"selected":""} onClick={()=>setTheme("dark")}>☾ Thème sombre</button><button type="button" className={theme==="light"?"selected":""} onClick={()=>setTheme("light")}>☀︎ Thème clair</button></div>
+          </article>
+          <article className="feature-panel"><h2>Identité du profil</h2><p>Pour modifier ton nom affiché et ta présentation, ouvre les paramètres de ton profil.</p><button type="button" onClick={()=>setPage("profile")}>Modifier mon profil</button></article>
+        </section>
+        <AccountSecurity token={token}/>
+      </>}
+      {page === "support" && user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <SupportInbox token={token} />}
+      {page === "verification" && user.platform_roles.some((role) => ["admin", "founder"].includes(role)) && <VerificationQueue token={token} />}
+      {page === "suggestions" && <>
+        <div className="intro"><p>FAIRE ÉVOLUER AGORA</p><h1>Suggestions</h1><label>Propose une matière, une fonctionnalité ou une amélioration.</label></div>
+        <form className="suggestion-form" onSubmit={createSuggestion}>
+          <input value={suggestionTitle} onChange={(e) => setSuggestionTitle(e.target.value)} placeholder="Titre de la suggestion" required minLength={4} maxLength={120} />
+          <select value={suggestionCategory} onChange={(e) => setSuggestionCategory(e.target.value)}>
+            <option value="subject">Ajouter une matière</option><option value="feature">Nouvelle fonctionnalité</option>
+            <option value="improvement">Amélioration</option><option value="design">Interface / design</option>
+            <option value="bug">Signaler un bug</option><option value="other">Autre</option>
+          </select>
+          <textarea value={suggestionDescription} onChange={(e) => setSuggestionDescription(e.target.value)} placeholder="Décris ta proposition…" required minLength={10} maxLength={4000} />
+          <button type="submit">Envoyer la suggestion</button>
+        </form>
+        <div className="suggestion-list">{suggestions.map((item) => <article key={item.id}>
+          <div><small>{item.category} · {item.status}</small><h2>{item.title}</h2><p>{item.description}</p>
+          {item.staff_response && <p className="muted">Réponse AGORA : {item.staff_response}</p>}</div>
+          <button onClick={() => void voteSuggestion(item.id)}>▲ {item.votes}</button>
+          {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <div className="suggestion-admin">
+            <label>Statut</label>
+            <select value={suggestionStatuses[item.id] ?? item.status} onChange={(e) => setSuggestionStatuses((current) => ({ ...current, [item.id]: e.target.value }))}>
+              <option value="received">Reçue</option><option value="reviewing">En étude</option><option value="accepted">Acceptée</option>
+              <option value="in_development">En développement</option><option value="completed">Terminée</option><option value="rejected">Refusée</option>
+            </select>
+            <textarea value={suggestionResponses[item.id] ?? item.staff_response} onChange={(e) => setSuggestionResponses((current) => ({ ...current, [item.id]: e.target.value }))} placeholder="Réponse de l'équipe…" maxLength={2000}/>
+            <button onClick={() => void updateSuggestion(item.id, item.status, item.staff_response)}>Mettre à jour</button>
+          </div>}
+        </article>)}</div>
+      </>}
+      <footer><span>AGORA — Un lycée. Une communauté.</span><span>AGORA n'est pas affiliée à la Croix-Rouge de Brest et ne représente pas cet organisme.</span></footer>
+    </section>
+    {reportMessage && <ReportMessageDialog messageId={reportMessage} token={token} onClose={() => setReportMessage(null)} onSubmitted={() => { setReportMessage(null); setNotice("Signalement transmis."); }} />}
+  </main>;
 }
