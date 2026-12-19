@@ -506,3 +506,46 @@ html[data-theme="light"] .notification-item strong{color:#29263f}
 .agora-server-settings .form-error,.agora-server-settings .success-note{margin:0;padding:10px 12px;border-radius:7px;font-size:12px}
 @media(max-width:850px){.server-admin-layout{grid-template-columns:1fr}.server-member-row{flex-wrap:wrap}.server-member-edit{margin-left:44px}}
 @media(max-width:620px){.server-quick-actions{grid-template-columns:1fr}.agora-server-settings{margin:0 9px 14px!important}.server-management-card{padding:13px}.server-member-edit{width:100%;margin-left:44px}.server-member-edit select{flex:1}.server-create-room{flex-wrap:wrap}.server-create-room input{flex:1 1 60%}.server-create-room button{width:100%}}
+
+/* AGORA mobile app layout — touch devices and narrow screens */
+@media (max-width: 900px), ((pointer: coarse) and (hover: none)) {
+  html, body, #root { width:100%; min-width:0; max-width:100%; overflow-x:hidden; }
+  .shell { display:flex!important; flex-direction:column!important; width:100%; min-height:100dvh; }
+  .rail { position:relative!important; inset:auto!important; width:100%; height:auto!important; min-height:0!important; padding:10px 12px 8px!important; border:0!important; border-bottom:1px solid var(--ag-line)!important; }
+  .brand-mark { width:36px!important; height:36px!important; margin:0 0 8px 2px!important; border-radius:11px!important; }
+  .rail nav { display:flex!important; flex-wrap:nowrap!important; gap:5px!important; width:100%; overflow-x:auto!important; overflow-y:hidden!important; padding:2px 0 5px!important; scrollbar-width:none; }
+  .rail nav::-webkit-scrollbar { display:none; }
+  .rail nav button { flex:0 0 auto!important; min-height:36px!important; padding:8px 10px!important; white-space:nowrap!important; font-size:12px!important; }
+  .rail>small { display:none!important; }
+  .content { width:100%!important; max-width:none!important; min-width:0!important; margin:0!important; padding:14px 12px 24px!important; }
+  .topbar { gap:8px!important; align-items:center!important; }
+  .topbar-greeting { font-size:13px!important; }
+  .topbar-actions { gap:6px!important; flex-wrap:wrap!important; justify-content:flex-end!important; }
+  .intro { padding:28px 0 20px!important; }
+  .intro h1 { font-size:clamp(34px,9vw,48px)!important; line-height:1.04!important; overflow-wrap:anywhere; }
+  .intro label { font-size:13px!important; line-height:1.5!important; }
+  .server-workspace { display:flex!important; flex-direction:column!important; width:100%!important; min-width:0!important; min-height:0!important; height:auto!important; overflow:visible!important; border-radius:14px!important; }
+  .server-list { display:flex!important; flex-direction:row!important; flex-wrap:wrap!important; align-items:center!important; gap:5px!important; width:100%!important; min-width:0!important; padding:9px!important; border-right:0!important; border-bottom:1px solid #293449!important; }
+  .channel-server-picker { display:flex!important; flex:1 0 100%!important; align-items:center!important; gap:6px!important; min-width:0!important; max-width:100%!important; overflow-x:auto!important; overflow-y:hidden!important; padding:0 0 8px!important; border:0!important; scrollbar-width:none; }
+  .channel-server-picker::-webkit-scrollbar { display:none; }
+  .channel-server-picker>small, .server-list>.channel-group-title { display:none!important; }
+  .channel-server-picker>button { display:flex!important; flex:0 0 auto!important; align-items:center!important; width:auto!important; max-width:160px!important; min-width:0!important; padding:5px 7px!important; gap:7px!important; }
+  .server-guild-avatar { flex:0 0 30px!important; width:30px!important; height:30px!important; }
+  .server-guild-name { display:block!important; max-width:105px!important; min-width:0!important; overflow:hidden!important; text-overflow:ellipsis!important; white-space:nowrap!important; writing-mode:horizontal-tb!important; }
+  .server-list>button:not(.channel-server-picker button) { display:inline-flex!important; flex:0 1 auto!important; width:auto!important; max-width:100%!important; min-width:0!important; padding:8px 10px!important; white-space:normal!important; overflow-wrap:anywhere!important; }
+  .channel-create-form { display:grid!important; flex:1 0 100%!important; grid-template-columns:minmax(0,1fr) minmax(76px,90px) 36px!important; width:100%!important; margin:7px 0 0!important; }
+  .chat-panel.server-detail-page { width:100%!important; min-width:0!important; min-height:58dvh!important; overflow:hidden!important; }
+  .server-detail-page>.page-back { margin:10px 10px 0!important; }
+  .channel-heading { min-height:52px!important; padding:9px 12px!important; flex-wrap:wrap!important; gap:6px 9px!important; }
+  .channel-heading strong { min-width:0!important; overflow-wrap:anywhere!important; }
+  .channel-heading small { flex:1 0 100%!important; margin:0 0 0 26px!important; }
+  .message-list { min-width:0!important; min-height:220px!important; max-height:48dvh!important; padding:14px 13px!important; overflow-y:auto!important; }
+  .message-list article>div { flex-wrap:wrap!important; gap:5px 9px!important; }
+  .message-list article p { overflow-wrap:anywhere!important; }
+  .message-composer { display:flex!important; flex-direction:column!important; gap:8px!important; width:auto!important; margin:0 9px 10px!important; padding:9px!important; }
+  .message-composer input { width:100%!important; min-width:0!important; max-width:100%!important; }
+  .message-composer input[type=file] { font-size:11px!important; }
+  .message-composer button { width:100%!important; min-height:42px!important; }
+  .server-detail-page>.server-extra { margin:0 9px 12px!important; }
+  .agora-server-settings { min-width:0!important; margin:0 9px 12px!important; }
+}
