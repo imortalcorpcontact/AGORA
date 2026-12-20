@@ -1,7 +1,7 @@
 # ruff: noqa: I001
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 import re
 from uuid import UUID, uuid4
 
@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from agora_api.auth import require_verified
 from agora_api.database import get_db
-from agora_api.models import Attachment, Message, Server, ServerChannel, ServerJoinRequest, ServerMember, User, UserSanction, VoiceRoom
+from agora_api.models import Attachment, Message, Server, ServerChannel, ServerJoinRequest, ServerMember, User, UserSanction, VoiceRoom, SpamEvent
 from agora_api.features import ServerWordFilter
 from agora_api.social import can, notify
 
@@ -27,6 +27,21 @@ def active_sanctions(user_id: UUID, db: Session) -> list[UserSanction]:
         UserSanction.target_user_id == user_id, UserSanction.revoked_at.is_(None),
         (UserSanction.expires_at.is_(None)) | (UserSanction.expires_at > now),
     )).all()
+
+
+def check_message_spam(user: User, content: str, db: Session) -> None:
+    now = datetime.now(UTC)
+    recent = db.scalars(select(Message).where(
+        Message.author_user_id == user.id,
+        Message.created_at >= now - timedelta(seconds=10),
+        Message.deleted_at.is_(None),
+    ).order_by(Message.created_at.desc()).limit(10)).all()
+    repeated = sum(1 for item in recent if item.content.strip().casefold() == content.strip().casefold())
+    if len(recent) >= 5 or repeated >= 2:
+        db.add(SpamEvent(user_id=user.id, event_type="message_rate_or_duplicate",
+                         details=f"{len(recent)} messages / 10s; repeated={repeated}"))
+        db.commit()
+        raise HTTPException(status_code=429, detail="Envoi trop rapide ou message répétitif. Réessaie dans quelques instants.")
 
 
 def enforce_not_banned(user: User, db: Session) -> None:
@@ -221,6 +236,7 @@ def send_channel_message(server_id: UUID, channel_id: UUID, payload: MessageInpu
     normalized_content = payload.content.casefold()
     if any(re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", normalized_content) for word in blocked):
         raise HTTPException(status_code=422, detail="Ton message contient un terme interdit par la modération de ce serveur.")
+    check_message_spam(user, payload.content, db)
     message = Message(server_id=server_id, channel_id=channel_id, author_user_id=user.id, content=payload.content.strip())
     db.add(message)
     db.flush()
@@ -255,6 +271,7 @@ def send_message(server_id: UUID, payload: MessageInput, user: User = VERIFIED_U
     normalized_content = payload.content.casefold()
     if any(re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", normalized_content) for word in blocked):
         raise HTTPException(status_code=422, detail="Ton message contient un terme interdit par la modération de ce serveur.")
+    check_message_spam(user, payload.content, db)
     message = Message(id=uuid4(), server_id=server_id, author_user_id=user.id, content=payload.content.strip())
     db.add(message)
     db.flush()
