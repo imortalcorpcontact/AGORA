@@ -41,6 +41,7 @@ from agora_api.models import (
     SpamEvent,
     StudyGroup,
     StudyGroupMember,
+    StudyGroupMembershipSnapshot,
     StudyQuiz,
     TimetableEntry,
     User,
@@ -117,10 +118,15 @@ def expel_user(user: User, sanction: UserSanction, db: Session) -> int:
         db.add(MembershipSnapshot(sanction_id=sanction.id, server_id=member.server_id,
                                   user_id=member.user_id, role=member.role, joined_at=member.joined_at))
         db.delete(member)
+    group_memberships = db.scalars(select(StudyGroupMember).where(StudyGroupMember.user_id == user.id)).all()
+    for member in group_memberships:
+        db.add(StudyGroupMembershipSnapshot(sanction_id=sanction.id, group_id=member.group_id,
+                                             user_id=member.user_id, created_at=member.created_at))
+        db.delete(member)
     now = utc_now()
     for session in db.scalars(select(UserSession).where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))).all():
         session.revoked_at = now
-    return len(memberships)
+    return len(memberships) + len(group_memberships)
 
 
 def restore_memberships(user_id: UUID, sanction: UserSanction, db: Session) -> int:
@@ -129,6 +135,16 @@ def restore_memberships(user_id: UUID, sanction: UserSanction, db: Session) -> i
     for snap in snapshots:
         if db.get(Server, snap.server_id) is not None and db.get(ServerMember, (snap.server_id, user_id)) is None:
             db.add(ServerMember(server_id=snap.server_id, user_id=user_id, role=snap.role, joined_at=snap.joined_at))
+            restored += 1
+        db.delete(snap)
+    group_snapshots = db.scalars(select(StudyGroupMembershipSnapshot).where(
+        StudyGroupMembershipSnapshot.sanction_id == sanction.id
+    )).all()
+    for snap in group_snapshots:
+        if db.get(StudyGroup, snap.group_id) is not None and db.scalar(select(StudyGroupMember.id).where(
+            StudyGroupMember.group_id == snap.group_id, StudyGroupMember.user_id == user_id
+        )) is None:
+            db.add(StudyGroupMember(group_id=snap.group_id, user_id=user_id, created_at=snap.created_at))
             restored += 1
         db.delete(snap)
     return restored
