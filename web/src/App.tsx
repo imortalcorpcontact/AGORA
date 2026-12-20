@@ -11,6 +11,7 @@ import { WorkspaceHub } from "./components/WorkspaceHub";
 import { AppealCenter } from "./components/AppealCenter";
 
 const API = import.meta.env.VITE_API_URL ?? window.location.origin;
+const CHARTER_VERSION = "2026-12-20";
 type User = { id: string; email: string; username: string; handle: string; account_type: string; verification_status: string; platform_roles: string[] };
 type Server = { id: string; name: string; description: string; visibility: string; category?: string; subcategory?: string; tags?: string[]; creator?: string; creator_handle?: string };
 type Message = { id: string; author_id: string; content: string; created_at: string; reply_to?:{id:string;content:string}|null; attachments?: {id:string;filename:string;url:string}[] };
@@ -79,6 +80,10 @@ export default function App() {
   const [theme, setTheme] = useState<"dark" | "light">(() => (localStorage.getItem("agora-theme") as "dark" | "light") || "dark");
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem("agora-theme", theme); }, [theme]);
   const [user, setUser] = useState<User | null>(null);
+  const [charterAccepted, setCharterAccepted] = useState<boolean | null>(null);
+  const [charterConfirmed, setCharterConfirmed] = useState(false);
+  const [charterSubmitting, setCharterSubmitting] = useState(false);
+  const [serverSidebarVisible, setServerSidebarVisible] = useState(() => localStorage.getItem("agora-server-sidebar") !== "hidden");
   useEffect(() => {
     if (!token || user?.verification_status !== "verified") {
       document.documentElement.style.removeProperty("--agora-profile-accent");
@@ -176,6 +181,8 @@ export default function App() {
   async function loadWorkspace(activeToken: string) {
     const profile = await request<User>("/auth/me", activeToken);
     setUser(profile);
+    const charter = await request<{accepted:boolean;version:string}>("/auth/charter/status", activeToken);
+    setCharterAccepted(charter.accepted && charter.version === CHARTER_VERSION);
     if (profile.verification_status === "verified") {
       const [directory, ownServers] = await Promise.all([
         request<{ categories: Category[] }>("/directory/categories").catch(() => ({ categories: [] as Category[] })),
@@ -549,7 +556,7 @@ export default function App() {
         <p className="eyebrow">AGORA · ESPACE COMMUNAUTAIRE</p>
         <h1>{mode === "login" ? "Se connecter" : "Créer un compte"}</h1>
         <p className="muted">Un espace pour apprendre, créer et échanger.</p>
-        <form onSubmit={authenticate} className="auth-form">
+        <form onSubmit={authenticate} className="auth-form" autoComplete="on">
           {mode === "register" && <>
             <label htmlFor="username">Nom affiché</label>
             <input id="username" value={username} onChange={(e) => setUsername(e.target.value)} required minLength={2} maxLength={40} />
@@ -569,9 +576,9 @@ export default function App() {
             <small>JPEG, PNG ou WebP · 5 Mo maximum. Masque les informations inutiles avant l'envoi.</small>
           </>}
           <label htmlFor="email">Adresse e-mail</label>
-          <input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input id="email" name="email" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete={mode === "login" ? "username" : "email"} value={email} onChange={(e) => setEmail(e.target.value)} required />
           <label htmlFor="password">Mot de passe</label>
-          <input id="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={mode === "register" ? 12 : 1} />
+          <input id="password" name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={mode === "register" ? 12 : 1} />
           {challengeToken && <><label htmlFor="two-factor-code">Code de double authentification</label><input id="two-factor-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={twoFactorCode} onChange={e=>setTwoFactorCode(e.target.value)} required /></>}
           {error && <p className="form-error" role="alert">{error}</p>}
           {notice && <p className="success-note" role="status">{notice}</p>}
@@ -660,7 +667,18 @@ export default function App() {
     />;
   }
 
-  return <main className={`shell theme-${theme}`}>
+  if (charterAccepted === false) {
+    return <main className="auth-shell charter-shell"><section className="charter-panel" aria-labelledby="charter-title">
+      <div className="brand-mark">A</div><p className="eyebrow">AVANT DE REJOINDRE AGORA</p><h1 id="charter-title">La charte de la communauté</h1>
+      <p className="muted">AGORA est un espace scolaire partagé. Ces règles s’appliquent à tous les membres, dans les serveurs, les salons vocaux et les messages privés.</p>
+      <div className="charter-content"><h2>Respect et bienveillance</h2><p>Respecte les autres membres. Les insultes, le harcèlement, les menaces, la discrimination et l’intimidation n’ont pas leur place ici.</p><h2>Un espace dédié aux études</h2><p>Utilise AGORA pour apprendre, échanger, créer et t’entraider. Évite le spam, les contenus perturbateurs et les publications sans rapport répétées.</p><h2>Vie privée et sécurité</h2><p>Ne partage pas les informations personnelles, photos ou conversations d’une autre personne sans son accord. Ne communique jamais tes mots de passe ni tes codes de connexion.</p><h2>Contenus et signalements</h2><p>Ne publie pas de contenu illégal, dangereux ou portant atteinte aux droits d’autrui. Signale les comportements ou contenus problématiques à l’équipe AGORA.</p><h2>Modération</h2><p>Respecte les décisions de modération et les règles propres à chaque serveur. Les abus peuvent entraîner la suppression de contenus ou une sanction du compte.</p></div>
+      <label className="charter-consent"><input type="checkbox" checked={charterConfirmed} onChange={event=>setCharterConfirmed(event.target.checked)}/><span>J’ai lu la charte et je m’engage à la respecter.</span></label>
+      <button type="button" disabled={!charterConfirmed || charterSubmitting} onClick={async()=>{setCharterSubmitting(true);setError("");try{await request("/auth/charter/accept",token,{method:"POST",body:JSON.stringify({version:CHARTER_VERSION})});setCharterAccepted(true);setCharterConfirmed(false);}catch(cause){setError(cause instanceof Error?cause.message:"Impossible d’enregistrer ton acceptation.");}finally{setCharterSubmitting(false);}}}>{charterSubmitting?"Enregistrement…":"J’accepte la charte"}</button>
+      {error&&<p className="form-error" role="alert">{error}</p>}
+    </section></main>;
+  }
+
+  return <main className={`shell theme-${theme}${serverSidebarVisible ? "" : " server-sidebar-hidden"}`}>
     <aside className="rail"><div className="brand-mark" aria-label="AGORA">A</div><nav aria-label="Navigation principale">
       <button aria-label="Annuaire" title="Annuaire" className={page === "directory" ? "active" : ""} onClick={() => setPage("directory")}><span className="nav-icon">⌕</span><span className="nav-label">Annuaire</span></button>
       <button aria-label="Mes serveurs" title="Mes serveurs" className={page === "servers" ? "active" : ""} onClick={() => setPage("servers")}><span className="nav-icon">▦</span><span className="nav-label">Serveurs</span></button>
@@ -678,9 +696,9 @@ export default function App() {
         <button aria-label="Assistance" title="Assistance" className={page === "support" ? "active" : ""} onClick={() => setPage("support")}><span className="nav-icon">?</span><span className="nav-label">Assistance</span></button>
         {user.platform_roles.some((role) => ["admin", "founder"].includes(role)) && <button aria-label="Vérifications" title="Vérifications" className={page === "verification" ? "active" : ""} onClick={() => setPage("verification")}><span className="nav-icon">✓</span><span className="nav-label">Vérifications</span></button>}
       </>}
-    </nav><div className="rail-user"><span className="rail-avatar">{user.username.trim().slice(0,1).toUpperCase()}</span><span className="rail-user-name">{user.username}</span><button aria-label="Se déconnecter" title="Se déconnecter" onClick={logout}>↪</button></div><small>AGORA · {user.handle}</small></aside>
+    </nav><small>AGORA · {user.handle}</small></aside>
     <section className="content">
-      <header className="topbar"><div><span className="topbar-kicker">ESPACE COMMUNAUTAIRE</span><strong className="topbar-greeting">Bonjour, {user.username}</strong></div><div className="topbar-actions"><button className="theme-toggle" type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Activer le thème clair" : "Activer le thème sombre"}>{theme === "dark" ? "☀︎ Thème clair" : "☾ Thème sombre"}</button><span className="status">● En ligne</span><RealtimeNotifications token={token}/></div></header>
+      <header className="topbar"><div><span className="topbar-kicker">ESPACE COMMUNAUTAIRE</span><strong className="topbar-greeting">Bonjour, {user.username}</strong></div><div className="topbar-actions"><button className="sidebar-toggle" type="button" onClick={()=>setServerSidebarVisible(value=>{const next=!value;localStorage.setItem("agora-server-sidebar",next?"visible":"hidden");return next;})} aria-expanded={serverSidebarVisible} aria-controls="agora-server-sidebar">{serverSidebarVisible?"Masquer les salons":"Afficher les salons"}</button><button className="theme-toggle" type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Activer le thème clair" : "Activer le thème sombre"}>{theme === "dark" ? "☀︎ Thème clair" : "☾ Thème sombre"}</button><span className="status">● En ligne</span><RealtimeNotifications token={token}/><button type="button" className="topbar-profile" onClick={()=>setPage("profile")} aria-label={`Ouvrir le profil de ${user.username}`}><span className="rail-avatar">{user.username.trim().slice(0,1).toUpperCase()}</span><span>{user.username}</span></button><button type="button" className="topbar-logout" onClick={logout} aria-label="Se déconnecter" title="Se déconnecter">↪</button></div></header>
       {error && <p className="form-error" role="alert">{error}</p>}
       {notice && <p className="success-note" role="status">{notice}</p>}
       {page === "directory" && <>
@@ -694,7 +712,7 @@ export default function App() {
       </>}      {page === "servers" && <>
         <div className="intro"><p>VOTRE ESPACE</p><h1>Mes serveurs</h1><label>Retrouve les discussions de tes communautés.</label></div>
         <div className="server-workspace">
-          <aside className="server-list">
+          <aside className="server-list" id="agora-server-sidebar">
             <div className="server-list-heading"><span>ESPACES</span><button type="button" title="Découvrir les serveurs" onClick={()=>setPage("directory")}>⌕</button></div>
             <div className="channel-server-picker"><small>MES SERVEURS</small>{servers.map((server) => <button className={selectedServer === server.id ? "selected" : ""} key={server.id} title={server.name} onClick={() => void openServer(server)}><span className="server-guild-avatar">{server.name.trim().slice(0, 2).toUpperCase()}</span><span className="server-guild-name">{server.name}</span></button>)}</div>
             {selectedServer&&<>
