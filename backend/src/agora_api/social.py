@@ -415,7 +415,11 @@ def list_server_members(server_id: UUID, user: User = VERIFIED, db: Session = DB
     for row in rows:
         person = db.get(User, row.user_id)
         if person:
-            result.append({"id": str(person.id), "username": person.username, "handle": person.handle, "role": row.role})
+            custom_role_ids = db.scalars(select(ServerMemberRole.role_id).where(
+                ServerMemberRole.server_id == server_id, ServerMemberRole.user_id == person.id,
+            )).all()
+            result.append({"id": str(person.id), "username": person.username, "handle": person.handle,
+                           "role": row.role, "role_ids": [str(role_id) for role_id in custom_role_ids]})
     can_manage_roles = member_role(server_id, user.id, db) == "owner"
     return [{**item, "can_manage_roles": can_manage_roles} for item in result]
 
