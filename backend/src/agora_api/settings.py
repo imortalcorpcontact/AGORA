@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     public_web_url: str = "http://localhost:5173"
     ice_servers_json: str = '[{"urls":"stun:stun.l.google.com:19302"}]'
     two_factor_encryption_key: str = ""
+    ip_ban_secret: str = ""
+    trusted_proxy_ips: str = "127.0.0.1,::1"
 
 
 settings = Settings()
