@@ -14,7 +14,6 @@ const developers = [
       ["Intelligence artificielle", "découverte et développement de projets IA."],
     ],
     projects: [
-      "Je suis cofondateur et développeur de NovaAI au sein d’IMORTAL CORP. Je participe également à un serveur Discord communautaire.",
       "Mon objectif est de devenir pentester, d’approfondir mes connaissances en cybersécurité et, à long terme, de développer mes propres projets technologiques et de créer une entreprise.",
     ],
     tags: ["Développement", "Pentest", "Réseaux", "IA"],
@@ -36,7 +35,6 @@ const developers = [
       ["Cybersécurité", "réseaux et sécurité informatique."],
     ],
     projects: [
-      "Je suis cofondateur et développeur de NovaAI, un projet d’intelligence artificielle développé avec les autres membres d’IMORTAL CORP.",
       "Je travaille également sur plusieurs projets personnels, notamment NOVA, un langage de programmation que je souhaite développer, NovaOS, un projet de système d’exploitation, ainsi qu’Equilibrion, un jeu vidéo RPG sandbox semi open world.",
       "Mon ambition est de devenir développeur informatique, d’approfondir mes compétences en intelligence artificielle et en cybersécurité, puis de créer mon propre studio technologique et de développer des projets innovants.",
     ],
