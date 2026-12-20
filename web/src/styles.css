@@ -931,3 +931,6 @@ body{background:var(--agora-bg)!important;color:var(--agora-text);background-ima
 .pinned-message-strip{padding:7px 14px;background:var(--panel,#1d1d24);border-bottom:1px solid var(--border,#303039);font-size:12px;color:var(--muted,#a1a1aa);overflow-wrap:anywhere}
 .reply-preview{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-left:3px solid var(--accent,#5865f2);background:var(--panel,#1d1d24);border-radius:7px;font-size:12px;color:var(--muted,#a1a1aa)}
 .reply-preview button{border:0;background:transparent;color:inherit;font-size:18px}
+
+.message-reply-quote{margin:5px 0 7px;padding:7px 10px;border-left:3px solid var(--accent,#5865f2);background:var(--panel,#1d1d24);border-radius:5px;color:var(--muted,#a1a1aa);font-size:12px;max-width:100%;overflow-wrap:anywhere}
+.message-reaction-counts{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.message-reaction-counts span{padding:3px 7px;border-radius:999px;background:var(--panel,#1d1d24);border:1px solid var(--border,#303039);font-size:12px}
