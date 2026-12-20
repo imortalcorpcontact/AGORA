@@ -648,7 +648,7 @@ export default function App() {
                 </article>;
               })}</div>
               <form className="message-composer" onSubmit={sendMessage}><button type="button" className="composer-add" title="Joindre un fichier" onClick={()=>document.getElementById("server-message-file")?.click()}>＋</button><input value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder={`Envoyer un message dans #${channels.find(item=>item.id===selectedChannel)?.name??"salon"}`} maxLength={10000} /><input id="server-message-file" className="composer-file" type="file" aria-label="Joindre un fichier" onChange={e=>setMessageFile(e.target.files?.[0]??null)}/><button type="submit" title="Envoyer">➤</button></form>
-              <div className="server-tools-details"><ServerFeatures token={token} serverId={selectedServer}/><ServerBoostControls token={token} serverId={selectedServer}/></div>
+              <details className="server-tools-details"><summary>Paramètres et gestion du serveur</summary><ServerFeatures token={token} serverId={selectedServer}/><ServerBoostControls token={token} serverId={selectedServer}/></details>
               </>}
             </> : <div className="server-empty"><span>▦</span><h2>Choisis un serveur</h2><p>Sélectionne un espace à gauche pour retrouver ses salons et ses discussions.</p><button type="button" onClick={()=>setPage("directory")}>Découvrir des serveurs</button></div>}
           </section>
