@@ -178,8 +178,8 @@ export default function App() {
     setUser(profile);
     if (profile.verification_status === "verified") {
       const [directory, ownServers] = await Promise.all([
-        request<{ categories: Category[] }>("/directory/categories"),
-        request<Server[]>("/servers", activeToken),
+        request<{ categories: Category[] }>("/directory/categories").catch(() => ({ categories: [] as Category[] })),
+        request<Server[]>("/servers", activeToken).catch(() => [] as Server[]),
       ]);
       setCategories(directory.categories);
       setServers(ownServers);
