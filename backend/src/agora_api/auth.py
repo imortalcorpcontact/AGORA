@@ -7,7 +7,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -22,6 +22,7 @@ from agora_api.models import (
     User,
     UserSanction,
     UserSession,
+    MembershipSnapshot, Server, ServerMember, PlatformSetting,
 )
 from agora_api.settings import settings
 
@@ -61,7 +62,9 @@ class LoginInput(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
-def current_user(authorization: str | None = Header(default=None), db: Session = DB) -> User:
+def current_user(request: Request, authorization: str | None = Header(default=None), db: Session = DB) -> User:
+    from agora_api.workspace import assert_ip_allowed
+    assert_ip_allowed(request, db)
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Authentification requise.")
     token = authorization.removeprefix("Bearer ").strip()
@@ -89,6 +92,25 @@ def require_verified(user: User = CURRENT_USER_DEPENDENCY, db: Session = DB) -> 
     if user.verification_status != "verified":
         raise HTTPException(status_code=403, detail="Compte en attente de vérification.")
     now = datetime.now(UTC)
+    expired_bans = db.scalars(select(UserSanction).where(
+        UserSanction.target_user_id == user.id,
+        UserSanction.sanction_type.in_({"temporary_ban", "permanent_ban"}),
+        UserSanction.revoked_at.is_(None), UserSanction.expires_at.is_not(None),
+        UserSanction.expires_at <= now,
+    )).all()
+    for expired in expired_bans:
+        snapshots = db.scalars(select(MembershipSnapshot).where(MembershipSnapshot.sanction_id == expired.id)).all()
+        for snapshot in snapshots:
+            if db.get(Server, snapshot.server_id) is not None and db.get(ServerMember, (snapshot.server_id, user.id)) is None:
+                db.add(ServerMember(server_id=snapshot.server_id, user_id=user.id, role=snapshot.role, joined_at=snapshot.joined_at))
+            db.delete(snapshot)
+    if expired_bans:
+        db.commit()
+    maintenance = db.get(PlatformSetting, "maintenance")
+    if maintenance is not None and maintenance.value == "true":
+        staff_roles = platform_roles(user.id, db)
+        if not staff_roles.intersection({"moderator", "admin", "founder"}):
+            raise HTTPException(status_code=503, detail="AGORA est temporairement en maintenance.")
     active_ban = db.scalar(select(UserSanction.id).where(
         UserSanction.target_user_id == user.id,
         UserSanction.sanction_type.in_({"temporary_ban", "permanent_ban"}),
@@ -278,7 +300,9 @@ async def upload_school_card(
 
 
 @router.post("/login")
-def login(payload: LoginInput, db: Session = DB) -> dict[str, str]:
+def login(payload: LoginInput, request: Request, db: Session = DB) -> dict[str, str]:
+    from agora_api.workspace import assert_ip_allowed
+    assert_ip_allowed(request, db)
     user = db.scalar(select(User).where(User.email == payload.email.strip().lower()))
     if user is None or not _verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Identifiants incorrects.")
