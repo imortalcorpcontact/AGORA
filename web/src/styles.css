@@ -549,3 +549,9 @@ html[data-theme="light"] .notification-item strong{color:#29263f}
   .server-detail-page>.server-extra { margin:0 9px 12px!important; }
   .agora-server-settings { min-width:0!important; margin:0 9px 12px!important; }
 }
+
+/* Administration destructive actions */
+.staff-user-actions .danger-button{border-color:#874b5a;background:#38232c;color:#ffdce3}
+.staff-user-actions .danger-button:hover:not(:disabled){border-color:#c56b80;background:#512b38;color:#fff}
+.staff-user-actions button{min-height:36px}
+@media(max-width:680px){.staff-user-actions button{flex:1 1 auto}.staff-card-head button{width:100%}}
