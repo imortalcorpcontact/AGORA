@@ -310,6 +310,7 @@ export default function App() {
   useEffect(()=>{
     if(!token||!selectedChannel||!selectedServer)return;
     let active=true;
+    setMessageText("");
     void request<{content:string}>(`/workspace/channels/${selectedChannel}/draft`,token)
       .then(data=>{if(active&&data.content)setMessageText(current=>current||data.content);})
       .catch(()=>{});
