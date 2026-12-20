@@ -109,6 +109,8 @@ export default function App() {
   const [servers, setServers] = useState<Server[]>([]);
   const [selectedServer, setSelectedServer] = useState("");
   const [channels, setChannels] = useState<Channel[]>([]);
+  const [serverMembers, setServerMembers] = useState<{id:string;username:string;handle:string;role:string}[]>([]);
+  const [membersVisible, setMembersVisible] = useState(true);
   const [selectedChannel, setSelectedChannel] = useState("");
   const [newChannelName, setNewChannelName] = useState("");
   const [newChannelType, setNewChannelType] = useState<"text"|"voice">("text");
@@ -145,6 +147,15 @@ export default function App() {
   const [suggestionDescription, setSuggestionDescription] = useState("");
   const [suggestionStatuses, setSuggestionStatuses] = useState<Record<string, string>>({});
   const [suggestionResponses, setSuggestionResponses] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!token || !selectedServer) { setServerMembers([]); return; }
+    let active=true;
+    void request<{id:string;username:string;handle:string;role:string}[]>(`/servers/${selectedServer}/members`,token)
+      .then(items=>{if(active)setServerMembers(items);})
+      .catch(()=>{if(active)setServerMembers([]);});
+    return ()=>{active=false;};
+  },[token,selectedServer]);
 
   async function loadWorkspace(activeToken: string) {
     const profile = await request<User>("/auth/me", activeToken);
@@ -577,23 +588,22 @@ export default function App() {
   }
 
   return <main className={`shell theme-${theme}`}>
-    <aside className="rail"><div className="brand-mark">A</div><nav>
-      <button className={page === "directory" ? "active" : ""} onClick={() => setPage("directory")}>Annuaire</button>
-      <button className={page === "servers" ? "active" : ""} onClick={() => setPage("servers")}>Mes serveurs</button>
-      <button className={page === "suggestions" ? "active" : ""} onClick={() => setPage("suggestions")}>Suggestions</button>
-      <button className={page === "profile" ? "active" : ""} onClick={() => setPage("profile")}>Profil</button>
-      <button className={page === "friends" ? "active" : ""} onClick={() => setPage("friends")}>Amis</button>
-      <button className={page === "messages" ? "active" : ""} onClick={() => setPage("messages")}>Messages</button>
-      <button className={page === "settings" ? "active" : ""} onClick={() => setPage("settings")}>Paramètres</button>
-      <button className={page === "features" ? "active" : ""} onClick={() => setPage("features")}>Classes & Plus</button>
+    <aside className="rail"><div className="brand-mark" aria-label="AGORA">A</div><nav aria-label="Navigation principale">
+      <button aria-label="Annuaire" title="Annuaire" className={page === "directory" ? "active" : ""} onClick={() => setPage("directory")}><span className="nav-icon">⌕</span><span className="nav-label">Annuaire</span></button>
+      <button aria-label="Mes serveurs" title="Mes serveurs" className={page === "servers" ? "active" : ""} onClick={() => setPage("servers")}><span className="nav-icon">▦</span><span className="nav-label">Serveurs</span></button>
+      <button aria-label="Suggestions" title="Suggestions" className={page === "suggestions" ? "active" : ""} onClick={() => setPage("suggestions")}><span className="nav-icon">✧</span><span className="nav-label">Suggestions</span></button>
+      <button aria-label="Profil" title="Profil" className={page === "profile" ? "active" : ""} onClick={() => setPage("profile")}><span className="nav-icon">◎</span><span className="nav-label">Profil</span></button>
+      <button aria-label="Amis" title="Amis" className={page === "friends" ? "active" : ""} onClick={() => setPage("friends")}><span className="nav-icon">♧</span><span className="nav-label">Amis</span></button>
+      <button aria-label="Messages" title="Messages" className={page === "messages" ? "active" : ""} onClick={() => setPage("messages")}><span className="nav-icon">▤</span><span className="nav-label">Messages</span></button>
+      <button aria-label="Paramètres" title="Paramètres" className={page === "settings" ? "active" : ""} onClick={() => setPage("settings")}><span className="nav-icon">⚙</span><span className="nav-label">Paramètres</span></button>
+      <button aria-label="Classes et plus" title="Classes & Plus" className={page === "features" ? "active" : ""} onClick={() => setPage("features")}><span className="nav-icon">▧</span><span className="nav-label">Classes & Plus</span></button>
       {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <>
-        <button className={page === "staff" ? "active" : ""} onClick={() => setPage("staff")}>Centre du personnel</button>
-        <button className={page === "moderation" ? "active" : ""} onClick={() => setPage("moderation")}>Modération</button>
-        <button className={page === "support" ? "active" : ""} onClick={() => setPage("support")}>Assistance</button>
-        {user.platform_roles.some((role) => ["admin", "founder"].includes(role)) && <button className={page === "verification" ? "active" : ""} onClick={() => setPage("verification")}>Vérifications</button>}
+        <button aria-label="Centre du personnel" title="Centre du personnel" className={page === "staff" ? "active" : ""} onClick={() => setPage("staff")}><span className="nav-icon">♙</span><span className="nav-label">Personnel</span></button>
+        <button aria-label="Modération" title="Modération" className={page === "moderation" ? "active" : ""} onClick={() => setPage("moderation")}><span className="nav-icon">⚑</span><span className="nav-label">Modération</span></button>
+        <button aria-label="Assistance" title="Assistance" className={page === "support" ? "active" : ""} onClick={() => setPage("support")}><span className="nav-icon">?</span><span className="nav-label">Assistance</span></button>
+        {user.platform_roles.some((role) => ["admin", "founder"].includes(role)) && <button aria-label="Vérifications" title="Vérifications" className={page === "verification" ? "active" : ""} onClick={() => setPage("verification")}><span className="nav-icon">✓</span><span className="nav-label">Vérifications</span></button>}
       </>}
-      <button onClick={logout}>Déconnexion</button>
-    </nav><small>AGORA · {user.handle}</small></aside>
+    </nav><div className="rail-user"><span className="rail-avatar">{user.username.trim().slice(0,1).toUpperCase()}</span><span className="rail-user-name">{user.username}</span><button aria-label="Se déconnecter" title="Se déconnecter" onClick={logout}>↪</button></div><small>AGORA · {user.handle}</small></aside>
     <section className="content">
       <header className="topbar"><div><span className="topbar-kicker">ESPACE COMMUNAUTAIRE</span><strong className="topbar-greeting">Bonjour, {user.username}</strong></div><div className="topbar-actions"><button className="theme-toggle" type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Activer le thème clair" : "Activer le thème sombre"}>{theme === "dark" ? "☀︎ Thème clair" : "☾ Thème sombre"}</button><span className="status">● En ligne</span><RealtimeNotifications token={token}/></div></header>
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -609,23 +619,40 @@ export default function App() {
       </>}      {page === "servers" && <>
         <div className="intro"><p>VOTRE ESPACE</p><h1>Mes serveurs</h1><label>Retrouve les discussions de tes communautés.</label></div>
         <div className="server-workspace">
-          <aside className="server-list"><div className="channel-server-picker"><small>MES SERVEURS</small>{servers.map((server) => <button className={selectedServer === server.id ? "selected" : ""} key={server.id} title={server.name} onClick={() => void openServer(server)}><span className="server-guild-avatar">{server.name.trim().slice(0, 2).toUpperCase()}</span><span className="server-guild-name">{server.name}</span></button>)}</div>{selectedServer&&<><div className="channel-group-title">SALONS TEXTUELS</div>{channels.filter(item=>item.type==="text").map(channel=><button className={selectedChannel===channel.id?"selected":""} key={channel.id} onClick={()=>{setSelectedChannel(channel.id);window.history.pushState({agora:true},"",`/servers/${selectedServer}/channels/${channel.id}`);}}># {channel.name}</button>)}<div className="channel-group-title">SALONS VOCAUX</div>{channels.filter(item=>item.type==="voice").map(channel=><button className={selectedChannel===channel.id?"selected":""} key={channel.id} onClick={()=>setSelectedChannel(channel.id)}>◖ {channel.name}</button>)}<form className="channel-create-form" onSubmit={async event=>{event.preventDefault();try{await request(`/servers/${selectedServer}/channels`,token,{method:"POST",body:JSON.stringify({name:newChannelName,channel_type:newChannelType})});setNewChannelName("");setChannels(await request<Channel[]>(`/servers/${selectedServer}/channels`,token));}catch(cause){setError(cause instanceof Error?cause.message:"Création du salon impossible.");}}}><input value={newChannelName} onChange={e=>setNewChannelName(e.target.value)} placeholder="Nouveau salon" minLength={2} maxLength={80} required/><select value={newChannelType} onChange={e=>setNewChannelType(e.target.value as "text"|"voice")}><option value="text">Textuel</option><option value="voice">Vocal</option></select><button type="submit">+</button></form></>}</aside>
-          <section className="chat-panel server-detail-page"><button className="page-back" type="button" onClick={()=>{setSelectedServer("");setSelectedChannel("");window.history.pushState({agora:true},"","/servers");}}>← Retour à mes serveurs</button>
+          <aside className="server-list">
+            <div className="server-list-heading"><span>ESPACES</span><button type="button" title="Découvrir les serveurs" onClick={()=>setPage("directory")}>⌕</button></div>
+            <div className="channel-server-picker"><small>MES SERVEURS</small>{servers.map((server) => <button className={selectedServer === server.id ? "selected" : ""} key={server.id} title={server.name} onClick={() => void openServer(server)}><span className="server-guild-avatar">{server.name.trim().slice(0, 2).toUpperCase()}</span><span className="server-guild-name">{server.name}</span></button>)}</div>
+            {selectedServer&&<>
+              <div className="channel-server-title"><strong>{servers.find(item=>item.id===selectedServer)?.name ?? "Serveur"}</strong><button type="button" title="Créer un salon" onClick={()=>document.getElementById("channel-create-name")?.focus()}>⌄</button></div>
+              <div className="channel-group-title">SALONS TEXTUELS <span>＋</span></div>
+              {channels.filter(item=>item.type==="text").map(channel=><button className={selectedChannel===channel.id?"selected":""} key={channel.id} onClick={()=>{setSelectedChannel(channel.id);window.history.pushState({agora:true},"",`/servers/${selectedServer}/channels/${channel.id}`);}}><span className="channel-kind">#</span>{channel.name}</button>)}
+              <div className="channel-group-title">SALONS VOCAUX <span>＋</span></div>
+              {channels.filter(item=>item.type==="voice").map(channel=><button className={selectedChannel===channel.id?"selected":""} key={channel.id} onClick={()=>setSelectedChannel(channel.id)}><span className="channel-kind">◖</span>{channel.name}</button>)}
+              <form className="channel-create-form" onSubmit={async event=>{event.preventDefault();try{await request(`/servers/${selectedServer}/channels`,token,{method:"POST",body:JSON.stringify({name:newChannelName,channel_type:newChannelType})});setNewChannelName("");setChannels(await request<Channel[]>(`/servers/${selectedServer}/channels`,token));}catch(cause){setError(cause instanceof Error?cause.message:"Création du salon impossible.");}}}><input id="channel-create-name" value={newChannelName} onChange={e=>setNewChannelName(e.target.value)} placeholder="Créer un salon…" minLength={2} maxLength={80} required/><select aria-label="Type de salon" value={newChannelType} onChange={e=>setNewChannelType(e.target.value as "text"|"voice")}><option value="text">Texte</option><option value="voice">Vocal</option></select><button type="submit" title="Ajouter">＋</button></form>
+            </>}
+          </aside>
+          <section className="chat-panel server-detail-page">
             {selectedServer ? <>
-              {channels.find(item=>item.id===selectedChannel)?.type==="voice" ? <div className="voice-channel-placeholder"><span className="voice-channel-icon">◖</span><h2>{channels.find(item=>item.id===selectedChannel)?.name}</h2><p>Salon vocal AGORA. La signalisation WebRTC est disponible côté serveur ; l’interface audio et les contrôles micro arrivent dans la prochaine étape.</p></div> : <>
-              <div className="channel-heading"><span>#</span><strong>{channels.find(item=>item.id===selectedChannel)?.name ?? "Choisis un salon"}</strong><small>Les discussions restent séparées par salon.</small></div>
-              <div className="message-list">{messages.map((message) => <article key={message.id}>
-                <div><strong>{message.author_id === user.id ? "Toi" : message.author_id.slice(0, 8)}</strong><small>{new Date(message.created_at).toLocaleString("fr-FR")}</small></div>
-                <p>{message.content}</p>
-                {message.attachments?.map(a=><ChatAttachmentView key={a.id} token={token} attachment={a} onError={setError}/>) }
-                {message.author_id !== user.id && <button className="report-link" onClick={() => setReportMessage(message.id)}>Signaler</button>}
-              </article>)}</div>
-              <form className="message-composer" onSubmit={sendMessage}><input value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder="Écrire un message…" maxLength={10000} /><input type="file" onChange={e=>setMessageFile(e.target.files?.[0]??null)}/><button type="submit">Envoyer</button></form>
-              <ServerFeatures token={token} serverId={selectedServer}/>
-              <ServerBoostControls token={token} serverId={selectedServer}/>
+              {channels.find(item=>item.id===selectedChannel)?.type==="voice" ? <div className="voice-channel-placeholder"><span className="voice-channel-icon">◖</span><h2>{channels.find(item=>item.id===selectedChannel)?.name}</h2><p>Salon vocal AGORA. La connexion audio est disponible lorsque tu rejoins le salon.</p><ServerFeatures token={token} serverId={selectedServer}/></div> : <>
+              <div className="channel-heading"><div className="channel-title-group"><span className="channel-heading-hash">#</span><strong>{channels.find(item=>item.id===selectedChannel)?.name ?? "Choisis un salon"}</strong><small>Les discussions de la communauté</small></div><div className="channel-toolbar"><button type="button" title="Notifications">♧</button><button type="button" title="Épingles">⌑</button><button type="button" title={membersVisible?"Masquer les membres":"Afficher les membres"} onClick={()=>setMembersVisible(value=>!value)}>☷</button><button type="button" title="Rechercher">⌕</button></div></div>
+              <div className="message-list">{messages.map((message,index) => {
+                const previous=messages[index-1];
+                const grouped=previous?.author_id===message.author_id && new Date(message.created_at).getTime()-new Date(previous.created_at).getTime()<5*60*1000;
+                return <article className={grouped?"message-grouped":""} key={message.id}>
+                  {!grouped&&<div className="message-avatar">{message.author_id===user.id?user.username.slice(0,1).toUpperCase():"M"}</div>}
+                  <div className="message-body"><div className="message-meta">{!grouped&&<strong>{message.author_id === user.id ? user.username : message.author_id.slice(0, 8)}</strong>}<small>{new Date(message.created_at).toLocaleString("fr-FR",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"short"})}</small></div>
+                  <p>{message.content}</p>
+                  {message.attachments?.map(a=><ChatAttachmentView key={a.id} token={token} attachment={a} onError={setError}/>)}
+                  {message.author_id !== user.id && <button className="report-link" onClick={() => setReportMessage(message.id)}>Signaler</button>}</div>
+                  <div className="message-hover-actions"><button type="button" title="Réagir">☺</button><button type="button" title="Répondre">↩</button><button type="button" title="Autres options">···</button></div>
+                </article>;
+              })}</div>
+              <form className="message-composer" onSubmit={sendMessage}><button type="button" className="composer-add" title="Joindre un fichier" onClick={()=>document.getElementById("server-message-file")?.click()}>＋</button><input value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder={`Envoyer un message dans #${channels.find(item=>item.id===selectedChannel)?.name??"salon"}`} maxLength={10000} /><input id="server-message-file" className="composer-file" type="file" aria-label="Joindre un fichier" onChange={e=>setMessageFile(e.target.files?.[0]??null)}/><button type="submit" title="Envoyer">➤</button></form>
+              <div className="server-tools-details"><ServerFeatures token={token} serverId={selectedServer}/><ServerBoostControls token={token} serverId={selectedServer}/></div>
               </>}
-            </> : <p>Sélectionne un serveur dans la liste.</p>}
+            </> : <div className="server-empty"><span>▦</span><h2>Choisis un serveur</h2><p>Sélectionne un espace à gauche pour retrouver ses salons et ses discussions.</p><button type="button" onClick={()=>setPage("directory")}>Découvrir des serveurs</button></div>}
           </section>
+          {membersVisible&&selectedServer&&<aside className="member-sidebar"><div className="member-sidebar-heading">MEMBRES — {serverMembers.length}</div>{["owner","admin","moderator","member","guest"].map(role=>{const group=serverMembers.filter(member=>member.role===role);return group.length>0?<section className="member-role-group" key={role}><h3>{role==="owner"?"PROPRIÉTAIRE":role==="admin"?"ADMINISTRATEURS":role==="moderator"?"MODÉRATEURS":role==="guest"?"INVITÉS":"MEMBRES"} — {group.length}</h3>{group.map(member=><div className="member-row" key={member.id}><span className="member-avatar">{member.username.slice(0,1).toUpperCase()}<i/></span><span><strong>{member.username}</strong><small>@{member.handle}</small></span></div>)}</section>:null;})}</aside>}
         </div>
       </>}
       {page === "features" && <FeatureCenter token={token} roles={user.platform_roles}/> }
