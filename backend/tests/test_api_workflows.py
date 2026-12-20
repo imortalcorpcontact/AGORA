@@ -406,6 +406,25 @@ def test_profiles_friends_dms_permissions_invites_uploads_and_voice(test_client)
         files={"file": ("server-note.txt", b"Document partage", "text/plain")})
     assert server_file.status_code == 201
     assert client.get(f"/api/v1/servers/{server_id}/messages", headers=owner).json()[0]["attachments"][0]["filename"] == "server-note.txt"
+    hidden = client.put(f"/api/v1/servers/{server_id}/permissions", headers=owner, json={
+        "role": "member", "permission": "view_channels", "allowed": False,
+    })
+    assert hidden.status_code == 200
+    assert client.get(f"/api/v1/servers/{server_id}/channels", headers=friend).status_code == 403
+    assert client.get(f"/api/v1/servers/{server_id}/messages", headers=friend).status_code == 403
+    assert client.get(server_file.json()["url"], headers=friend).status_code == 403
+    client.put(f"/api/v1/servers/{server_id}/permissions", headers=owner, json={
+        "role": "member", "permission": "view_channels", "allowed": True,
+    })
+    unreadable = client.put(f"/api/v1/servers/{server_id}/permissions", headers=owner, json={
+        "role": "member", "permission": "read_messages", "allowed": False,
+    })
+    assert unreadable.status_code == 200
+    assert client.get(f"/api/v1/servers/{server_id}/channels/{text_channel['id']}/messages", headers=friend).status_code == 403
+    assert client.get(server_file.json()["url"], headers=friend).status_code == 403
+    client.put(f"/api/v1/servers/{server_id}/permissions", headers=owner, json={
+        "role": "member", "permission": "read_messages", "allowed": True,
+    })
     member_id = client.get("/api/v1/auth/me", headers=friend).json()["id"]
     assigned = client.put(f"/api/v1/servers/{server_id}/members/{member_id}/role?role=moderator", headers=owner)
     assert assigned.status_code == 200 and assigned.json()["role"] == "moderator"
