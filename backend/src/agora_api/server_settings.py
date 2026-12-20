@@ -113,6 +113,14 @@ def delete_channel(server_id: UUID, channel_id: UUID, channel_type: str, user: U
     channel = db.get(ServerChannel, channel_id) if channel_type == "text" else db.get(VoiceRoom, channel_id) if channel_type == "voice" else None
     if channel is None or channel.server_id != server_id:
         raise HTTPException(status_code=404, detail="Salon introuvable.")
+    for config in db.scalars(select(ServerChannelConfig).where(
+        ServerChannelConfig.server_id == server_id, ServerChannelConfig.channel_id == channel_id,
+    )).all():
+        db.delete(config)
+    for override in db.scalars(select(ServerChannelPermission).where(
+        ServerChannelPermission.server_id == server_id, ServerChannelPermission.channel_id == channel_id,
+    )).all():
+        db.delete(override)
     db.delete(channel)
     db.commit()
     return {"deleted": True}
@@ -166,6 +174,11 @@ def delete_role(server_id: UUID, role_id: UUID, user: User = VERIFIED, db: Sessi
     role = db.get(ServerRole, role_id)
     if role is None or role.server_id != server_id:
         raise HTTPException(status_code=404, detail="Rôle introuvable.")
+    for override in db.scalars(select(ServerChannelPermission).where(
+        ServerChannelPermission.server_id == server_id, ServerChannelPermission.target_type == "role",
+        ServerChannelPermission.target_id == role_id,
+    )).all():
+        db.delete(override)
     db.delete(role)
     db.commit()
     return {"deleted": True}
