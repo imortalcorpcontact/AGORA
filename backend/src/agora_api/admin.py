@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import secrets
 from datetime import UTC, datetime
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
@@ -13,6 +14,8 @@ from agora_api.auth import current_user, require_staff
 from agora_api.database import get_db
 from agora_api.features import ServerBoost, Subscription
 from agora_api.models import (
+    Message,
+    PlatformAuditEvent,
     PlatformRole,
     SchoolCardEvidence,
     Server,
@@ -364,3 +367,61 @@ def delete_account(user_id: str, actor: User = CURRENT_USER_DEPENDENCY, db: Sess
     if evidence_key:
         (settings.school_card_dir.resolve() / evidence_key).unlink(missing_ok=True)
     return {"user_id": str(target.id), "deleted": True, "anonymized": True}
+
+
+
+class FounderMessageDeletion(BaseModel):
+    reason: str = Field(min_length=8, max_length=1000)
+
+
+@router.delete("/messages/{message_id}")
+def founder_delete_any_message(
+    message_id: UUID,
+    payload: FounderMessageDeletion,
+    actor: User = CURRENT_USER_DEPENDENCY,
+    db: Session = DB,
+):
+    roles = require_staff(actor, db)
+    if "founder" not in roles:
+        raise HTTPException(status_code=403, detail="Action réservée aux fondateurs.")
+    message = db.get(Message, message_id)
+    if message is None:
+        raise HTTPException(status_code=404, detail="Message introuvable.")
+    if message.deleted_at is not None:
+        return {"message_id": str(message.id), "deleted": True, "already_deleted": True}
+    message.deleted_at = datetime.now(UTC)
+    db.add(PlatformAuditEvent(
+        actor_user_id=actor.id,
+        target_user_id=message.author_user_id,
+        target_message_id=message.id,
+        event_type="founder_message_deleted",
+        reason=payload.reason.strip(),
+        details=f'{{"server_id":"{message.server_id}","channel_id":"{message.channel_id or ""}"}}',
+    ))
+    db.commit()
+    return {"message_id": str(message.id), "deleted": True}
+
+
+@router.get("/audit")
+def founder_audit_log(
+    limit: int = 100,
+    actor: User = CURRENT_USER_DEPENDENCY,
+    db: Session = DB,
+):
+    roles = require_staff(actor, db)
+    if "founder" not in roles:
+        raise HTTPException(status_code=403, detail="Journal réservé aux fondateurs.")
+    safe_limit = max(1, min(limit, 200))
+    rows = db.scalars(
+        select(PlatformAuditEvent).order_by(PlatformAuditEvent.created_at.desc()).limit(safe_limit)
+    ).all()
+    return [{
+        "id": str(row.id),
+        "actor_user_id": str(row.actor_user_id),
+        "target_user_id": str(row.target_user_id) if row.target_user_id else None,
+        "target_message_id": str(row.target_message_id) if row.target_message_id else None,
+        "event_type": row.event_type,
+        "reason": row.reason,
+        "details": row.details,
+        "created_at": row.created_at.isoformat(),
+    } for row in rows]
