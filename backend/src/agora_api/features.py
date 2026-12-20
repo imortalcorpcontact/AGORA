@@ -29,7 +29,6 @@ from agora_api.models import (
     Attachment,
     Base,
     Server,
-    ServerChannel,
     ServerMember,
     User,
     UUIDType,
