@@ -17,7 +17,7 @@ jobs:
       - name: Lint
         run: ruff check backend
       - name: Validate backup script syntax
-        run: bash -n ../scripts/backup_agora.sh
+        run: bash -n scripts/backup_agora.sh
       - name: Migration SQL validation
         run: alembic -c alembic.ini upgrade head --sql
       - name: Tests
