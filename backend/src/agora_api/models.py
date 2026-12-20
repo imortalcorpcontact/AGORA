@@ -667,3 +667,16 @@ class SpamEvent(Base):
     event_type: Mapped[str] = mapped_column(String(32), nullable=False)
     details: Mapped[str] = mapped_column(String(500), default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class MessageTrash(Base):
+    __tablename__ = "message_trash"
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    message_id: Mapped[UUID] = mapped_column(UUIDType(), nullable=False, index=True)
+    server_id: Mapped[UUID] = mapped_column(UUIDType(), nullable=False, index=True)
+    author_user_id: Mapped[UUID] = mapped_column(UUIDType(), nullable=False)
+    content: Mapped[str] = mapped_column(String(10000), nullable=False)
+    deleted_by: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    reason: Mapped[str] = mapped_column(String(1000), nullable=False)
+    deleted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    purge_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
