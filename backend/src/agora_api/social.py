@@ -92,6 +92,8 @@ def can(server_id: UUID, user_id: UUID, permission: str, db: Session,
         ServerChannelPermission.channel_type == channel_type,
     )).all()
     role_ids = {str(role.id) for role in assigned_roles}
+    everyone_denied: set[str] = set()
+    everyone_allowed: set[str] = set()
     role_denied: set[str] = set()
     role_allowed: set[str] = set()
     member_denied: set[str] = set()
@@ -101,7 +103,10 @@ def can(server_id: UUID, user_id: UUID, permission: str, db: Session,
             allow_set, deny_set = set(json.loads(row.allow_permissions)), set(json.loads(row.deny_permissions))
         except (TypeError, ValueError):
             continue
-        if row.target_type == "role" and str(row.target_id) in role_ids:
+        if row.target_type == "everyone":
+            everyone_denied.update(deny_set)
+            everyone_allowed.update(allow_set)
+        elif row.target_type == "role" and str(row.target_id) in role_ids:
             role_denied.update(deny_set)
             role_allowed.update(allow_set)
         elif row.target_type == "member" and row.target_id == user_id:
@@ -110,6 +115,10 @@ def can(server_id: UUID, user_id: UUID, permission: str, db: Session,
     # Discord-style resolution: role denies, role allows, then member-specific overrides.
     permission_alias = aliases.get(permission, permission)
     allowed = base_allowed
+    if permission in everyone_denied or permission_alias in everyone_denied:
+        allowed = False
+    if permission in everyone_allowed or permission_alias in everyone_allowed:
+        allowed = True
     if permission in role_denied or permission_alias in role_denied:
         allowed = False
     if permission in role_allowed or permission_alias in role_allowed:
