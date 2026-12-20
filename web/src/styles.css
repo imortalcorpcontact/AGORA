@@ -561,3 +561,9 @@ html[data-theme="light"] .notification-item strong{color:#29263f}
 .verification-image-dialog{width:min(920px,100%);max-height:92vh;overflow:auto;border:1px solid var(--border,#344158);border-radius:16px;background:var(--surface,#121c2d);padding:16px;box-shadow:0 24px 80px rgba(0,0,0,.4)}
 .verification-image-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .verification-image-dialog img{display:block;width:100%;height:auto;max-height:78vh;object-fit:contain;border-radius:10px;background:#080d16}
+
+/* Inline image attachments in AGORA conversations */
+.chat-image-link{display:block;width:fit-content;max-width:min(100%,520px);margin:10px 0}
+.chat-image-attachment{display:block;max-width:100%;max-height:420px;width:auto;height:auto;object-fit:contain;border-radius:12px;border:1px solid var(--border,#344158);background:#0b1220;cursor:zoom-in}
+.chat-image-loading{display:inline-block;margin:8px 0;padding:10px 13px;border:1px solid var(--border,#344158);border-radius:10px;color:var(--muted,#a6b2c9);font-size:.86rem}
+@media(max-width:600px){.chat-image-attachment{max-height:320px;max-width:100%}}
