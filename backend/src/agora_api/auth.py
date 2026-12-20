@@ -16,13 +16,16 @@ from agora_api.database import get_db
 from agora_api.models import (
     EmailAction,
     LoginChallenge,
+    MembershipSnapshot,
     PlatformRole,
+    PlatformSetting,
     SchoolCardEvidence,
+    Server,
+    ServerMember,
     TwoFactorSecret,
     User,
     UserSanction,
     UserSession,
-    MembershipSnapshot, Server, ServerMember, PlatformSetting,
 )
 from agora_api.settings import settings
 
