@@ -108,6 +108,8 @@ def platform_roles(user_id, db: Session) -> set[str]:
 
 
 def require_staff(user: User, db: Session) -> set[str]:
+    if user.verification_status != "verified":
+        raise HTTPException(status_code=403, detail="Accès réservé aux comptes vérifiés.")
     roles = platform_roles(user.id, db)
     if not roles.intersection({"moderator", "admin", "founder"}):
         raise HTTPException(status_code=403, detail="Accès réservé à l'équipe AGORA.")
