@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 async function request<T>(path:string,token:string,init?:RequestInit):Promise<T>{
@@ -8,7 +8,7 @@ async function request<T>(path:string,token:string,init?:RequestInit):Promise<T>
   return body as T;
 }
 type Role={id:string;name:string;color:string;position:number;permissions:string[];mentionable:boolean;hoist:boolean};
-type Member={id:string;username:string;handle:string;role:string};
+type Member={id:string;username:string;handle:string;role:string;role_ids?:string[]};
 type Channel={id:string;name:string;type:"text"|"voice"};
 type Category={id:string;name:string;position:number};
 type ChannelMeta={id:string;type:"text"|"voice";category_id:string|null;position:number;topic:string};
@@ -24,14 +24,14 @@ export function ServerSettingsDiscord({token,serverId}:{token:string;serverId:st
  const [roles,setRoles]=useState<Role[]>([]);const [members,setMembers]=useState<Member[]>([]);
  const [channels,setChannels]=useState<Channel[]>([]);const [categories,setCategories]=useState<Category[]>([]);const [meta,setMeta]=useState<ChannelMeta[]>([]);
  const [selectedRole,setSelectedRole]=useState("");const [selectedMember,setSelectedMember]=useState("");
- const [selectedChannel,setSelectedChannel]=useState("");const [overwrite,setOverwrite]=useState<Overwrite|null>(null);
+ const [selectedChannel,setSelectedChannel]=useState("");const [overwrite,setOverwrite]=useState<Overwrite|null>(null);const [assignmentIds,setAssignmentIds]=useState<string[]>([]);
  const [name,setName]=useState("");const [color,setColor]=useState("#99aab5");const [permissions,setPermissions]=useState<string[]>([]);
  const [mentionable,setMentionable]=useState(false);const [hoist,setHoist]=useState(false);
  const [categoryName,setCategoryName]=useState("");const [newRole,setNewRole]=useState(false);
  const [notice,setNotice]=useState("");const [error,setError]=useState("");const [busy,setBusy]=useState(false);
  const activeRole=roles.find(r=>r.id===selectedRole);
  const selectedChannelInfo=channels.find(c=>c.id===selectedChannel);
- const assigned=useMemo(()=>new Set<string>(),[]);
+
  async function load(){
   const [r,m,ch,cat]=await Promise.all([
    request<Role[]>(`/servers/${serverId}/roles`,token),
@@ -45,12 +45,12 @@ export function ServerSettingsDiscord({token,serverId}:{token:string;serverId:st
   if(!selectedChannel&&ch[0])setSelectedChannel(ch[0].id);
  }
  useEffect(()=>{void load().catch(e=>setError(e instanceof Error?e.message:"Chargement impossible."));},[serverId,token]);
- useEffect(()=>{if(activeRole){setName(activeRole.name);setColor(activeRole.color);setPermissions(activeRole.permissions);setMentionable(activeRole.mentionable);setHoist(activeRole.hoist);}},[selectedRole,roles]);
+ useEffect(()=>{if(activeRole){setName(activeRole.name);setColor(activeRole.color);setPermissions(activeRole.permissions);setMentionable(activeRole.mentionable);setHoist(activeRole.hoist);}},[selectedRole,roles]);\n useEffect(()=>{setAssignmentIds(members.find(m=>m.id===selectedMember)?.role_ids??[]);},[selectedMember,members]);
  useEffect(()=>{if(!selectedChannel||!selectedChannelInfo)return;void request<Overwrite[]>(`/servers/${serverId}/channels/${selectedChannel}/overrides?channel_type=${selectedChannelInfo.type}`,token).then(rows=>setOverwrite(rows.find(x=>x.target_type==="role"&&x.target_id===selectedRole)??{target_type:"role",target_id:selectedRole,allow_permissions:[],deny_permissions:[]})).catch(e=>setError(e.message));},[selectedChannel,selectedRole,selectedChannelInfo?.type,serverId,token]);
  async function run(action:()=>Promise<unknown>,message:string){setBusy(true);setError("");setNotice("");try{await action();setNotice(message);await load();}catch(e){setError(e instanceof Error?e.message:"Action impossible.");}finally{setBusy(false);}}
  async function saveRole(){const payload={name,color,position:activeRole?.position??roles.length,permissions,mentionable,hoist};await run(async()=>{if(newRole){const r=await request<Role>(`/servers/${serverId}/roles`,token,{method:"POST",body:JSON.stringify(payload)});setSelectedRole(r.id);setNewRole(false);}else if(selectedRole){await request(`/servers/${serverId}/roles/${selectedRole}`,token,{method:"PUT",body:JSON.stringify(payload)});}},"Rôle enregistré.");}
  function togglePermission(key:string){setPermissions(old=>old.includes(key)?old.filter(x=>x!==key):[...old,key]);}
- async function saveAssignments(){const ids=Array.from(document.querySelectorAll<HTMLInputElement>("[data-role-assignment]:checked")).map(el=>el.value);await run(()=>request(`/servers/${serverId}/members/${selectedMember}/roles`,token,{method:"PUT",body:JSON.stringify({role_ids:ids})}),"Rôles du membre mis à jour.");}
+ async function saveAssignments(){await run(()=>request(`/servers/${serverId}/members/${selectedMember}/roles`,token,{method:"PUT",body:JSON.stringify({role_ids:assignmentIds})}),"Rôles du membre mis à jour.");}
  async function createCategory(){if(!categoryName.trim())return;await run(()=>request(`/servers/${serverId}/channel-categories`,token,{method:"POST",body:JSON.stringify({name:categoryName,position:categories.length})}),"Catégorie créée.");setCategoryName("");}
  async function moveChannel(channel:Channel,category_id:string){await run(()=>request(`/servers/${serverId}/channels/${channel.id}/config`,token,{method:"PUT",body:JSON.stringify({channel_type:channel.type,category_id:category_id||null,position:meta.filter(m=>m.category_id===category_id).length,topic:""})}),"Organisation du salon enregistrée.");}
  async function saveOverwrite(){if(!overwrite||!selectedChannelInfo||!selectedRole)return;await run(()=>request(`/servers/${serverId}/channels/${selectedChannel}/overrides`,token,{method:"PUT",body:JSON.stringify({...overwrite,channel_type:selectedChannelInfo.type,target_type:"role",target_id:selectedRole})}),"Permissions du salon enregistrées.");}
@@ -71,7 +71,7 @@ export function ServerSettingsDiscord({token,serverId}:{token:string;serverId:st
     <button className="discord-primary" disabled={busy||!name.trim()} onClick={()=>void saveRole()}>{busy?"Enregistrement…":"Enregistrer les modifications"}</button></>}
    </div>
   </div>}
-  {tab==="members"&&<div className="discord-settings-grid"><aside className="discord-settings-list"><strong>Membres · {members.length}</strong>{members.map(m=><button key={m.id} className={selectedMember===m.id?"selected":""} onClick={()=>setSelectedMember(m.id)}><i className="discord-member-dot"/><span>{m.username}</span><small>@{m.handle}</small></button>)}</aside><div className="discord-settings-editor"><h3>Rôles attribués</h3><p>Sélectionne les rôles à attribuer à ce membre. Plusieurs rôles peuvent être cumulés.</p>{roles.map(r=><label className="discord-assignment-row" key={r.id}><span><i style={{background:r.color}}/>{r.name}</span><input data-role-assignment value={r.id} type="checkbox" defaultChecked={false}/></label>)}<button className="discord-primary" disabled={!selectedMember||busy} onClick={()=>void saveAssignments()}>Enregistrer les rôles</button></div></div>}
+  {tab==="members"&&<div className="discord-settings-grid"><aside className="discord-settings-list"><strong>Membres · {members.length}</strong>{members.map(m=><button key={m.id} className={selectedMember===m.id?"selected":""} onClick={()=>setSelectedMember(m.id)}><i className="discord-member-dot"/><span>{m.username}</span><small>@{m.handle}</small></button>)}</aside><div className="discord-settings-editor"><h3>Rôles attribués</h3><p>Sélectionne les rôles à attribuer à ce membre. Plusieurs rôles peuvent être cumulés.</p>{roles.map(r=><label className="discord-assignment-row" key={r.id}><span><i style={{background:r.color}}/>{r.name}</span><input value={r.id} type="checkbox" checked={assignmentIds.includes(r.id)} onChange={e=>setAssignmentIds(old=>e.target.checked?[...old,r.id]:old.filter(id=>id!==r.id))}/></label>)}<button className="discord-primary" disabled={!selectedMember||busy} onClick={()=>void saveAssignments()}>Enregistrer les rôles</button></div></div>}
   {tab==="channels"&&<div className="discord-channel-settings"><div className="discord-category-create"><input value={categoryName} onChange={e=>setCategoryName(e.target.value)} placeholder="Nom de la catégorie"/><button onClick={()=>void createCategory()} disabled={busy||!categoryName.trim()}>＋ Créer une catégorie</button></div>
    <div className="discord-channel-columns"><aside className="discord-settings-list"><strong>Salons</strong>{channels.map(ch=><button key={ch.id} className={selectedChannel===ch.id?"selected":""} onClick={()=>setSelectedChannel(ch.id)}><i>{ch.type==="voice"?"◖":"#"}</i><span>{ch.name}</span></button>)}</aside>
    <div className="discord-settings-editor"><h3>{selectedChannelInfo?.name??"Choisis un salon"}</h3>{selectedChannelInfo&&<><label>Catégorie<select value={meta.find(m=>m.id===selectedChannel)?.category_id??""} onChange={e=>void moveChannel(selectedChannelInfo,e.target.value)}><option value="">Aucune catégorie</option>{categories.map(cat=><option key={cat.id} value={cat.id}>{cat.name}</option>)}</select></label><h3>Permissions du salon</h3><label>Rôle concerné<select value={selectedRole} onChange={e=>setSelectedRole(e.target.value)}>{roles.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>{permissionGroups.map(group=><section className="discord-channel-permissions" key={group.title}><h4>{group.title}</h4>{group.items.map(([key,label])=><div key={key}><span>{label}</span><select value={overwrite?.allow_permissions.includes(key)?"allow":overwrite?.deny_permissions.includes(key)?"deny":"inherit"} onChange={e=>setOverwritePermission(key,e.target.value as "allow"|"deny"|"inherit")}><option value="inherit">Neutre</option><option value="allow">Autoriser</option><option value="deny">Refuser</option></select></div>)}</section>)}<button className="discord-primary" onClick={()=>void saveOverwrite()} disabled={busy||!overwrite}>Enregistrer les permissions du salon</button></>}</div></div>
