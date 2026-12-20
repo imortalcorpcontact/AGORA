@@ -260,7 +260,7 @@ function VoiceRoom({token,room}:{token:string;room:{id:string;name:string}}){
         if(msg.type==="answer"){const pc=peers.current.get(msg.peer_id);if(pc)await pc.setRemoteDescription(msg.data);}
         if(msg.type==="ice"){const pc=peers.current.get(msg.peer_id);if(pc&&msg.data?.candidate)await pc.addIceCandidate(msg.data.candidate);}
         if(msg.type==="peer_joined"){const pc=peer(msg.peer_id!);const offer=await pc.createOffer();await pc.setLocalDescription(offer);send({type:"offer",data:{to:msg.peer_id,...offer}});}
-        if(msg.type==="peer_left"){peers.current.get(msg.peer_id!)?.close();peers.current.delete(msg.peer_id!);audioRefs.current.delete(msg.peer_id!);}
+        if(msg.type==="peer_left"){peers.current.get(msg.peer_id!)?.close();peers.current.delete(msg.peer_id!);const audio=audioRefs.current.get(msg.peer_id!);if(audio){audio.pause();audio.srcObject=null;audioRefs.current.delete(msg.peer_id!);}}
       };
       ws.onopen=()=>setConnected(true);
       ws.onerror=()=>setError("Connexion vocale impossible.");
