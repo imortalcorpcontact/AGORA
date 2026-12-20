@@ -262,12 +262,31 @@ function VoiceRoom({token,room}:{token:string;room:{id:string;name:string}}){
         if(msg.type==="peer_joined"){const pc=peer(msg.peer_id!);const offer=await pc.createOffer();await pc.setLocalDescription(offer);send({type:"offer",data:{to:msg.peer_id,...offer}});}
         if(msg.type==="peer_left"){peers.current.get(msg.peer_id!)?.close();peers.current.delete(msg.peer_id!);audioRefs.current.delete(msg.peer_id!);}
       };
-      ws.onopen=()=>setConnected(true);ws.onerror=()=>setError("Connexion vocale impossible.");
-      ws.onclose=()=>setConnected(false);
-    }catch(cause){setError(cause instanceof Error?cause.message:"Microphone indisponible.");}
+      ws.onopen=()=>setConnected(true);
+      ws.onerror=()=>setError("Connexion vocale impossible.");
+      ws.onclose=()=>{if(socket.current===ws)cleanup(false);};
+    }catch(cause){
+      cleanup(false);
+      setError(cause instanceof Error?cause.message:"Microphone indisponible.");
+    }
   }
-  function disconnect(){socket.current?.send(JSON.stringify({type:"leave"}));socket.current?.close();socket.current=null;local.current?.getTracks().forEach(t=>t.stop());local.current=null;peers.current.forEach(p=>p.close());peers.current.clear();audioRefs.current.clear();setConnected(false);}
-  useEffect(()=>()=>disconnect(),[]);
+  function cleanup(closeSocket:boolean){
+    const current=socket.current;
+    socket.current=null;
+    if(current&&closeSocket){
+      if(current.readyState===WebSocket.OPEN)current.send(JSON.stringify({type:"leave"}));
+      if(current.readyState<WebSocket.CLOSING)current.close();
+    }
+    local.current?.getTracks().forEach(track=>track.stop());
+    local.current=null;
+    peers.current.forEach(peer=>peer.close());
+    peers.current.clear();
+    audioRefs.current.forEach(audio=>{audio.pause();audio.srcObject=null;});
+    audioRefs.current.clear();
+    setConnected(false);
+  }
+  function disconnect(){cleanup(true);}
+  useEffect(()=>()=>cleanup(true),[]);
   return <article className="voice-room"><div><strong>{room.name}</strong><small>Audio WebRTC pair-à-pair</small></div>{connected?<button onClick={disconnect}>Quitter</button>:<button onClick={()=>void connect()}>Rejoindre</button>}{error&&<small className="form-error">{error}</small>}</article>;
 }
 
