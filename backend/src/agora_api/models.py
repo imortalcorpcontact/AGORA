@@ -64,7 +64,7 @@ class SchoolCardEvidence(Base):
     __table_args__ = (
         UniqueConstraint("user_id", name="uq_school_card_evidence_user"),
         CheckConstraint(
-            "byte_size > 0 AND byte_size <= 5242880",
+            "byte_size > 0 AND byte_size <= 20971520",
             name="ck_school_card_evidence_size",
         ),
     )
