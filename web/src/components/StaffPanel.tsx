@@ -187,13 +187,16 @@ export function StaffPanel({token,roles,username}:Props) {
   }
 
   async function deleteAccount(member:ManagedAccount){
-    if(!window.confirm(`Supprimer les données d’identification de @${member.handle} ? Cette action est irréversible.`))return;
+    const reason=window.prompt("Motif de suppression du compte (8 caractères minimum) :");
+    if(!reason||reason.trim().length<8)return;
+    if(!window.confirm(`Archiver et anonymiser @${member.handle} ? Cette action est irréversible.`))return;
     setBusy(member.id);setError("");
-    try{const r=await fetch(`${API}/api/v1/admin/accounts/${member.id}`,{method:"DELETE",headers:{Authorization:`Bearer ${token}`}});
+    try{const r=await fetch(`${API}/api/v1/admin/users/${member.id}/delete-account`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({reason})});
       const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(readableApiError(data.detail,"Suppression refusée."));
-      await loadManagement("accounts");setNotice("Compte anonymisé et accès révoqué.");
+      await loadManagement("accounts");setNotice("Compte anonymisé et ajouté à la catégorie des comptes supprimés.");
     }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
   }
+
   async function removeServer(server:ManagedServer){
     if(!window.confirm(`Supprimer définitivement le serveur « ${server.name} » et son contenu ?`))return;
     setBusy(server.id);setError("");
@@ -217,7 +220,8 @@ export function StaffPanel({token,roles,username}:Props) {
     <div className="staff-hero"><div><p className="eyebrow">CENTRE DE CONTRÔLE · AGORA</p><h1>{founder?"Espace fondateur":admin?"Administration":"Modération"}</h1><p>Bonjour {username}, voici les outils de ton équipe.</p></div><span className="staff-role">{founder?"FONDATEUR":admin?"ADMINISTRATEUR":"MODÉRATEUR"}</span></div>
     <nav className="staff-tabs">
       {founder&&<button className={tab==="overview"?"active":""} onClick={()=>setTab("overview")}>Vue générale</button>}
-      {founder&&<button className={tab==="staff"?"active":""} onClick={()=>setTab("staff")}>Équipe & rôles</button>}\n      {founder&&<button className={tab==="audit"?"active":""} onClick={()=>{setTab("audit");void loadAudit();}}>Journal & suppressions</button>}
+      {founder&&<button className={tab==="staff"?"active":""} onClick={()=>setTab("staff")}>Équipe & rôles</button>}
+      {founder&&<button className={tab==="audit"?"active":""} onClick={()=>{setTab("audit");void loadAudit();}}>Journal & suppressions</button>}
       {(admin||founder)&&<button className={tab==="verification"?"active":""} onClick={()=>setTab("verification")}>Comptes</button>}
       {(admin||founder)&&<button className={tab==="entitlements"?"active":""} onClick={()=>{setTab("entitlements");void loadEntitlementUsers();}}>Premium & boosts</button>}
       {(admin||founder)&&<button className={tab==="accounts"?"active":""} onClick={()=>{setTab("accounts");void loadManagement("accounts");}}>Gestion des comptes</button>}
