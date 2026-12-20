@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+import secrets
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
@@ -278,6 +279,7 @@ def restore_account(user_id: str, actor: User = CURRENT_USER_DEPENDENCY, db: Ses
     now = datetime.now(UTC)
     sanctions = db.scalars(select(UserSanction).where(
         UserSanction.target_user_id == target.id, UserSanction.sanction_type == "permanent_ban",
+        UserSanction.reason == "Suspension administrative du compte.",
         UserSanction.revoked_at.is_(None),
     )).all()
     for sanction in sanctions:
@@ -311,3 +313,33 @@ def delete_managed_server(server_id: str, actor: User = CURRENT_USER_DEPENDENCY,
     db.delete(server)
     db.commit()
     return {"server_id": server_id, "deleted": True}
+
+
+@router.delete("/accounts/{user_id}")
+def delete_account(user_id: str, actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
+    _require_admin(actor, db)
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Compte introuvable.")
+    target_roles = set(db.scalars(select(PlatformRole.role).where(PlatformRole.user_id == target.id)).all())
+    if "founder" in target_roles:
+        raise HTTPException(status_code=403, detail="Un compte fondateur ne peut pas être supprimé.")
+    if target.id == actor.id:
+        raise HTTPException(status_code=409, detail="Tu ne peux pas supprimer ton propre compte.")
+    now = datetime.now(UTC)
+    for session in db.scalars(select(UserSession).where(
+        UserSession.user_id == target.id, UserSession.revoked_at.is_(None)
+    )).all():
+        session.revoked_at = now
+    for role in db.scalars(select(PlatformRole).where(PlatformRole.user_id == target.id)).all():
+        db.delete(role)
+    # Keep relational integrity for historical messages and moderation records,
+    # while removing the account's identifying and login information.
+    target.username = "Compte supprimé"
+    target.handle = f"deleted_{str(target.id).replace('-', '')[:24]}"
+    target.email = f"deleted+{target.id}@accounts.agora.invalid"
+    target.password_hash = secrets.token_hex(64)
+    target.verification_status = "rejected"
+    target.email_verified_at = None
+    db.commit()
+    return {"user_id": str(target.id), "deleted": True, "anonymized": True}
