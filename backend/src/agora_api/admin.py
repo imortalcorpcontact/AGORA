@@ -250,8 +250,8 @@ def suspend_account(user_id: str, actor: User = CURRENT_USER_DEPENDENCY, db: Ses
     if target is None:
         raise HTTPException(status_code=404, detail="Compte introuvable.")
     target_roles = set(db.scalars(select(PlatformRole.role).where(PlatformRole.user_id == target.id)).all())
-    if "founder" in target_roles:
-        raise HTTPException(status_code=403, detail="Un compte fondateur ne peut pas être suspendu ici.")
+    if "founder" in target_roles or (target_roles.intersection({"admin", "moderator"}) and "founder" not in roles):
+        raise HTTPException(status_code=403, detail="Seuls les fondateurs peuvent suspendre un membre de l’équipe.")
     if target.id == actor.id:
         raise HTTPException(status_code=409, detail="Tu ne peux pas suspendre ton propre compte.")
     existing = db.scalar(select(UserSanction.id).where(
@@ -322,8 +322,8 @@ def delete_account(user_id: str, actor: User = CURRENT_USER_DEPENDENCY, db: Sess
     if target is None:
         raise HTTPException(status_code=404, detail="Compte introuvable.")
     target_roles = set(db.scalars(select(PlatformRole.role).where(PlatformRole.user_id == target.id)).all())
-    if "founder" in target_roles:
-        raise HTTPException(status_code=403, detail="Un compte fondateur ne peut pas être supprimé.")
+    if "founder" in target_roles or (target_roles.intersection({"admin", "moderator"}) and "founder" not in _require_admin(actor, db)):
+        raise HTTPException(status_code=403, detail="Seuls les fondateurs peuvent supprimer un membre de l’équipe.")
     if target.id == actor.id:
         raise HTTPException(status_code=409, detail="Tu ne peux pas supprimer ton propre compte.")
     now = datetime.now(UTC)
