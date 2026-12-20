@@ -131,6 +131,13 @@ def expel_user(user: User, sanction: UserSanction, db: Session) -> int:
 
 
 def restore_memberships(user_id: UUID, sanction: UserSanction, db: Session) -> int:
+    deleted = db.scalar(select(DeletedAccountRecord.id).where(DeletedAccountRecord.user_id == user_id))
+    if deleted is not None:
+        for snapshot in db.scalars(select(MembershipSnapshot).where(MembershipSnapshot.sanction_id == sanction.id)).all():
+            db.delete(snapshot)
+        for snapshot in db.scalars(select(StudyGroupMembershipSnapshot).where(StudyGroupMembershipSnapshot.sanction_id == sanction.id)).all():
+            db.delete(snapshot)
+        return 0
     snapshots = db.scalars(select(MembershipSnapshot).where(MembershipSnapshot.sanction_id == sanction.id)).all()
     restored = 0
     for snap in snapshots:
@@ -316,6 +323,8 @@ def archive_deleted_account(user_id: UUID, payload: DeleteAccountInput, actor: U
     now = utc_now()
     for member in db.scalars(select(ServerMember).where(ServerMember.user_id == target.id)).all():
         db.delete(member)
+    for group_member in db.scalars(select(StudyGroupMember).where(StudyGroupMember.user_id == target.id)).all():
+        db.delete(group_member)
     for session in db.scalars(select(UserSession).where(UserSession.user_id == target.id, UserSession.revoked_at.is_(None))).all():
         session.revoked_at = now
     for owned_server in db.scalars(select(Server).where(Server.owner_user_id == target.id)).all():
