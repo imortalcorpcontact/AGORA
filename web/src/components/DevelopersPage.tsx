@@ -52,7 +52,7 @@ export function DevelopersPage() {
     </header>
     <section className="developers-grid" aria-label="Équipe de développement">
       {developers.map(person => <article className="developer-card" key={person.name}>
-        <div className={`developer-avatar ${person.avatarClass}`} aria-hidden="true"><span>{person.avatar}</span></div>
+        <div className={`developer-avatar ${person.avatarClass}`}><img src={person.avatarClass === "fox" ? "/developers/fox.zip.webp" : "/developers/nyvex.webp"} alt={`Photo de profil de ${person.name}`} loading="lazy" /></div>
         <span className="developer-role">{person.role}</span>
         <h2>{person.name}</h2>
         <p className="developer-subtitle">{person.subtitle}</p>
