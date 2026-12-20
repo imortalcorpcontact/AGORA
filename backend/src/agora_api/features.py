@@ -28,9 +28,9 @@ from agora_api.database import get_db
 from agora_api.models import (
     Attachment,
     Base,
+    PlatformRole,
     Server,
     ServerMember,
-    PlatformRole,
     User,
     UUIDType,
     utc_now,
@@ -294,8 +294,12 @@ def ensure_class_server(classroom: Classroom, owner: User, db: Session) -> Serve
         current_owner = db.get(User, server.owner_user_id)
         if verified_platform_owner(current_owner) is None:
             replacement_owner = find_platform_owner()
-            if replacement_owner is not None:
-                server.owner_user_id = replacement_owner.id
+            if replacement_owner is None:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Impossible de sécuriser le serveur de classe : aucun responsable AGORA vérifié n'est disponible.",
+                )
+            server.owner_user_id = replacement_owner.id
 
     members = db.scalars(
         select(ServerMember).where(ServerMember.server_id == server.id)
