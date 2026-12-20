@@ -34,7 +34,8 @@ export function WorkspaceHub({ token }: Props) {
   const [room,setRoom]=useState("");
   const [weekday,setWeekday]=useState("0");
   const [location,setLocation]=useState("");
-  const [capacity,setCapacity]=useState("30");\n  const [quizJson,setQuizJson]=useState('[{"question":"Quelle est la capitale de la France ?","options":["Paris","Lyon","Marseille"],"answer":"Paris"}]');
+  const [capacity,setCapacity]=useState("30");
+  const [quizJson,setQuizJson]=useState('[{"question":"Quelle est la capitale de la France ?","options":["Paris","Lyon","Marseille"],"answer":"Paris"}]');
   const headers = { Authorization: "Bearer " + token, "Content-Type":"application/json" };
 
   async function load(next=tab) {
