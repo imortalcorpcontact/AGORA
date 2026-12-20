@@ -155,6 +155,9 @@ def register(payload: RegisterInput, db: Session = DB) -> dict[str, str]:
     if payload.account_type != "student":
         raise HTTPException(status_code=422, detail="AGORA est réservée aux élèves et étudiants.")
     email = payload.email.strip().lower()
+    email_fingerprint = "sha256:" + hashlib.sha256(email.encode()).hexdigest()
+    if db.scalar(select(DeletedAccountRecord.id).where(DeletedAccountRecord.former_email == email_fingerprint)) is not None:
+        raise HTTPException(status_code=409, detail="Cette adresse est associée à un compte supprimé et ne peut pas être réutilisée.")
     handle = payload.handle.lower()
     if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
         raise HTTPException(status_code=422, detail="Adresse e-mail invalide.")
