@@ -10,6 +10,13 @@ type ManagedAccount = {id:string;username:string;handle:string;email:string;veri
 type ManagedServer = {id:string;name:string;description:string;visibility:string;category:string;owner:string;owner_handle:string};
 type ManagedSuggestion = {id:string;title:string;category:string;description:string;status:string;staff_response:string;votes:number};
 type AuditEvent = {id:string;actor_user_id:string;target_user_id:string|null;target_message_id:string|null;event_type:string;reason:string;details:string;created_at:string};
+type SafetySanction = {id:string;target_user_id:string;type:string;reason:string;expires_at:string|null;revoked:boolean;created_at:string};
+type DeletedAccount = {id:string;username:string;handle:string;email:string;reason:string;deleted_at:string};
+type TrashItem = {id:string;message_id:string;content:string;reason:string;purge_at:string};
+type Appeal = {id:string;user_id:string;message:string;status:string;created_at:string};
+type SpamItem = {id:string;user_id:string;event_type:string;details:string;created_at:string};
+type IPBanItem = {id:string;reason:string;expires_at:string|null;revoked:boolean;created_at:string};
+type SafetyStats = {users:number;servers:number;messages:number;direct_messages:number;reports_open:number;active_sanctions:number};
 type Props = { token:string; roles:string[]; username:string };
 
 function readableApiError(detail: unknown, fallback: string): string {
@@ -57,6 +64,20 @@ export function StaffPanel({token,roles,username}:Props) {
   const [auditEvents,setAuditEvents]=useState<AuditEvent[]>([]);
   const [messageIdToDelete,setMessageIdToDelete]=useState("");
   const [messageDeleteReason,setMessageDeleteReason]=useState("");
+  const [safetySanctions,setSafetySanctions]=useState<SafetySanction[]>([]);
+  const [deletedAccounts,setDeletedAccounts]=useState<DeletedAccount[]>([]);
+  const [trashItems,setTrashItems]=useState<TrashItem[]>([]);
+  const [appeals,setAppeals]=useState<Appeal[]>([]);
+  const [spamItems,setSpamItems]=useState<SpamItem[]>([]);
+  const [ipBans,setIpBans]=useState<IPBanItem[]>([]);
+  const [safetyStats,setSafetyStats]=useState<SafetyStats|null>(null);
+  const [maintenance,setMaintenance]=useState(false);
+  const [sanctionTarget,setSanctionTarget]=useState("");
+  const [sanctionType,setSanctionType]=useState("temporary_ban");
+  const [sanctionReason,setSanctionReason]=useState("");
+  const [sanctionDuration,setSanctionDuration]=useState("24");
+  const [ipAddress,setIpAddress]=useState("");
+  const [ipBanReason,setIpBanReason]=useState("");
   async function loadUsers(){
     setLoading(true);setError("");
     try { const r=await fetch(`${API}/api/v1/admin/users`,{headers:{Authorization:`Bearer ${token}`}});
@@ -107,6 +128,44 @@ export function StaffPanel({token,roles,username}:Props) {
       const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(readableApiError(data.detail,"Suppression refusée."));
       setNotice("Message supprimé et action inscrite au journal.");setMessageIdToDelete("");setMessageDeleteReason("");await loadAudit();
     }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
+  }
+
+  async function loadSafety(){
+    setLoading(true);setError("");
+    try{
+      const paths=["sanctions","deleted-accounts","message-trash","appeals","statistics","spam-events","ip-bans"];
+      const values=await Promise.all(paths.map(async path=>{const r=await fetch(`${API}/api/v1/admin/${path}`,{headers:{Authorization:`Bearer ${token}`}});const d=await r.json();if(!r.ok)throw new Error(readableApiError(d.detail,"Chargement du centre de sécurité impossible."));return d;}));
+      setSafetySanctions(values[0]);setDeletedAccounts(values[1]);setTrashItems(values[2]);setAppeals(values[3]);setSafetyStats(values[4]);setSpamItems(values[5]);setIpBans(values[6]);
+    }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setLoading(false);}
+  }
+  async function createSanction(){
+    if(!sanctionTarget.trim()||sanctionReason.trim().length<8){setError("Identifiant du membre et motif obligatoire.");return;}
+    setBusy("sanction");setError("");
+    try{const r=await fetch(`${API}/api/v1/admin/users/${sanctionTarget}/sanctions`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({sanction_type:sanctionType,reason:sanctionReason,duration_hours:sanctionType==="temporary_ban"?Number(sanctionDuration):null})});const d=await r.json();if(!r.ok)throw new Error(readableApiError(d.detail,"Sanction refusée."));setNotice("Sanction appliquée. Adhésions expulsées : "+(d.expelled_memberships??0));setSanctionReason("");await loadSafety();}catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
+  }
+  async function createIPBan(){
+    if(!sanctionTarget.trim()||!ipAddress.trim()||ipBanReason.trim().length<8){setError("Identifiant, adresse IP et motif obligatoires.");return;}
+    setBusy("ipban");setError("");
+    try{const r=await fetch(`${API}/api/v1/admin/users/${sanctionTarget}/ip-ban`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({address:ipAddress,reason:ipBanReason})});const d=await r.json();if(!r.ok)throw new Error(readableApiError(d.detail,"Blocage IP refusé."));setNotice("Blocage IP enregistré sous forme d'empreinte chiffrée.");setIpAddress("");setIpBanReason("");await loadSafety();}catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
+  }
+  async function revokeSanction(id:string){
+    if(!window.confirm("Lever cette sanction et restaurer les anciennes adhésions si possible ?"))return;
+    setBusy(id);setError("");
+    try{const r=await fetch(`${API}/api/v1/admin/sanctions/${id}/revoke`,{method:"POST",headers:{Authorization:`Bearer ${token}`}});const d=await r.json();if(!r.ok)throw new Error(readableApiError(d.detail,"Action refusée."));setNotice("Sanction levée. Adhésions restaurées : "+(d.restored_memberships??0));await loadSafety();}catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
+  }
+  async function restoreTrash(id:string){
+    setBusy(id);setError("");
+    try{const r=await fetch(`${API}/api/v1/admin/message-trash/${id}/restore`,{method:"POST",headers:{Authorization:`Bearer ${token}`}});const d=await r.json();if(!r.ok)throw new Error(readableApiError(d.detail,"Restauration refusée."));await loadSafety();}catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
+  }
+  async function decideAppeal(id:string,status:"accepted"|"rejected"){
+    const response=window.prompt("Réponse destinée au membre (5 caractères minimum) :");
+    if(!response||response.trim().length<5)return;
+    setBusy(id);setError("");
+    try{const r=await fetch(`${API}/api/v1/admin/appeals/${id}/decision`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({status,staff_response:response})});const d=await r.json();if(!r.ok)throw new Error(readableApiError(d.detail,"Décision refusée."));await loadSafety();}catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
+  }
+  async function setMaintenanceMode(enabled:boolean){
+    setBusy("maintenance");setError("");
+    try{const r=await fetch(`${API}/api/v1/admin/maintenance?enabled=${enabled}`,{method:"POST",headers:{Authorization:`Bearer ${token}`}});const d=await r.json();if(!r.ok)throw new Error(readableApiError(d.detail,"Modification refusée."));setMaintenance(enabled);setNotice(enabled?"Mode maintenance activé.":"Mode maintenance désactivé.");}catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
   }
 
   async function loadManagement(kind:"accounts"|"servers"|"suggestions"){
@@ -178,6 +237,29 @@ export function StaffPanel({token,roles,username}:Props) {
       </div>
       {loading?<p>Chargement…</p>:auditEvents.map(event=><article className="staff-user" key={event.id}><div><strong>{event.event_type}</strong><p>{new Date(event.created_at).toLocaleString("fr-FR")} · acteur {event.actor_user_id}</p><span>Message : {event.target_message_id??"—"} · membre : {event.target_user_id??"—"}</span><p>{event.reason}</p></div></article>)}
       {!loading&&auditEvents.length===0&&<p>Aucune action enregistrée.</p>}
+    </div>}
+    {tab==="safety"&&founder&&<div className="staff-card">
+      <div className="staff-card-head"><div><h2>Sécurité et administration</h2><p>Sanctions, comptes supprimés, recours, anti-spam, sessions et maintenance.</p></div><button onClick={()=>void loadSafety()}>Actualiser</button></div>
+      {safetyStats&&<div className="staff-stats"><article><small>COMPTES</small><strong>{safetyStats.users}</strong></article><article><small>SERVEURS</small><strong>{safetyStats.servers}</strong></article><article><small>MESSAGES</small><strong>{safetyStats.messages}</strong></article><article><small>SIGNAL. OUVERTS</small><strong>{safetyStats.reports_open}</strong></article></div>}
+      <div className="staff-note"><strong>Mode maintenance</strong><p>Bloque l'accès des membres à l'application, tout en laissant l'équipe accéder aux outils de gestion.</p><button disabled={!!busy} onClick={()=>void setMaintenanceMode(!maintenance)}>{maintenance?"Désactiver la maintenance":"Activer la maintenance"}</button></div>
+      <div className="staff-note"><strong>Sanctionner un compte</strong>
+        <label>UUID du membre</label><input className="staff-search" value={sanctionTarget} onChange={e=>setSanctionTarget(e.target.value)} placeholder="UUID du compte"/>
+        <label>Type de sanction</label><select value={sanctionType} onChange={e=>setSanctionType(e.target.value)}><option value="temporary_ban">Bannissement temporaire</option><option value="permanent_ban">Bannissement définitif</option><option value="warning">Avertissement</option><option value="temporary_restriction">Restriction temporaire</option></select>
+        {sanctionType==="temporary_ban"&&<label>Durée en heures<input type="number" min="1" max="8760" value={sanctionDuration} onChange={e=>setSanctionDuration(e.target.value)}/></label>}
+        <label>Motif</label><textarea className="staff-search" value={sanctionReason} onChange={e=>setSanctionReason(e.target.value)} rows={2}/>
+        <button className="danger-button" disabled={!!busy||!sanctionTarget.trim()||sanctionReason.trim().length<8} onClick={()=>void createSanction()}>Appliquer la sanction et expulser</button>
+      </div>
+      <div className="staff-note"><strong>Bannissement IP (fondateur)</strong><p>L'adresse est transformée en empreinte HMAC et n'est pas réaffichée. Nécessite AGORA_IP_BAN_SECRET et la configuration du proxy de confiance.</p>
+        <label>Adresse IP</label><input className="staff-search" value={ipAddress} onChange={e=>setIpAddress(e.target.value)} placeholder="Adresse IP à bloquer"/>
+        <label>Motif</label><textarea className="staff-search" value={ipBanReason} onChange={e=>setIpBanReason(e.target.value)} rows={2}/>
+        <button className="danger-button" disabled={!!busy||!sanctionTarget.trim()||!ipAddress.trim()||ipBanReason.trim().length<8} onClick={()=>void createIPBan()}>Bloquer cette IP</button>
+      </div>
+      <h3>Sanctions actives et historiques</h3>{safetySanctions.map(x=><article className="staff-user" key={x.id}><div><strong>{x.type} · @{x.target_user_id.slice(0,8)}</strong><p>{x.reason}</p><span>{x.revoked?"Levée":x.expires_at?"Expire le "+new Date(x.expires_at).toLocaleString("fr-FR"):"Sans expiration"}</span></div>{!x.revoked&&<button disabled={!!busy} onClick={()=>void revokeSanction(x.id)}>Lever</button>}</article>)}
+      <h3>Comptes supprimés</h3>{deletedAccounts.map(x=><article className="staff-user" key={x.id}><div><strong>{x.username} · @{x.handle}</strong><p>{x.email}</p><span>{x.reason} · {new Date(x.deleted_at).toLocaleString("fr-FR")}</span></div></article>)}
+      <h3>Corbeille de modération (rétention 30 jours)</h3>{trashItems.map(x=><article className="staff-user" key={x.id}><div><strong>{x.content.slice(0,100)}</strong><p>{x.reason}</p><span>Expire le {new Date(x.purge_at).toLocaleString("fr-FR")}</span></div><button disabled={!!busy} onClick={()=>void restoreTrash(x.id)}>Restaurer</button></article>)}
+      <h3>Recours de sanctions</h3>{appeals.map(x=><article className="staff-user" key={x.id}><div><strong>Compte {x.user_id.slice(0,8)} · {x.status}</strong><p>{x.message}</p></div>{x.status==="pending"&&<div className="staff-user-actions"><button disabled={!!busy} onClick={()=>void decideAppeal(x.id,"accepted")}>Accepter</button><button className="danger-button" disabled={!!busy} onClick={()=>void decideAppeal(x.id,"rejected")}>Refuser</button></div>}</article>)}
+      <h3>Alertes anti-spam</h3>{spamItems.map(x=><article className="staff-user" key={x.id}><div><strong>{x.event_type} · {x.user_id.slice(0,8)}</strong><p>{x.details}</p><span>{new Date(x.created_at).toLocaleString("fr-FR")}</span></div></article>)}
+      <h3>Bannissements IP</h3>{ipBans.map(x=><article className="staff-user" key={x.id}><div><strong>{x.revoked?"Levée":"Actif"}</strong><p>{x.reason}</p><span>{x.expires_at?new Date(x.expires_at).toLocaleString("fr-FR"):"Sans expiration"}</span></div></article>)}
     </div>}
     {tab==="overview"&&founder&&<><div className="staff-stats">
       <article><small>MEMBRES</small><strong>{stats.total}</strong><span>Comptes enregistrés</span></article>
