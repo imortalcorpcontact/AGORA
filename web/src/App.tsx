@@ -487,6 +487,7 @@ export default function App() {
         const form = new FormData(); form.append("file", messageFile);
         await request(`/files?server_id=${selectedServer}&message_id=${sent.id}`, token, {method:"POST", body:form});
       }
+      if(selectedChannel) await request(`/workspace/channels/${selectedChannel}/draft`,token,{method:"DELETE"});
       setMessageText(""); setMessageFile(null); setReplyTarget(null);
       setMessages(await request<Message[]>(`/servers/${selectedServer}/channels/${selectedChannel}/messages`, token));
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Envoi impossible."); }
