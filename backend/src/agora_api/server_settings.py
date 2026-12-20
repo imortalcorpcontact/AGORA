@@ -83,6 +83,35 @@ class OverwriteInput(BaseModel):
     deny_permissions: list[str] = Field(default_factory=list, max_length=60)
 
 
+
+class ChannelRenameInput(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    channel_type: str = Field(pattern="^(text|voice)$")
+
+
+@router.put("/servers/{server_id}/channels/{channel_id}/rename")
+def rename_channel(server_id: UUID, channel_id: UUID, payload: ChannelRenameInput, user: User = VERIFIED, db: Session = DB):
+    require_owner(server_id, user, db, "manage_channels")
+    channel = db.get(ServerChannel, channel_id) if payload.channel_type == "text" else db.get(VoiceRoom, channel_id)
+    if channel is None or channel.server_id != server_id:
+        raise HTTPException(status_code=404, detail="Salon introuvable.")
+    channel.name = re.sub(r"[^a-z0-9-]", "-", payload.name.strip().lower()).strip("-")[:80]
+    if len(channel.name) < 2:
+        raise HTTPException(status_code=422, detail="Nom de salon invalide.")
+    db.commit()
+    return {"id": str(channel.id), "name": channel.name, "type": payload.channel_type}
+
+
+@router.delete("/servers/{server_id}/channels/{channel_id}")
+def delete_channel(server_id: UUID, channel_id: UUID, channel_type: str, user: User = VERIFIED, db: Session = DB):
+    require_owner(server_id, user, db, "manage_channels")
+    channel = db.get(ServerChannel, channel_id) if channel_type == "text" else db.get(VoiceRoom, channel_id) if channel_type == "voice" else None
+    if channel is None or channel.server_id != server_id:
+        raise HTTPException(status_code=404, detail="Salon introuvable.")
+    db.delete(channel)
+    db.commit()
+    return {"deleted": True}
+
 @router.get("/servers/{server_id}/roles")
 def list_roles(server_id: UUID, user: User = VERIFIED, db: Session = DB):
     if db.get(ServerMember, (server_id, user.id)) is None:
