@@ -287,7 +287,7 @@ def archive_deleted_account(user_id: UUID, payload: DeleteAccountInput, actor: U
     if target.id == actor.id or db.scalar(select(PlatformRole.id).where(PlatformRole.user_id == target.id, PlatformRole.role == "founder")):
         raise HTTPException(status_code=403, detail="Impossible de supprimer un compte fondateur depuis cette interface.")
     record = DeletedAccountRecord(user_id=target.id, former_username=target.username, former_handle=target.handle,
-        former_email="anonymized", reason=payload.reason.strip(), deleted_by=actor.id)
+        former_email="sha256:" + hashlib.sha256(target.email.casefold().encode()).hexdigest(), reason=payload.reason.strip(), deleted_by=actor.id)
     profile = db.get(UserProfile, target.id)
     if profile is not None:
         db.delete(profile)
