@@ -9,18 +9,18 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 from sqlalchemy import select
 
-from agora_api.auth import current_user
+from agora_api.auth import require_verified
 from agora_api.database import get_db, get_session_factory
 from agora_api.models import AppNotification, ServerMember, User, VoiceRoom
 
 router = APIRouter(tags=["realtime"])
-DB = Depends(get_db)
+DB = Depends(get_db)\nVERIFIED_USER = Depends(require_verified)
 _tickets: dict[str, tuple[UUID, float]] = {}
 _voice_peers: dict[str, dict[WebSocket, str]] = defaultdict(dict)
 
 
 @router.post("/realtime/ticket")
-def create_realtime_ticket(user: User = Depends(current_user)):  # noqa: B008
+def create_realtime_ticket(user: User = VERIFIED_USER):
     now = time.time()
     for key, (_, expiry) in list(_tickets.items()):
         if expiry < now:
