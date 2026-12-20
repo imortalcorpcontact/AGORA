@@ -221,6 +221,12 @@ def send_channel_message(server_id: UUID, channel_id: UUID, payload: MessageInpu
         raise HTTPException(status_code=422, detail="Ton message contient un terme interdit par la modération de ce serveur.")
     message = Message(server_id=server_id, channel_id=channel_id, author_user_id=user.id, content=payload.content.strip())
     db.add(message)
+    db.flush()
+    recipients = db.scalars(select(ServerMember.user_id).where(
+        ServerMember.server_id == server_id, ServerMember.user_id != user.id
+    )).all()
+    for recipient_id in recipients:
+        notify(db, recipient_id, "server_message", "Nouveau message", f"{user.username} a écrit dans un serveur.", {"server_id": str(server_id)})
     db.commit()
     return {"id": str(message.id), "content": message.content, "created_at": message.created_at.isoformat()}
 
@@ -245,7 +251,7 @@ def send_message(server_id: UUID, payload: MessageInput, user: User = VERIFIED_U
         raise HTTPException(status_code=403, detail="Permission d’envoi manquante.")
     blocked = db.scalars(select(ServerWordFilter.normalized_word).where(ServerWordFilter.server_id == server_id)).all()
     normalized_content = payload.content.casefold()
-    if any(re.search(r"(?<!\\w)" + re.escape(word) + r"(?!\\w)", normalized_content) for word in blocked):
+    if any(re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", normalized_content) for word in blocked):
         raise HTTPException(status_code=422, detail="Ton message contient un terme interdit par la modération de ce serveur.")
     message = Message(id=uuid4(), server_id=server_id, author_user_id=user.id, content=payload.content.strip())
     db.add(message)
