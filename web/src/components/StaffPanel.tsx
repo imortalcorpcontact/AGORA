@@ -74,7 +74,10 @@ export function StaffPanel({token,roles,username}:Props) {
   const [safetyStats,setSafetyStats]=useState<SafetyStats|null>(null);
   const [maintenance,setMaintenance]=useState(false);
   const [sessionUserId,setSessionUserId]=useState("");
-  const [sessionRows,setSessionRows]=useState<SessionItem[]>([]);\n  const [badgeTarget,setBadgeTarget]=useState("");\n  const [badgeKey,setBadgeKey]=useState("entraide");\n  const [badgeReason,setBadgeReason]=useState("");
+  const [sessionRows,setSessionRows]=useState<SessionItem[]>([]);
+  const [badgeTarget,setBadgeTarget]=useState("");
+  const [badgeKey,setBadgeKey]=useState("entraide");
+  const [badgeReason,setBadgeReason]=useState("");
   const [sanctionTarget,setSanctionTarget]=useState("");
   const [sanctionType,setSanctionType]=useState("temporary_ban");
   const [sanctionReason,setSanctionReason]=useState("");
