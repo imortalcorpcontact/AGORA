@@ -177,6 +177,7 @@ class StudyResource(Base):
     grade: Mapped[str] = mapped_column(String(20), nullable=False)
     description: Mapped[str] = mapped_column(String(1200), nullable=False, default="")
     resource_url: Mapped[str] = mapped_column(String(1000), nullable=False)
+    classroom_id: Mapped[UUID | None] = mapped_column(UUIDType(), ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
