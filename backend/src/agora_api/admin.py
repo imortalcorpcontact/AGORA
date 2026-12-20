@@ -111,6 +111,8 @@ def grant_role(payload: RoleChange, actor: User = CURRENT_USER_DEPENDENCY, db: S
     existing = db.scalar(select(PlatformRole).where(PlatformRole.user_id == target.id, PlatformRole.role == payload.role))
     if existing is None:
         db.add(PlatformRole(user_id=target.id, role=payload.role))
+        db.add(PlatformAuditEvent(actor_user_id=actor.id, target_user_id=target.id,
+                                  event_type="platform_role_granted", reason=f"Rôle attribué : {payload.role}"))
         db.commit()
     return {"user_id": str(target.id), "role": payload.role}
 
@@ -128,6 +130,8 @@ def revoke_role(user_id: str, role: str, actor: User = CURRENT_USER_DEPENDENCY, 
     assignment = db.scalar(select(PlatformRole).where(PlatformRole.user_id == target.id, PlatformRole.role == role))
     if assignment is not None:
         db.delete(assignment)
+        db.add(PlatformAuditEvent(actor_user_id=actor.id, target_user_id=target.id,
+                                  event_type="platform_role_revoked", reason=f"Rôle retiré : {role}"))
         db.commit()
     return {"user_id": str(target.id), "role": role, "revoked": True}
 
