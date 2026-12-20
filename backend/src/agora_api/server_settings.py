@@ -284,6 +284,7 @@ def create_category(server_id: UUID, payload: CategoryInput, user: User = VERIFI
     require_owner(server_id, user, db, "manage_channels")
     category = ServerChannelCategory(id=uuid4(), server_id=server_id, name=payload.name.strip(), position=payload.position)
     db.add(category)
+    audit_server_action(db, user, server_id, "server_channel_category_created", details={"category_id": str(category.id), "name": category.name})
     db.commit()
     return {"id": str(category.id), "name": category.name, "position": category.position}
 
@@ -295,6 +296,7 @@ def update_category(server_id: UUID, category_id: UUID, payload: CategoryInput, 
     if category is None or category.server_id != server_id:
         raise HTTPException(status_code=404, detail="Catégorie introuvable.")
     category.name, category.position = payload.name.strip(), payload.position
+    audit_server_action(db, user, server_id, "server_channel_category_updated", details={"category_id": str(category.id), "name": category.name})
     db.commit()
     return {"id": str(category.id), "name": category.name, "position": category.position}
 
@@ -306,6 +308,7 @@ def delete_category(server_id: UUID, category_id: UUID, user: User = VERIFIED, d
     if category is None or category.server_id != server_id:
         raise HTTPException(status_code=404, detail="Catégorie introuvable.")
     db.delete(category)
+    audit_server_action(db, user, server_id, "server_channel_category_deleted", details={"category_id": str(category_id)})
     db.commit()
     return {"deleted": True}
 
@@ -323,6 +326,7 @@ def update_channel_config(server_id: UUID, channel_id: UUID, payload: ChannelCon
         config = ServerChannelConfig(id=uuid4(), server_id=server_id, channel_id=channel_id, channel_type=payload.channel_type)
         db.add(config)
     config.category_id, config.position, config.topic = payload.category_id, payload.position, payload.topic.strip()
+    audit_server_action(db, user, server_id, "server_channel_config_updated", details={"channel_id": str(channel_id), "channel_type": payload.channel_type})
     db.commit()
     return {"updated": True}
 
@@ -364,5 +368,6 @@ def save_override(server_id: UUID, channel_id: UUID, payload: OverwriteInput, us
                                       channel_type=payload.channel_type, target_type=payload.target_type, target_id=payload.target_id)
         db.add(row)
     row.allow_permissions, row.deny_permissions = json.dumps(sorted(allowed)), json.dumps(sorted(denied))
+    audit_server_action(db, user, server_id, "server_channel_overwrite_saved", details={"channel_id": str(channel_id), "target_type": payload.target_type, "target_id": str(payload.target_id)})
     db.commit()
     return {"saved": True}
