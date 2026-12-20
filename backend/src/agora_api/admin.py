@@ -245,7 +245,7 @@ def managed_accounts(q: str = "", actor: User = CURRENT_USER_DEPENDENCY, db: Ses
 
 @router.post("/accounts/{user_id}/suspend")
 def suspend_account(user_id: str, actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
-    _require_admin(actor, db)
+    roles = _require_admin(actor, db)
     target = db.get(User, user_id)
     if target is None:
         raise HTTPException(status_code=404, detail="Compte introuvable.")
