@@ -4,7 +4,6 @@ import hashlib
 import hmac
 import ipaddress
 import json
-import os
 from datetime import datetime, timedelta
 from uuid import UUID
 
@@ -52,6 +51,7 @@ from agora_api.models import (
     UserSession,
     utc_now,
 )
+from agora_api.settings import settings
 from agora_api.social import can
 
 router = APIRouter(prefix="/workspace", tags=["workspace"])
@@ -74,7 +74,7 @@ def _audit(db: Session, actor: User, event: str, reason: str = "", target: UUID 
 
 
 def _ip_secret() -> bytes:
-    secret = os.getenv("AGORA_IP_BAN_SECRET", "")
+    secret = settings.ip_ban_secret
     if len(secret) < 32:
         raise HTTPException(status_code=503, detail="Le blocage IP est désactivé : configure AGORA_IP_BAN_SECRET (32 caractères minimum).")
     return secret.encode()
@@ -82,7 +82,7 @@ def _ip_secret() -> bytes:
 
 def client_ip(request: Request) -> str:
     peer = request.client.host if request.client else ""
-    trusted = {x.strip() for x in os.getenv("AGORA_TRUSTED_PROXY_IPS", "").split(",") if x.strip()}
+    trusted = {x.strip() for x in settings.trusted_proxy_ips.split(",") if x.strip()}
     if peer in trusted:
         candidate = request.headers.get("x-real-ip", peer).strip()
     else:
@@ -98,7 +98,7 @@ def ip_digest(value: str) -> str:
 
 
 def assert_ip_allowed(request: Request, db: Session) -> None:
-    if len(os.getenv("AGORA_IP_BAN_SECRET", "")) < 32:
+    if len(settings.ip_ban_secret) < 32:
         return
     address = client_ip(request)
     if not address:
@@ -331,7 +331,6 @@ def archive_deleted_account(user_id: UUID, payload: DeleteAccountInput, actor: U
         db.delete(profile)
     evidence = db.scalar(select(SchoolCardEvidence).where(SchoolCardEvidence.user_id == target.id))
     if evidence is not None:
-        from agora_api.settings import settings
         (settings.school_card_dir.resolve() / evidence.storage_key).unlink(missing_ok=True)
         db.delete(evidence)
     db.add(record)
