@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from agora_api.auth import current_user, require_staff, require_verified
 from agora_api.database import get_db
+from agora_api.social import can
 from agora_api.models import (
     CalendarEvent,
     CommunityEvent,
@@ -567,9 +568,9 @@ def toggle_reaction(message_id: UUID, payload: ReactionInput, user: User = VERIF
 def reply_to_message(message_id: UUID, payload: ReplyInput, user: User = VERIFIED, db: Session = DB):
     message = db.get(Message, message_id)
     parent = db.get(Message, payload.reply_to_message_id)
-    if message is None or parent is None or message.server_id != parent.server_id:
+    if message is None or parent is None or message.deleted_at is not None or parent.deleted_at is not None or message.server_id != parent.server_id:
         raise HTTPException(status_code=404, detail="Message ou message cité introuvable.")
-    if db.get(ServerMember, (message.server_id, user.id)) is None or message.author_user_id != user.id:
+    if db.get(ServerMember, (message.server_id, user.id)) is None or message.author_user_id != user.id or not can(message.server_id, user.id, "view_channels", db, parent.channel_id, "text"):
         raise HTTPException(status_code=403, detail="Seul l'auteur peut associer une réponse à son message.")
     db.merge(MessageReply(message_id=message.id, reply_to_message_id=parent.id))
     db.commit()
@@ -582,7 +583,7 @@ def pin_message(message_id: UUID, user: User = VERIFIED, db: Session = DB):
     if message is None or message.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Message introuvable.")
     roles = db.scalars(select(PlatformRole.role).where(PlatformRole.user_id == user.id)).all()
-    if db.get(ServerMember, (message.server_id, user.id)) is None or not (message.author_user_id == user.id or set(roles) & {"moderator","admin","founder"}):
+    if db.get(ServerMember, (message.server_id, user.id)) is None or not (message.author_user_id == user.id or can(message.server_id, user.id, "manage_messages", db, message.channel_id, "text")):
         raise HTTPException(status_code=403, detail="Permission d'épingler refusée.")
     if db.scalar(select(MessagePin.id).where(MessagePin.message_id == message.id)) is None:
         db.add(MessagePin(message_id=message.id, server_id=message.server_id, pinned_by=user.id))
@@ -595,7 +596,12 @@ def list_pins(server_id: UUID, user: User = VERIFIED, db: Session = DB):
     if db.get(ServerMember, (server_id, user.id)) is None:
         raise HTTPException(status_code=403, detail="Accès refusé.")
     rows = db.scalars(select(MessagePin).where(MessagePin.server_id == server_id).order_by(MessagePin.created_at.desc())).all()
-    return [{"message_id": str(x.message_id), "pinned_by": str(x.pinned_by), "created_at": x.created_at.isoformat()} for x in rows]
+    visible = []
+    for pin in rows:
+        message = db.get(Message, pin.message_id)
+        if message is not None and message.deleted_at is None and can(server_id, user.id, "view_channels", db, message.channel_id, "text") and can(server_id, user.id, "read_messages", db, message.channel_id, "text"):
+            visible.append({"message_id": str(pin.message_id), "pinned_by": str(pin.pinned_by), "created_at": pin.created_at.isoformat(), "content": message.content})
+    return visible
 
 
 @router.put("/channels/{channel_id}/draft")
@@ -634,7 +640,9 @@ def search_messages(q: str, server_id: UUID | None = None, user: User = VERIFIED
     else:
         memberships = select(ServerMember.server_id).where(ServerMember.user_id == user.id)
         statement = statement.where(Message.server_id.in_(memberships))
-    rows = db.scalars(statement.order_by(Message.created_at.desc()).limit(100)).all()
+    rows = db.scalars(statement.order_by(Message.created_at.desc()).limit(300)).all()
+    rows = [x for x in rows if can(x.server_id, user.id, "view_channels", db, x.channel_id, "text") and can(x.server_id, user.id, "read_messages", db, x.channel_id, "text")]
+    rows = rows[:100]
     return [{"id": str(x.id), "server_id": str(x.server_id), "author_id": str(x.author_user_id),
              "content": x.content, "created_at": x.created_at.isoformat()} for x in rows]
 
