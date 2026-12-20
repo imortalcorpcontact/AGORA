@@ -5,8 +5,8 @@ import hmac
 import ipaddress
 import json
 import os
-from datetime import UTC, datetime, timedelta
-from uuid import UUID, uuid4
+from datetime import datetime, timedelta
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -16,10 +16,10 @@ from sqlalchemy.orm import Session
 from agora_api.auth import current_user, require_staff, require_verified
 from agora_api.database import get_db
 from agora_api.models import (
-    AppNotification, CalendarEvent, CommunityEvent, DeletedAccountRecord, EventRSVP,
+    CalendarEvent, CommunityEvent, DeletedAccountRecord, EventRSVP,
     IPBan, MembershipSnapshot, Message, MessageDraft, MessagePin,
     MessageReaction, MessageReply, MessageTrash, ModerationAppeal, PlatformAuditEvent,
-    PlatformRole, PlatformSetting, Server, ServerMember, SpamEvent, StudyGroup,
+    PlatformRole, PlatformSetting, Report, Server, ServerMember, SpamEvent, StudyGroup,
     StudyGroupMember, StudyQuiz, StudyResource, TimetableEntry, User, UserBadge,
     UserSanction, UserSession, utc_now,
 )
@@ -418,7 +418,7 @@ def list_spam_events(actor: User = CURRENT, db: Session = DB):
 @admin_router.get("/statistics")
 def admin_statistics(actor: User = CURRENT, db: Session = DB):
     _staff(actor, db, founder=True)
-    from agora_api.models import DirectMessage, Report
+    from agora_api.models import DirectMessage
     return {"users": db.scalar(select(func.count()).select_from(User)) or 0,
             "servers": db.scalar(select(func.count()).select_from(Server)) or 0,
             "messages": db.scalar(select(func.count()).select_from(Message)) or 0,
