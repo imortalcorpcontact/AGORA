@@ -326,8 +326,6 @@ def enroll(payload: EnrollmentInput, user: User = VERIFIED, db: Session = DB):
     db.add(ClassEnrollment(classroom_id=classroom.id, user_id=user.id, school_year=classroom.school_year))
     db.flush()
     server = ensure_class_server(classroom, user, db)
-    if db.get(ServerMember, (server.id, user.id)) is None:
-        db.add(ServerMember(server_id=server.id, user_id=user.id, role="member"))
     db.commit()
     return {"enrolled": True, "classroom": class_payload(classroom, server.id), "server_id": str(server.id)}
 
