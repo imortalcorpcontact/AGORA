@@ -18,7 +18,7 @@ from agora_api.auth import require_verified
 from agora_api.database import get_db
 from agora_api.models import (
     AppNotification, Attachment, DirectConversation, DirectMessage, FriendRequest, Message,
-    ServerInvite, ServerMember, ServerPermission, User, UserProfile, VoiceRoom,
+    ServerInvite, ServerMember, ServerPermission, ServerMemberRole, ServerRole, User, UserProfile, VoiceRoom,
 )
 from agora_api.settings import settings
 
@@ -46,17 +46,33 @@ def member_role(server_id: UUID, user_id: UUID, db: Session) -> str:
 
 
 def can(server_id: UUID, user_id: UUID, permission: str, db: Session) -> bool:
-    role = member_role(server_id, user_id, db)
-    if role in {"owner", "admin"}:
+    legacy_role = member_role(server_id, user_id, db)
+    if legacy_role in {"owner", "admin"}:
         return True
     override = db.scalar(select(ServerPermission.allowed).where(
-        ServerPermission.server_id == server_id, ServerPermission.role == role,
+        ServerPermission.server_id == server_id, ServerPermission.role == legacy_role,
         ServerPermission.permission == permission,
     ))
     if override is not None:
         return bool(override)
+    assigned_ids = db.scalars(select(ServerMemberRole.role_id).where(
+        ServerMemberRole.server_id == server_id, ServerMemberRole.user_id == user_id,
+    )).all()
+    if assigned_ids:
+        roles = db.scalars(select(ServerRole).where(
+            ServerRole.server_id == server_id, ServerRole.id.in_(assigned_ids),
+        )).all()
+        import json
+        granted = set()
+        for custom_role in roles:
+            try:
+                granted.update(json.loads(custom_role.permissions))
+            except (TypeError, ValueError):
+                continue
+        if "administrator" in granted or permission in granted:
+            return True
     defaults = {"view_channels", "read_messages", "send_messages", "upload_files", "join_voice"}
-    return permission in defaults and role in {"member", "moderator"}
+    return permission in defaults and legacy_role in {"member", "moderator"}
 
 
 class ProfileInput(BaseModel):
