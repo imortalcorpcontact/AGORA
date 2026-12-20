@@ -21,6 +21,23 @@ async function api<T>(path: string, token: string, init?: RequestInit): Promise<
 type Person = { id: string; username: string; handle: string };
 type ChatMessage = { id: string; sender_id: string; content: string; created_at: string; attachments?: {id:string;filename:string;url:string}[] };
 
+type ChatAttachment = {id:string;filename:string;url:string};
+export function ChatAttachmentView({token,attachment,onError}:{token:string;attachment:ChatAttachment;onError:(message:string)=>void}) {
+  const [imageUrl,setImageUrl]=useState("");
+  const isImage=/\\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(attachment.filename);
+  useEffect(()=>{
+    if(!isImage)return;
+    let active=true;let objectUrl="";
+    void fetch(`${API}${attachment.url}`,{headers:{Authorization:`Bearer ${token}`},cache:"no-store"})
+      .then(async response=>{if(!response.ok)throw new Error("Image inaccessible.");const blob=await response.blob();if(!blob.type.startsWith("image/"))throw new Error("Le fichier reçu n'est pas une image.");objectUrl=URL.createObjectURL(blob);if(active)setImageUrl(objectUrl);else URL.revokeObjectURL(objectUrl);})
+      .catch(cause=>{if(active)onError(cause instanceof Error?cause.message:"Image impossible à charger.");});
+    return ()=>{active=false;if(objectUrl)URL.revokeObjectURL(objectUrl);};
+  },[token,attachment.id,attachment.url,isImage]);
+  if(isImage)return imageUrl?<a className="chat-image-link" href={imageUrl} target="_blank" rel="noreferrer"><img className="chat-image-attachment" src={imageUrl} alt={attachment.filename} loading="lazy"/></a>:<span className="chat-image-loading">Chargement de l’image…</span>;
+  return <button className="attachment-link" onClick={()=>void downloadProtectedFile(token,attachment.url,attachment.filename).catch(cause=>onError(cause instanceof Error?cause.message:"Téléchargement impossible."))}>{attachment.filename}</button>;
+}
+
+
 export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseConversation }: { token: string; user: Person; mode: "profile" | "friends" | "messages"; onOpenConversation?: (personId:string)=>void; onCloseConversation?: () => void }) {
   const [profile, setProfile] = useState({ username: user.username, bio: "", status: "online", theme: "system", pronouns: "" });
   const [avatarUrl,setAvatarUrl]=useState("");const [bannerUrl,setBannerUrl]=useState("");const [animatedAvatarUrl,setAnimatedAvatarUrl]=useState("");const [animatedBannerUrl,setAnimatedBannerUrl]=useState("");
@@ -109,7 +126,7 @@ export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseC
       <section className="feature-panel dm-panel dm-full-page">
         <div className="dm-history">{messages.map(item => <article key={item.id} className={item.sender_id === user.id ? "mine" : ""}>
           <p>{item.content}</p>
-          {item.attachments?.map(attachment => <button key={attachment.id} className="attachment-link" onClick={() => void downloadProtectedFile(token, attachment.url, attachment.filename).catch(cause => setError(cause instanceof Error ? cause.message : "Téléchargement impossible."))}>{attachment.filename}</button>)}
+          {item.attachments?.map(attachment => <ChatAttachmentView key={attachment.id} token={token} attachment={attachment} onError={setError}/ >)}
           <small>{new Date(item.created_at).toLocaleString("fr-FR")}</small>
         </article>)}</div>
         <form className="inline-form" onSubmit={sendDm}>
@@ -146,7 +163,7 @@ export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseC
         {friends.length===0 && <p className="quiet">Tu n'as pas encore d'amis. Tu pourras les retrouver ici après les avoir ajoutés.</p>}
         {friends.map(friend=><div className="friend-row" key={friend.id}><button className="friend-select" onClick={()=>{setSelected(friend.id);onOpenConversation?.(friend.id);}}><span>{friend.username} · @{friend.handle}</span><small>{conversationIds.includes(friend.id)?"Conversation existante":"Démarrer une conversation"}</small></button></div>)}
       </section>}
-      {mode === "messages" && selected && <section className="feature-panel dm-panel messages-conversation dm-full-page"><button className="page-back" type="button" onClick={()=>{setSelected("");window.history.pushState({agora:true},"","/messages");}}>← Retour aux messages</button><h2>Conversation avec {friends.find(friend=>friend.id===selected)?.username ?? "ton ami"}</h2><div className="dm-history">{messages.map(item=><article key={item.id} className={item.sender_id===user.id?"mine":""}><p>{item.content}</p>{item.attachments?.map(attachment=><button key={attachment.id} className="attachment-link" onClick={()=>void downloadProtectedFile(token,attachment.url,attachment.filename).catch(cause=>setError(cause instanceof Error?cause.message:"Téléchargement impossible."))}>{attachment.filename}</button>)}<small>{new Date(item.created_at).toLocaleString("fr-FR")}</small></article>)}</div><form className="inline-form" onSubmit={sendDm}><input value={dmText} onChange={e=>setDmText(e.target.value)} placeholder="Écrire un message privé…" maxLength={10000}/><input type="file" onChange={e=>setDmFile(e.target.files?.[0]??null)}/><button>Envoyer</button></form></section>}
+      {mode === "messages" && selected && <section className="feature-panel dm-panel messages-conversation dm-full-page"><button className="page-back" type="button" onClick={()=>{setSelected("");window.history.pushState({agora:true},"","/messages");}}>← Retour aux messages</button><h2>Conversation avec {friends.find(friend=>friend.id===selected)?.username ?? "ton ami"}</h2><div className="dm-history">{messages.map(item=><article key={item.id} className={item.sender_id===user.id?"mine":""}><p>{item.content}</p>{item.attachments?.map(attachment => <ChatAttachmentView key={attachment.id} token={token} attachment={attachment} onError={setError}/ >)}<small>{new Date(item.created_at).toLocaleString("fr-FR")}</small></article>)}</div><form className="inline-form" onSubmit={sendDm}><input value={dmText} onChange={e=>setDmText(e.target.value)} placeholder="Écrire un message privé…" maxLength={10000}/><input type="file" onChange={e=>setDmFile(e.target.files?.[0]??null)}/><button>Envoyer</button></form></section>}
     </div>}
     {mode === "friends" && <>
       {!selected && <section className="feature-panel"><h2>Mes amis · {friends.length}</h2>
@@ -155,7 +172,7 @@ export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseC
         {friends.length === 0 && requests.length === 0 && <p className="quiet">Tu n'as pas encore d'amis. Ajoute quelqu'un avec son identifiant AGORA.</p>}
         {friends.map(friend=><div className="friend-row" key={friend.id}><button className="friend-select" onClick={()=>{setSelected(friend.id);onOpenConversation?.(friend.id);}}><span>{friend.username} · @{friend.handle}</span><small>{"Ouvrir la conversation"}</small></button><button className="quiet" onClick={async()=>{try{await api(`/friends/${friend.id}/block`,token,{method:"POST"});await refreshFriends();setMessage("Utilisateur bloqué.");if(selected===friend.id)setSelected("");}catch(cause){setError(cause instanceof Error?cause.message:"Blocage impossible.");}}}>Bloquer</button></div>)}
       </section>}
-      {mode === "friends" && selected && <section className="feature-panel dm-panel dm-full-page"><button className="page-back" type="button" onClick={()=>{setSelected("");window.history.pushState({agora:true},"","/friends");}}>← Retour aux amis</button><h2>Conversation privée</h2><div className="dm-history">{messages.map(item=><article key={item.id} className={item.sender_id===user.id?"mine":""}><p>{item.content}</p>{item.attachments?.map(attachment=><button key={attachment.id} className="attachment-link" onClick={()=>void downloadProtectedFile(token,attachment.url,attachment.filename).catch(cause=>setError(cause instanceof Error?cause.message:"Téléchargement impossible."))}>{attachment.filename}</button>)}<small>{new Date(item.created_at).toLocaleString("fr-FR")}</small></article>)}</div><form className="inline-form" onSubmit={sendDm}><input value={dmText} onChange={e=>setDmText(e.target.value)} placeholder="Écrire un message privé…" maxLength={10000}/><input type="file" onChange={e=>setDmFile(e.target.files?.[0]??null)}/><button>Envoyer</button></form></section>}
+      {mode === "friends" && selected && <section className="feature-panel dm-panel dm-full-page"><button className="page-back" type="button" onClick={()=>{setSelected("");window.history.pushState({agora:true},"","/friends");}}>← Retour aux amis</button><h2>Conversation privée</h2><div className="dm-history">{messages.map(item=><article key={item.id} className={item.sender_id===user.id?"mine":""}><p>{item.content}</p>{item.attachments?.map(attachment => <ChatAttachmentView key={attachment.id} token={token} attachment={attachment} onError={setError}/ >)}<small>{new Date(item.created_at).toLocaleString("fr-FR")}</small></article>)}</div><form className="inline-form" onSubmit={sendDm}><input value={dmText} onChange={e=>setDmText(e.target.value)} placeholder="Écrire un message privé…" maxLength={10000}/><input type="file" onChange={e=>setDmFile(e.target.files?.[0]??null)}/><button>Envoyer</button></form></section>}
     </>}
   </section>;
 }
