@@ -126,7 +126,7 @@ export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseC
       <section className="feature-panel dm-panel dm-full-page">
         <div className="dm-history">{messages.map(item => <article key={item.id} className={item.sender_id === user.id ? "mine" : ""}>
           <p>{item.content}</p>
-          {item.attachments?.map(attachment => <ChatAttachmentView key={attachment.id} token={token} attachment={attachment} onError={setError}/ >)}
+          {item.attachments?.map(attachment => <ChatAttachmentView key={attachment.id} token={token} attachment={attachment} onError={setError}/>)}
           <small>{new Date(item.created_at).toLocaleString("fr-FR")}</small>
         </article>)}</div>
         <form className="inline-form" onSubmit={sendDm}>
