@@ -1,0 +1,118 @@
+import { useEffect, useState } from "react";
+import "./WorkspaceHub.css";
+const API = import.meta.env.VITE_API_URL ?? window.location.origin;
+type Props = { token: string };
+type Row = Record<string, unknown> & { id: string };
+
+export function WorkspaceHub({ token }: Props) {
+  const [tab,setTab]=useState("calendar");
+  const [rows,setRows]=useState<Row[]>([]);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [title,setTitle]=useState("");
+  const [description,setDescription]=useState("");
+  const [subject,setSubject]=useState("");
+  const [grade,setGrade]=useState("3e");
+  const [url,setUrl]=useState("");
+  const [date,setDate]=useState("");
+  const [time,setTime]=useState("08:00");
+  const [endTime,setEndTime]=useState("09:00");
+  const [room,setRoom]=useState("");
+  const [weekday,setWeekday]=useState("0");
+  const [location,setLocation]=useState("");
+  const [capacity,setCapacity]=useState("30");
+  const headers = { Authorization: "Bearer " + token, "Content-Type":"application/json" };
+
+  async function load(next=tab) {
+    setError("");
+    try {
+      const paths:Record<string,string>={calendar:"calendar",timetable:"timetable",resources:"resources",quizzes:"quizzes",groups:"groups",events:"events",badges:"badges/me"};
+      const response=await fetch(API + "/api/v1/workspace/" + paths[next],{headers});
+      const data=await response.json();
+      if(!response.ok) throw new Error(typeof data.detail==="string"?data.detail:"Chargement impossible.");
+      setRows(Array.isArray(data)?data:[]);
+    } catch(e) { setError(e instanceof Error?e.message:"Erreur réseau."); }
+  }
+  useEffect(()=>{void load();},[tab,token]);
+
+  async function create(path:string,payload:unknown) {
+    setBusy(true);setError("");setNotice("");
+    try {
+      const response=await fetch(API + "/api/v1/workspace/" + path,{method:"POST",headers,body:JSON.stringify(payload)});
+      const data=await response.json();
+      if(!response.ok) throw new Error(typeof data.detail==="string"?data.detail:"Enregistrement impossible.");
+      setNotice("Enregistré !");
+      setTitle("");setDescription("");setSubject("");setUrl("");setDate("");setLocation("");
+      await load();
+    } catch(e) { setError(e instanceof Error?e.message:"Erreur réseau."); }
+    finally { setBusy(false); }
+  }
+
+  const tabs=[["calendar","Calendrier"],["timetable","Emploi du temps"],["resources","Bibliothèque"],["quizzes","Quiz"],["groups","Groupes de travail"],["events","Événements"],["badges","Badges"]];
+  return <section className="workspace-hub">
+    <header className="workspace-head"><p className="eyebrow">ESPACE COMMUNAUTAIRE</p><h1>École & communauté</h1><p>Organise tes révisions, retrouve les ressources et participe à la vie du lycée.</p></header>
+    <nav className="workspace-tabs">{tabs.map(([key,label])=><button key={key} className={tab===key?"active":""} onClick={()=>setTab(key)}>{label}</button>)}</nav>
+    {error&&<p className="workspace-error" role="alert">{error}</p>}{notice&&<p className="workspace-notice">{notice}</p>}
+    <div className="workspace-layout">
+      <div className="workspace-list">
+        {rows.length===0?<div className="workspace-empty">Aucun élément pour le moment.</div>:rows.map((row)=><article className="workspace-item" key={row.id}>
+          <strong>{String(row.title??row.name??row.subject??row.badge_key??"Élément")}</strong>
+          {row.description&&<p>{String(row.description)}</p>}
+          {row.starts_at&&<p>{new Date(String(row.starts_at)).toLocaleString("fr-FR")}</p>}
+          {row.subject&&<span>{String(row.subject)} {row.grade?"· "+String(row.grade):""}</span>}
+          {row.resource_url&&<p><a href={String(row.resource_url)} target="_blank" rel="noreferrer">Ouvrir la ressource ↗</a></p>}
+          {row.location&&<p>{String(row.location)}</p>}
+          {row.questions&&<details><summary>Voir les questions ({Array.isArray(row.questions)?row.questions.length:0})</summary><pre>{JSON.stringify(row.questions,null,2)}</pre></details>}
+          {row.badge_key&&<span className="workspace-badge">✦ {String(row.badge_key)}</span>}
+        </article>)}
+      </div>
+      <aside className="workspace-form">
+        <h2>{tab==="calendar"?"Ajouter au calendrier":tab==="timetable"?"Ajouter un cours":tab==="resources"?"Partager une ressource":tab==="quizzes"?"Créer un quiz":tab==="groups"?"Créer un groupe":tab==="events"?"Créer un événement":"Mes badges"}</h2>
+        {tab==="calendar"&&<>
+          <label>Titre<input value={title} onChange={e=>setTitle(e.target.value)} placeholder="Contrôle de maths"/></label>
+          <label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)}/></label>
+          <label>Date et heure<input type="datetime-local" value={date} onChange={e=>setDate(e.target.value)}/></label>
+          <button disabled={busy||!title.trim()||!date} onClick={()=>void create("calendar",{title,description,starts_at:new Date(date).toISOString(),kind:"event"})}>Ajouter</button>
+        </>}
+        {tab==="timetable"&&<>
+          <label>Matière<input value={subject} onChange={e=>setSubject(e.target.value)}/></label>
+          <label>Jour<select value={weekday} onChange={e=>setWeekday(e.target.value)}>{["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"].map((x,i)=><option value={i} key={x}>{x}</option>)}</select></label>
+          <label>Début<input type="time" value={time} onChange={e=>setTime(e.target.value)}/></label>
+          <label>Fin<input type="time" value={endTime} onChange={e=>setEndTime(e.target.value)}/></label>
+          <label>Salle<input value={room} onChange={e=>setRoom(e.target.value)}/></label>
+          <button disabled={busy||!subject.trim()} onClick={()=>void create("timetable",{weekday:Number(weekday),starts_at:time,ends_at:endTime,subject,room})}>Ajouter le cours</button>
+        </>}
+        {tab==="resources"&&<>
+          <label>Titre<input value={title} onChange={e=>setTitle(e.target.value)}/></label>
+          <label>Matière<input value={subject} onChange={e=>setSubject(e.target.value)}/></label>
+          <label>Niveau<input value={grade} onChange={e=>setGrade(e.target.value)}/></label>
+          <label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)}/></label>
+          <label>URL<input value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://…"/></label>
+          <button disabled={busy||!title.trim()||!subject.trim()||!url.startsWith("http")} onClick={()=>void create("resources",{title,subject,grade,description,resource_url:url})}>Partager</button>
+        </>}
+        {tab==="quizzes"&&<>
+          <label>Titre<input value={title} onChange={e=>setTitle(e.target.value)}/></label>
+          <label>Matière<input value={subject} onChange={e=>setSubject(e.target.value)}/></label>
+          <p className="workspace-hint">Crée un quiz de démonstration ; la gestion complète des questions sera ajoutée dans une prochaine version.</p>
+          <button disabled={busy||!title.trim()||!subject.trim()} onClick={()=>void create("quizzes",{title,subject,questions:[{question:"Exemple : quelle est la capitale de la France ?",options:["Paris","Lyon","Marseille"],answer:"Paris"}]})}>Créer un quiz modèle</button>
+        </>}
+        {tab==="groups"&&<>
+          <label>Nom du groupe<input value={title} onChange={e=>setTitle(e.target.value)}/></label>
+          <label>Matière<input value={subject} onChange={e=>setSubject(e.target.value)}/></label>
+          <label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)}/></label>
+          <button disabled={busy||!title.trim()||!subject.trim()} onClick={()=>void create("groups",{name:title,subject,description})}>Créer le groupe</button>
+        </>}
+        {tab==="events"&&<>
+          <label>Nom<input value={title} onChange={e=>setTitle(e.target.value)}/></label>
+          <label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)}/></label>
+          <label>Date et heure<input type="datetime-local" value={date} onChange={e=>setDate(e.target.value)}/></label>
+          <label>Lieu<input value={location} onChange={e=>setLocation(e.target.value)}/></label>
+          <label>Places<input type="number" min="1" value={capacity} onChange={e=>setCapacity(e.target.value)}/></label>
+          <button disabled={busy||!title.trim()||!date} onClick={()=>void create("events",{title,description,starts_at:new Date(date).toISOString(),location,capacity:Number(capacity)||null})}>Créer l'événement</button>
+        </>}
+        {tab==="badges"&&<p className="workspace-hint">Les badges sont attribués par l'équipe AGORA pour valoriser l'entraide et les contributions positives.</p>}
+      </aside>
+    </div>
+  </section>;
+}
