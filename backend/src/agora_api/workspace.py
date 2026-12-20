@@ -47,6 +47,8 @@ from agora_api.models import (
     UserBadge,
     UserSanction,
     UserSession,
+    UserProfile,
+    SchoolCardEvidence,
     utc_now,
 )
 
@@ -236,9 +238,9 @@ def create_sanction(user_id: UUID, payload: SanctionInput, actor: User = CURRENT
         raise HTTPException(status_code=404, detail="Compte introuvable.")
     if db.scalar(select(PlatformRole.id).where(PlatformRole.user_id == target.id, PlatformRole.role == "founder")):
         raise HTTPException(status_code=403, detail="Un compte fondateur ne peut pas être sanctionné par cette interface.")
-    if payload.sanction_type == "temporary_ban" and payload.duration_hours is None:
+    if payload.sanction_type in {"temporary_ban", "temporary_restriction"} and payload.duration_hours is None:
         raise HTTPException(status_code=422, detail="Une durée est obligatoire pour un bannissement temporaire.")
-    if payload.sanction_type != "temporary_ban" and payload.duration_hours is not None:
+    if payload.sanction_type not in {"temporary_ban", "temporary_restriction"} and payload.duration_hours is not None:
         raise HTTPException(status_code=422, detail="La durée ne s'applique qu'au bannissement temporaire.")
     expiry = utc_now() + timedelta(hours=payload.duration_hours) if payload.duration_hours else None
     sanction = UserSanction(target_user_id=target.id, moderator_user_id=actor.id,
@@ -280,7 +282,15 @@ def archive_deleted_account(user_id: UUID, payload: DeleteAccountInput, actor: U
     if target.id == actor.id or db.scalar(select(PlatformRole.id).where(PlatformRole.user_id == target.id, PlatformRole.role == "founder")):
         raise HTTPException(status_code=403, detail="Impossible de supprimer un compte fondateur depuis cette interface.")
     record = DeletedAccountRecord(user_id=target.id, former_username=target.username, former_handle=target.handle,
-        former_email=target.email, reason=payload.reason.strip(), deleted_by=actor.id)
+        former_email="anonymized", reason=payload.reason.strip(), deleted_by=actor.id)
+    profile = db.get(UserProfile, target.id)
+    if profile is not None:
+        db.delete(profile)
+    evidence = db.scalar(select(SchoolCardEvidence).where(SchoolCardEvidence.user_id == target.id))
+    if evidence is not None:
+        from agora_api.settings import settings
+        (settings.school_card_dir.resolve() / evidence.storage_key).unlink(missing_ok=True)
+        db.delete(evidence)
     db.add(record)
     now = utc_now()
     for member in db.scalars(select(ServerMember).where(ServerMember.user_id == target.id)).all():
