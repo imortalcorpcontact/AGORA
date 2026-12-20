@@ -63,7 +63,7 @@ export function WorkspaceHub({ token }: Props) {
           {typeof row.subject === "string" && row.subject &&<span>{String(row.subject)} {row.grade?"· "+String(row.grade):""}</span>}
           {typeof row.resource_url === "string" && row.resource_url &&<p><a href={String(row.resource_url)} target="_blank" rel="noreferrer">Ouvrir la ressource ↗</a></p>}
           {typeof row.location === "string" && row.location &&<p>{String(row.location)}</p>}
-          {typeof row.questions === "string" && row.questions &&<details><summary>Voir les questions ({Array.isArray(row.questions)?row.questions.length:0})</summary><pre>{JSON.stringify(row.questions,null,2)}</pre></details>}
+          {Array.isArray(row.questions)&&<details><summary>Voir les questions ({Array.isArray(row.questions)?row.questions.length:0})</summary><pre>{JSON.stringify(row.questions,null,2)}</pre></details>}
           {typeof row.badge_key === "string" && row.badge_key &&<span className="workspace-badge">✦ {String(row.badge_key)}</span>}
         </article>)}
       </div>
