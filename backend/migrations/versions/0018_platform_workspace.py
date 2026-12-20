@@ -97,12 +97,7 @@ def upgrade():
         sa.Column("room", sa.String(40), nullable=False))
     op.create_index("ix_timetable_entries_user_id", "timetable_entries", ["user_id"])
 
-    _table("study_resources", sa.Column("id", ID, primary_key=True),
-        sa.Column("creator_id", ID, sa.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False),
-        sa.Column("classroom_id", ID, sa.ForeignKey("classrooms.id", ondelete="CASCADE")),
-        sa.Column("subject", sa.String(80), nullable=False), sa.Column("grade", sa.String(20), nullable=False),
-        sa.Column("title", sa.String(120), nullable=False), sa.Column("description", sa.String(1200), nullable=False),
-        sa.Column("resource_url", sa.String(1000), nullable=False), sa.Column("created_at", DT, nullable=False))
+    op.add_column("study_resources", sa.Column("classroom_id", ID, sa.ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=True))
     op.create_index("ix_study_resources_classroom_id", "study_resources", ["classroom_id"])
 
     _table("study_quizzes", sa.Column("id", ID, primary_key=True),
@@ -161,8 +156,10 @@ def upgrade():
 
 
 def downgrade():
+    op.drop_index("ix_study_resources_classroom_id", table_name="study_resources")
+    op.drop_column("study_resources", "classroom_id")
     for table in ["spam_events", "platform_settings", "user_badges", "event_rsvps", "community_events",
-                  "study_group_members", "study_groups", "study_quizzes", "study_resources", "timetable_entries",
+                  "study_group_members", "study_groups", "study_quizzes", "timetable_entries",
                   "calendar_events", "message_drafts", "message_replies", "message_pins", "message_reactions",
                   "moderation_appeals", "ip_bans", "membership_snapshots", "deleted_account_records"]:
         op.drop_table(table)
