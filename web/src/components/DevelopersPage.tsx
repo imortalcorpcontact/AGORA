@@ -1,5 +1,3 @@
-import React from "react";
-
 const developers = [
   {
     name: "fox.zip",
@@ -70,7 +68,7 @@ export function DevelopersPage() {
           {person.projects.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
         </section>
         <div className="developer-tags">{person.tags.map(tag => <span key={tag}>{tag}</span>)}</div>
-        <div className="developer-card-footer"><span>{person.linkLabel} <span aria-hidden="true">↗</span></span></div>
+        <div className="developer-card-footer"><span>{person.linkLabel}</span></div>
       </article>)}
     </section>
   </main>;
