@@ -1,46 +1,48 @@
 import { useEffect, useState } from "react";
 
 const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
-type PendingUser = { id: string; email: string; username: string; handle: string; account_type: string; created_at: string; email_verified: boolean; school_card_uploaded: boolean };
+type PendingUser = { id: string; email: string; username: string; handle: string; account_type: string; created_at: string; email_verified: boolean; school_card_uploaded: boolean; verification_status?: string };
 
 export function VerificationQueue({ token }: { token: string }) {
   const [users, setUsers] = useState<PendingUser[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const [preview, setPreview] = useState<{userId:string;url:string;name:string}|null>(null);
+  const [previewBusy, setPreviewBusy] = useState("");
 
   async function load() {
     const response = await fetch(`${API}/api/v1/admin/users/pending`, { headers: { Authorization: `Bearer ${token}` } });
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail ?? "Impossible de charger les comptes.");
-    setUsers(data);
+    setUsers(Array.isArray(data) ? data.filter((item: PendingUser) => !item.verification_status || item.verification_status === "pending") : []);
   }
 
   useEffect(() => {
     void load().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Erreur."));
+    return () => { if (preview) URL.revokeObjectURL(preview.url); };
   }, [token]);
 
-  async function previewSchoolCard(userId: string) {
-    const previewWindow = window.open("about:blank", "_blank");
-    if (!previewWindow) {
-      setError("Autorise les fenêtres contextuelles pour afficher la carte.");
-      return;
-    }
-    previewWindow.opener = null;
+  async function previewSchoolCard(user: PendingUser) {
+    setPreviewBusy(user.id);
     setError("");
+    if (preview) URL.revokeObjectURL(preview.url);
+    setPreview(null);
     try {
-      const response = await fetch(`${API}/api/v1/admin/users/${userId}/school-card`, {
+      const response = await fetch(`${API}/api/v1/admin/users/${user.id}/school-card`, {
         headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
         throw new Error(data.detail ?? "Impossible d'afficher la carte scolaire.");
       }
-      const objectUrl = URL.createObjectURL(await response.blob());
-      previewWindow.location.replace(objectUrl);
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      const blob = await response.blob();
+      if (!blob.type.startsWith("image/")) throw new Error("Le fichier reçu n'est pas une image.");
+      setPreview({ userId: user.id, url: URL.createObjectURL(blob), name: `Carte scolaire de ${user.username}` });
     } catch (cause) {
-      previewWindow.close();
       setError(cause instanceof Error ? cause.message : "Erreur réseau.");
+    } finally {
+      setPreviewBusy("");
     }
   }
 
@@ -53,6 +55,7 @@ export function VerificationQueue({ token }: { token: string }) {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail ?? "Décision refusée.");
+      setUsers(current => current.filter(item => item.id !== userId));
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Erreur réseau.");
@@ -74,11 +77,16 @@ export function VerificationQueue({ token }: { token: string }) {
           <p><small>{item.school_card_uploaded ? "Carte scolaire reçue" : "Carte scolaire manquante"}</small></p>
         </div>
         <div>
-          <button type="button" disabled={!item.school_card_uploaded} onClick={() => void previewSchoolCard(item.id)}>Voir la carte</button>
+          <button type="button" disabled={!item.school_card_uploaded || previewBusy === item.id} onClick={() => void previewSchoolCard(item)}>{previewBusy === item.id ? "Chargement…" : "Voir la carte"}</button>
           <button disabled={busy === item.id || !item.email_verified || !item.school_card_uploaded} onClick={() => void decide(item.id, "verified")}>Valider</button>
           <button className="reject" disabled={busy === item.id} onClick={() => void decide(item.id, "rejected")}>Refuser</button>
         </div>
       </article>)}
     </div>
+    {preview && <div className="verification-image-overlay" role="dialog" aria-modal="true" aria-label={preview.name}>
+      <div className="verification-image-dialog"><header><strong>{preview.name}</strong><button type="button" onClick={() => { URL.revokeObjectURL(preview.url); setPreview(null); }}>Fermer</button></header>
+        <img src={preview.url} alt={preview.name} />
+      </div>
+    </div>}
   </section>;
 }
