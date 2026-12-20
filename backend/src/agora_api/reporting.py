@@ -25,6 +25,7 @@ from agora_api.models import (
     UserSanction,
 )
 from agora_api.settings import settings
+from agora_api.workspace import expel_user, _audit
 
 router = APIRouter(tags=["reports", "moderation"])
 DB = Depends(get_db)
@@ -212,10 +213,17 @@ def decide_report(
         message.deleted_at = datetime.now(UTC)
     if decision in {"warning", "temporary_restriction", "temporary_ban", "permanent_ban"}:
         expiry = datetime.now(UTC) + timedelta(hours=duration_hours) if duration_hours else None
-        db.add(UserSanction(
+        sanction = UserSanction(
             id=uuid4(), target_user_id=report.target_user_id, moderator_user_id=user.id,
             sanction_type=decision, reason=reason.strip(), expires_at=expiry,
-        ))
+        )
+        db.add(sanction)
+        db.flush()
+        if decision in {"temporary_ban", "permanent_ban"} and target is not None:
+            expelled = expel_user(target, sanction, db)
+            _audit(db, user, "user_banned", reason.strip(), target.id,
+                   {"sanction_type": decision, "expelled_memberships": expelled,
+                    "expires_at": expiry.isoformat() if expiry else None})
     report.status = "dismissed" if decision == "dismiss" else "action_taken"
     db.add(ModerationAction(
         id=uuid4(), report_id=report.id, moderator_user_id=user.id,
