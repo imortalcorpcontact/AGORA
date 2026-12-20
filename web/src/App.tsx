@@ -67,8 +67,7 @@ export default function App() {
     const legacy = sessionStorage.getItem("agora-token");
     if (legacy) {
       localStorage.setItem("agora-token", legacy);
-      localStorage.removeItem("agora-token");
-        sessionStorage.removeItem("agora-token");
+      sessionStorage.removeItem("agora-token");
     }
     return legacy ?? "";
   });
@@ -224,7 +223,7 @@ export default function App() {
       } else {
         void loadWorkspace(token).catch((cause: unknown) => {
         localStorage.removeItem("agora-token");
-        sessionStorage.removeItem("agora-token");
+    sessionStorage.removeItem("agora-token");
         setToken("");
         setError(cause instanceof Error ? cause.message : "Session invalide.");
         });
