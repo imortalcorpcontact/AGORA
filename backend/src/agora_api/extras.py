@@ -45,9 +45,7 @@ class SuggestionDecision(BaseModel):
 
 @router.get("/support/conversations")
 def support_conversations(user: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
-    roles = platform_roles(user.id, db)
-    if not roles.intersection({"moderator", "admin", "founder"}):
-        raise HTTPException(status_code=403, detail="Accès réservé à l'équipe AGORA.")
+    require_staff(user, db)
     rows = db.execute(
         select(
             SupportMessage.conversation_user_id,
@@ -66,13 +64,9 @@ def support_conversations(user: User = CURRENT_USER_DEPENDENCY, db: Session = DB
 
 @router.get("/support/messages")
 def support_history(conversation_user_id: str | None = None, user: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
-    roles = platform_roles(user.id, db)
-    is_staff = bool(roles.intersection({"moderator", "admin", "founder"}))
     target_id = conversation_user_id or str(user.id)
-    if target_id != str(user.id) and not is_staff:
-        raise HTTPException(status_code=403, detail="Conversation privée.")
-    if is_staff and conversation_user_id is None:
-        target_id = str(user.id)
+    if target_id != str(user.id):
+        require_staff(user, db)
     rows = db.scalars(select(SupportMessage).where(
         SupportMessage.conversation_user_id == target_id
     ).order_by(SupportMessage.created_at.asc()).limit(300)).all()
@@ -82,11 +76,9 @@ def support_history(conversation_user_id: str | None = None, user: User = CURREN
 
 @router.post("/support/messages", status_code=201)
 def send_support_message(payload: SupportInput, user: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
-    roles = platform_roles(user.id, db)
-    is_staff = bool(roles.intersection({"moderator", "admin", "founder"}))
     conversation_id = payload.conversation_user_id or str(user.id)
-    if conversation_id != str(user.id) and not is_staff:
-        raise HTTPException(status_code=403, detail="Tu ne peux répondre qu'à ta propre conversation.")
+    if conversation_id != str(user.id):
+        require_staff(user, db)
     if conversation_id != str(user.id) and not db.get(User, conversation_id):
         raise HTTPException(status_code=404, detail="Compte introuvable.")
     message = SupportMessage(
