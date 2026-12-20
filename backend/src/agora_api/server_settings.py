@@ -119,7 +119,7 @@ class ChannelConfigInput(BaseModel):
 
 class OverwriteInput(BaseModel):
     channel_type: str = Field(pattern="^(text|voice)$")
-    target_type: str = Field(pattern="^(role|member)$")
+    target_type: str = Field(pattern="^(role|member|everyone)$")
     target_id: UUID
     allow_permissions: list[str] = Field(default_factory=list, max_length=60)
     deny_permissions: list[str] = Field(default_factory=list, max_length=60)
@@ -330,10 +330,12 @@ def save_override(server_id: UUID, channel_id: UUID, payload: OverwriteInput, us
         target = db.get(ServerRole, payload.target_id)
         if target is None or target.server_id != server_id:
             raise HTTPException(status_code=422, detail="Rôle invalide.")
-    else:
+    elif payload.target_type == "member":
         target = db.get(ServerMember, (server_id, payload.target_id))
         if target is None:
             raise HTTPException(status_code=422, detail="Membre invalide.")
+    elif payload.target_id != UUID(int=0):
+        raise HTTPException(status_code=422, detail="Cible @everyone invalide.")
     allowed = set(payload.allow_permissions)
     denied = set(payload.deny_permissions)
     if allowed & denied or not (allowed | denied) <= PERMISSIONS:
