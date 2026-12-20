@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 
-const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
+const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 async function downloadProtectedFile(token:string,url:string,filename:string) {
   const response=await fetch(`${API}${url}`,{headers:{Authorization:`Bearer ${token}`}});
   if(!response.ok) throw new Error("Téléchargement refusé.");
