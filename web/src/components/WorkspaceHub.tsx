@@ -62,6 +62,14 @@ export function WorkspaceHub({ token }: Props) {
     finally { setBusy(false); }
   }
 
+  async function joinGroup(id:string){
+    try{const r=await fetch(API+"/api/v1/workspace/groups/"+id+"/join",{method:"POST",headers});const d=await r.json();if(!r.ok)throw new Error(d.detail??"Impossible de rejoindre ce groupe.");setNotice("Tu as rejoint le groupe.");}
+    catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}
+  }
+  async function rsvpEvent(id:string){
+    try{const r=await fetch(API+"/api/v1/workspace/events/"+id+"/rsvp",{method:"POST",headers});const d=await r.json();if(!r.ok)throw new Error(d.detail??"Inscription impossible.");setNotice("Inscription confirmée à l'événement.");}
+    catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}
+  }
   const tabs=[["calendar","Calendrier"],["timetable","Emploi du temps"],["resources","Bibliothèque"],["quizzes","Quiz"],["groups","Groupes de travail"],["events","Événements"],["badges","Badges"]];
   return <section className="workspace-hub">
     <header className="workspace-head"><p className="eyebrow">ESPACE COMMUNAUTAIRE</p><h1>École & communauté</h1><p>Organise tes révisions, retrouve les ressources et participe à la vie du lycée.</p></header>
