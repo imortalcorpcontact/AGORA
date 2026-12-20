@@ -13,7 +13,7 @@ import { AppealCenter } from "./components/AppealCenter";
 const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 type User = { id: string; email: string; username: string; handle: string; account_type: string; verification_status: string; platform_roles: string[] };
 type Server = { id: string; name: string; description: string; visibility: string; category?: string; subcategory?: string; tags?: string[]; creator?: string; creator_handle?: string };
-type Message = { id: string; author_id: string; content: string; created_at: string; attachments?: {id:string;filename:string;url:string}[] };
+type Message = { id: string; author_id: string; content: string; created_at: string; reply_to?:{id:string;content:string}|null; attachments?: {id:string;filename:string;url:string}[] };
 type Channel = { id:string; name:string; type:"text"|"voice" };
 type ServerChannelCategory = {id:string;name:string;position:number};
 type ServerChannelMeta = {id:string;type:"text"|"voice";category_id:string|null;position:number;topic:string};
@@ -129,7 +129,7 @@ export default function App() {
   const [messageSearchOpen,setMessageSearchOpen]=useState(false);
   const [messageSearch,setMessageSearch]=useState("");
   const [messageSearchResults,setMessageSearchResults]=useState<{id:string;content:string;created_at:string}[]>([]);
-  const [pinnedMessageIds,setPinnedMessageIds]=useState<string[]>([]);
+  const [pinnedMessageIds,setPinnedMessageIds]=useState<{message_id:string;content:string}[]>([]);\n  const [reactionCounts,setReactionCounts]=useState<Record<string,{emoji:string;count:number}[]>>({});
 
   const [messageFile, setMessageFile] = useState<File | null>(null);
   const [newServerName, setNewServerName] = useState("");
@@ -453,7 +453,7 @@ export default function App() {
   }
 
   async function reactToMessage(messageId:string,emoji:string){
-    try{await request(`/workspace/messages/${messageId}/reactions`,token,{method:"POST",body:JSON.stringify({emoji})});}
+    try{const data=await request<{reactions:{emoji:string;count:number}[]}>(`/workspace/messages/${messageId}/reactions`,token,{method:"POST",body:JSON.stringify({emoji})});setReactionCounts(current=>({...current,[messageId]:data.reactions}));}
     catch(cause){setError(cause instanceof Error?cause.message:"Réaction impossible.");}
   }
   async function pinMessage(messageId:string){
@@ -467,7 +467,7 @@ export default function App() {
   }
   async function loadPins(){
     if(!selectedServer)return;
-    try{const rows=await request<{message_id:string}[]>(`/workspace/servers/${selectedServer}/pins`,token);setPinnedMessageIds(rows.map(x=>x.message_id));}
+    try{const rows=await request<{message_id:string;content:string}[]>(`/workspace/servers/${selectedServer}/pins`,token);setPinnedMessageIds(rows);}
     catch(cause){setError(cause instanceof Error?cause.message:"Chargement des épingles impossible.");}
   }
 
@@ -713,14 +713,14 @@ export default function App() {
               {channels.find(item=>item.id===selectedChannel)?.type==="voice" ? <div className="voice-channel-placeholder"><span className="voice-channel-icon">◖</span><h2>{channels.find(item=>item.id===selectedChannel)?.name}</h2><p>Salon vocal AGORA. La connexion audio est disponible lorsque tu rejoins le salon.</p><VoiceRoomControl token={token} roomId={selectedChannel}/></div> : <>
               <div className="channel-heading"><div className="channel-title-group"><span className="channel-heading-hash">#</span><strong>{channels.find(item=>item.id===selectedChannel)?.name ?? "Choisis un salon"}</strong><small>Les discussions de la communauté</small></div><div className="channel-toolbar"><button type="button" title="Notifications">♧</button><button type="button" title="Épingles" onClick={()=>void loadPins()}>⌑</button><button type="button" title={membersVisible?"Masquer les membres":"Afficher les membres"} onClick={()=>setMembersVisible(value=>!value)}>☷</button><button type="button" title="Rechercher" onClick={()=>setMessageSearchOpen(value=>!value)}>⌕</button></div></div>
                {messageSearchOpen&&<div className="message-search-panel"><input value={messageSearch} onChange={e=>setMessageSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void searchMessages();}} placeholder="Rechercher dans ce serveur…"/><button type="button" onClick={()=>void searchMessages()}>Rechercher</button>{messageSearchResults.map(item=><p key={item.id}>{item.content}</p>)}</div>}
-               {pinnedMessageIds.length>0&&<div className="pinned-message-strip">Épinglés : {pinnedMessageIds.length} · {pinnedMessageIds.slice(0,3).join(" · ")}</div>}
+               {pinnedMessageIds.length>0&&<div className="pinned-message-strip">Épinglés : {pinnedMessageIds.length} · {pinnedMessageIds.slice(0,3).map(item=>item.content.slice(0,60)).join(" · ")}</div>}
               <div className="message-list">{messages.map((message,index) => {
                 const previous=messages[index-1];
                 const grouped=previous?.author_id===message.author_id && new Date(message.created_at).getTime()-new Date(previous.created_at).getTime()<5*60*1000;
                 return <article className={grouped?"message-grouped":""} key={message.id}>
                   {!grouped&&<div className="message-avatar">{message.author_id===user.id?user.username.slice(0,1).toUpperCase():"M"}</div>}
                   <div className="message-body"><div className="message-meta">{!grouped&&<strong>{message.author_id === user.id ? user.username : message.author_id.slice(0, 8)}</strong>}<small>{new Date(message.created_at).toLocaleString("fr-FR",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"short"})}</small></div>
-                  <p>{message.content}</p>
+                  {message.reply_to&&<blockquote className="message-reply-quote">{message.reply_to.content}</blockquote>}<p>{message.content}</p>\n                   {(reactionCounts[message.id]?.length??0)>0&&<div className="message-reaction-counts">{reactionCounts[message.id].map(item=><span key={item.emoji}>{item.emoji} {item.count}</span>)}</div>}
                   {message.attachments?.map(a=><ChatAttachmentView key={a.id} token={token} attachment={a} onError={setError}/>)}
                   {message.author_id !== user.id && <button className="report-link" onClick={() => setReportMessage(message.id)}>Signaler</button>}</div>
                   <div className="message-hover-actions"><button type="button" title="Réagir 👍" onClick={()=>void reactToMessage(message.id,"👍")}>👍</button><button type="button" title="Répondre" onClick={()=>setReplyTarget(message)}>↩</button><button type="button" title="Épingler" onClick={()=>void pinMessage(message.id)}>⌑</button></div>
