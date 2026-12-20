@@ -582,7 +582,6 @@ def pin_message(message_id: UUID, user: User = VERIFIED, db: Session = DB):
     message = db.get(Message, message_id)
     if message is None or message.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Message introuvable.")
-    roles = db.scalars(select(PlatformRole.role).where(PlatformRole.user_id == user.id)).all()
     if db.get(ServerMember, (message.server_id, user.id)) is None or not (message.author_user_id == user.id or can(message.server_id, user.id, "manage_messages", db, message.channel_id, "text")):
         raise HTTPException(status_code=403, detail="Permission d'épingler refusée.")
     if db.scalar(select(MessagePin.id).where(MessagePin.message_id == message.id)) is None:
