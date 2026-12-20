@@ -129,7 +129,8 @@ export default function App() {
   const [messageSearchOpen,setMessageSearchOpen]=useState(false);
   const [messageSearch,setMessageSearch]=useState("");
   const [messageSearchResults,setMessageSearchResults]=useState<{id:string;content:string;created_at:string}[]>([]);
-  const [pinnedMessageIds,setPinnedMessageIds]=useState<{message_id:string;content:string}[]>([]);\n  const [reactionCounts,setReactionCounts]=useState<Record<string,{emoji:string;count:number}[]>>({});
+  const [pinnedMessageIds,setPinnedMessageIds]=useState<{message_id:string;content:string}[]>([]);
+  const [reactionCounts,setReactionCounts]=useState<Record<string,{emoji:string;count:number}[]>>({});
 
   const [messageFile, setMessageFile] = useState<File | null>(null);
   const [newServerName, setNewServerName] = useState("");
@@ -720,7 +721,8 @@ export default function App() {
                 return <article className={grouped?"message-grouped":""} key={message.id}>
                   {!grouped&&<div className="message-avatar">{message.author_id===user.id?user.username.slice(0,1).toUpperCase():"M"}</div>}
                   <div className="message-body"><div className="message-meta">{!grouped&&<strong>{message.author_id === user.id ? user.username : message.author_id.slice(0, 8)}</strong>}<small>{new Date(message.created_at).toLocaleString("fr-FR",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"short"})}</small></div>
-                  {message.reply_to&&<blockquote className="message-reply-quote">{message.reply_to.content}</blockquote>}<p>{message.content}</p>\n                   {(reactionCounts[message.id]?.length??0)>0&&<div className="message-reaction-counts">{reactionCounts[message.id].map(item=><span key={item.emoji}>{item.emoji} {item.count}</span>)}</div>}
+                  {message.reply_to&&<blockquote className="message-reply-quote">{message.reply_to.content}</blockquote>}<p>{message.content}</p>
+                   {(reactionCounts[message.id]?.length??0)>0&&<div className="message-reaction-counts">{reactionCounts[message.id].map(item=><span key={item.emoji}>{item.emoji} {item.count}</span>)}</div>}
                   {message.attachments?.map(a=><ChatAttachmentView key={a.id} token={token} attachment={a} onError={setError}/>)}
                   {message.author_id !== user.id && <button className="report-link" onClick={() => setReportMessage(message.id)}>Signaler</button>}</div>
                   <div className="message-hover-actions"><button type="button" title="Réagir 👍" onClick={()=>void reactToMessage(message.id,"👍")}>👍</button><button type="button" title="Répondre" onClick={()=>setReplyTarget(message)}>↩</button><button type="button" title="Épingler" onClick={()=>void pinMessage(message.id)}>⌑</button></div>
