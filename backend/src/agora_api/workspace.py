@@ -45,10 +45,10 @@ from agora_api.models import (
     TimetableEntry,
     User,
     UserBadge,
+    SchoolCardEvidence,
+    UserProfile,
     UserSanction,
     UserSession,
-    UserProfile,
-    SchoolCardEvidence,
     utc_now,
 )
 
@@ -558,8 +558,9 @@ def toggle_reaction(message_id: UUID, payload: ReactionInput, user: User = VERIF
         db.add(MessageReaction(message_id=message.id, user_id=user.id, emoji=payload.emoji))
         active = True
     db.commit()
-    return {"active": active, "reactions": db.execute(select(MessageReaction.emoji, func.count()).where(
-        MessageReaction.message_id == message.id).group_by(MessageReaction.emoji)).all()}
+    counts = db.execute(select(MessageReaction.emoji, func.count()).where(
+        MessageReaction.message_id == message.id).group_by(MessageReaction.emoji)).all()
+    return {"active": active, "reactions": [{"emoji": emoji, "count": count} for emoji, count in counts]}
 
 
 @router.post("/messages/{message_id}/reply")
@@ -681,6 +682,8 @@ def list_resources(classroom_id: UUID | None = None, user: User = VERIFIED, db: 
     statement = select(StudyResource)
     if classroom_id:
         statement = statement.where(or_(StudyResource.classroom_id.is_(None), StudyResource.classroom_id == classroom_id))
+    else:
+        statement = statement.where(StudyResource.classroom_id.is_(None))
     rows = db.scalars(statement.order_by(StudyResource.created_at.desc()).limit(300)).all()
     return [{"id": str(x.id), "subject": x.subject, "grade": x.grade, "title": x.title,
              "description": x.description, "resource_url": x.resource_url, "classroom_id": str(x.classroom_id) if x.classroom_id else None} for x in rows]
@@ -703,6 +706,8 @@ def list_quizzes(classroom_id: UUID | None = None, user: User = VERIFIED, db: Se
         if not _class_access(classroom_id, user, db):
             raise HTTPException(status_code=403, detail="Accès refusé.")
         statement = statement.where(or_(StudyQuiz.classroom_id.is_(None), StudyQuiz.classroom_id == classroom_id))
+    else:
+        statement = statement.where(StudyQuiz.classroom_id.is_(None))
     rows = db.scalars(statement.order_by(StudyQuiz.created_at.desc()).limit(100)).all()
     result = []
     for item in rows:
