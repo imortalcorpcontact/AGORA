@@ -6,6 +6,9 @@ import { SupportInbox } from "./SupportInbox";
 const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
 type StaffUser = { id:string; email:string; username:string; handle:string; verification_status:string; created_at:string; roles:string[] };
 type EntitlementUser = {id:string;username:string;handle:string;email:string;premium:boolean};
+type ManagedAccount = {id:string;username:string;handle:string;email:string;verification_status:string;roles:string[];suspended:boolean};
+type ManagedServer = {id:string;name:string;description:string;visibility:string;category:string;owner:string;owner_handle:string};
+type ManagedSuggestion = {id:string;title:string;category:string;description:string;status:string;staff_response:string;votes:number};
 type Props = { token:string; roles:string[]; username:string };
 
 function readableApiError(detail: unknown, fallback: string): string {
@@ -46,6 +49,10 @@ export function StaffPanel({token,roles,username}:Props) {
   const [entitlementQuery,setEntitlementQuery]=useState("");
   const [serverId,setServerId]=useState("");
   const [boostQuantity,setBoostQuantity]=useState("1");
+  const [managedAccounts,setManagedAccounts]=useState<ManagedAccount[]>([]);
+  const [managedServers,setManagedServers]=useState<ManagedServer[]>([]);
+  const [managedSuggestions,setManagedSuggestions]=useState<ManagedSuggestion[]>([]);
+  const [managementQuery,setManagementQuery]=useState("");
   async function loadUsers(){
     setLoading(true);setError("");
     try { const r=await fetch(`${API}/api/v1/admin/users`,{headers:{Authorization:`Bearer ${token}`}});
@@ -80,6 +87,41 @@ export function StaffPanel({token,roles,username}:Props) {
     });const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(readableApiError(data.detail,"Modification du rôle refusée."));await loadUsers();
     }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
   }
+
+  async function loadManagement(kind:"accounts"|"servers"|"suggestions"){
+    setLoading(true);setError("");
+    try{
+      const path=kind==="suggestions"?"/api/v1/suggestions":`/api/v1/admin/${kind}?${new URLSearchParams({q:managementQuery.trim()})}`;
+      const r=await fetch(`${API}${path}`,{headers:{Authorization:`Bearer ${token}`}});
+      const data=await r.json();if(!r.ok)throw new Error(readableApiError(data.detail,"Chargement impossible."));
+      if(kind==="accounts")setManagedAccounts(data);else if(kind==="servers")setManagedServers(data);else setManagedSuggestions(data);
+    }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setLoading(false);}
+  }
+  async function accountAction(member:ManagedAccount,action:"suspend"|"restore"){
+    if(action==="suspend"&&!window.confirm(`Suspendre définitivement @${member.handle} ?`))return;
+    setBusy(member.id);setError("");
+    try{const r=await fetch(`${API}/api/v1/admin/accounts/${member.id}/${action}`,{method:"POST",headers:{Authorization:`Bearer ${token}`}});
+      const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(readableApiError(data.detail,"Action refusée."));
+      await loadManagement("accounts");setNotice(action==="suspend"?"Compte suspendu.":"Compte réactivé.");
+    }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
+  }
+  async function removeServer(server:ManagedServer){
+    if(!window.confirm(`Supprimer définitivement le serveur « ${server.name} » et son contenu ?`))return;
+    setBusy(server.id);setError("");
+    try{const r=await fetch(`${API}/api/v1/admin/servers/${server.id}`,{method:"DELETE",headers:{Authorization:`Bearer ${token}`}});
+      const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(readableApiError(data.detail,"Suppression refusée."));
+      await loadManagement("servers");setNotice("Serveur supprimé.");
+    }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
+  }
+  async function removeSuggestion(item:ManagedSuggestion){
+    if(!window.confirm(`Supprimer la suggestion « ${item.title} » ?`))return;
+    setBusy(item.id);setError("");
+    try{const r=await fetch(`${API}/api/v1/admin/suggestions/${item.id}`,{method:"DELETE",headers:{Authorization:`Bearer ${token}`}});
+      const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(readableApiError(data.detail,"Suppression refusée."));
+      await loadManagement("suggestions");setNotice("Suggestion supprimée.");
+    }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
+  }
+
   const filtered=users.filter(u=>[u.username,u.handle,u.email].some(v=>v.toLowerCase().includes(query.toLowerCase())));
   const stats={total:users.length,pending:users.filter(u=>u.verification_status==="pending").length,staff:users.filter(u=>u.roles.length>0).length};
   return <section className="staff-page">
@@ -89,6 +131,9 @@ export function StaffPanel({token,roles,username}:Props) {
       {founder&&<button className={tab==="staff"?"active":""} onClick={()=>setTab("staff")}>Équipe & rôles</button>}
       {(admin||founder)&&<button className={tab==="verification"?"active":""} onClick={()=>setTab("verification")}>Comptes</button>}
       {(admin||founder)&&<button className={tab==="entitlements"?"active":""} onClick={()=>{setTab("entitlements");void loadEntitlementUsers();}}>Premium & boosts</button>}
+      {(admin||founder)&&<button className={tab==="accounts"?"active":""} onClick={()=>{setTab("accounts");void loadManagement("accounts");}}>Gestion des comptes</button>}
+      {(admin||founder)&&<button className={tab==="servers"?"active":""} onClick={()=>{setTab("servers");void loadManagement("servers");}}>Serveurs</button>}
+      {(admin||founder)&&<button className={tab==="suggestions"?"active":""} onClick={()=>{setTab("suggestions");void loadManagement("suggestions");}}>Suggestions</button>}
       <button className={tab==="reports"?"active":""} onClick={()=>setTab("reports")}>Signalements</button>
       <button className={tab==="support"?"active":""} onClick={()=>setTab("support")}>Assistance</button>
     </nav>
@@ -114,6 +159,10 @@ export function StaffPanel({token,roles,username}:Props) {
       </article>)}
       {!loading&&entitlementUsers.length===0&&<p>Aucun membre trouvé.</p>}
     </div>}
+
+    {tab==="accounts"&&(admin||founder)&&<div className="staff-card"><div className="staff-card-head"><div><h2>Gestion des comptes</h2><p>Recherche, consultation et suspension des comptes. Les fondateurs sont protégés.</p></div><button onClick={()=>void loadManagement("accounts")}>Actualiser</button></div><input className="staff-search" value={managementQuery} onChange={e=>setManagementQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void loadManagement("accounts");}} placeholder="Nom, identifiant ou e-mail…"/>{loading?<p>Chargement…</p>:managedAccounts.map(member=><article className="staff-user" key={member.id}><div><strong>{member.username} <small>@{member.handle}</small></strong><p>{member.email}</p><span>{member.roles.join(", ")||"Membre"} · {member.verification_status} · {member.suspended?"Suspendu":"Actif"}</span></div><div className="staff-user-actions"><button disabled={!!busy||member.roles.includes("founder")} onClick={()=>void accountAction(member,member.suspended?"restore":"suspend")}>{busy===member.id?"…":member.suspended?"Réactiver":"Suspendre"}</button></div></article>)}</div>}
+    {tab==="servers"&&(admin||founder)&&<div className="staff-card"><div className="staff-card-head"><div><h2>Gestion des serveurs</h2><p>Consulte les communautés et supprime celles qui enfreignent les règles.</p></div><button onClick={()=>void loadManagement("servers")}>Actualiser</button></div><input className="staff-search" value={managementQuery} onChange={e=>setManagementQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void loadManagement("servers");}} placeholder="Nom du serveur ou propriétaire…"/>{loading?<p>Chargement…</p>:managedServers.map(server=><article className="staff-user" key={server.id}><div><strong>{server.name}</strong><p>{server.category||"Sans catégorie"} · {server.visibility} · créé par @{server.owner_handle}</p><span>{server.description||"Aucune description"}</span></div><div className="staff-user-actions"><button className="danger-button" disabled={!!busy} onClick={()=>void removeServer(server)}>{busy===server.id?"Suppression…":"Supprimer"}</button></div></article>)}</div>}
+    {tab==="suggestions"&&(admin||founder)&&<div className="staff-card"><div className="staff-card-head"><div><h2>Gestion des suggestions</h2><p>Consulte les idées proposées et supprime les doublons ou contenus inappropriés.</p></div><button onClick={()=>void loadManagement("suggestions")}>Actualiser</button></div>{loading?<p>Chargement…</p>:managedSuggestions.map(item=><article className="staff-user" key={item.id}><div><strong>{item.title}</strong><p>{item.category} · {item.status} · {item.votes} vote(s)</p><span>{item.description}</span></div><div className="staff-user-actions"><button className="danger-button" disabled={!!busy} onClick={()=>void removeSuggestion(item)}>{busy===item.id?"Suppression…":"Supprimer"}</button></div></article>)}{!loading&&managedSuggestions.length===0&&<p>Aucune suggestion.</p>}</div>}
     {tab==="verification"&&(admin||founder)&&<VerificationQueue token={token}/>} 
     {tab==="reports"&&(moderator||admin||founder)&&<ModerationQueue token={token}/>}
     {tab==="support"&&(moderator||admin||founder)&&<SupportInbox token={token}/>}
