@@ -48,6 +48,13 @@ class User(Base):
     sessions: Mapped[list["UserSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
 
+class UserCharterAcceptance(Base):
+    __tablename__ = "user_charter_acceptances"
+    user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    version: Mapped[str] = mapped_column(String(32), nullable=False)
+    accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
 class UserSession(Base):
     __tablename__ = "user_sessions"
     id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
