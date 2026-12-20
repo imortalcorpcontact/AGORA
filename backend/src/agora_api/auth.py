@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+
+from argon2 import PasswordHasher, Type
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 import os
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -28,25 +31,37 @@ from agora_api.models import (
 from agora_api.settings import settings
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
+PASSWORD_HASHER = PasswordHasher(time_cost=3, memory_cost=65_536, parallelism=2, hash_len=32, salt_len=16, type=Type.ID)
 DB = Depends(get_db)
 SCHOOL_CARD_UPLOAD = File(...)
 
 
 def _password_hash(password: str, salt: bytes | None = None) -> str:
-    actual_salt = salt or secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), actual_salt, 310_000)
-    return f"pbkdf2_sha256\u0024310000\u0024{actual_salt.hex()}\u0024{digest.hex()}"
+    # New credentials use Argon2id; the legacy salt argument remains accepted for compatibility.
+    return PASSWORD_HASHER.hash(password)
 
 
 def _verify_password(password: str, stored: str) -> bool:
     try:
+        if stored.startswith("$argon2id$"):
+            return PASSWORD_HASHER.verify(stored, password)
+        # Keep legacy PBKDF2 hashes valid and upgrade them after successful login.
         algorithm, rounds, salt_hex, digest_hex = stored.split("$", 3)
         if algorithm != "pbkdf2_sha256" or int(rounds) != 310_000:
             return False
         candidate = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt_hex), int(rounds))
         return hmac.compare_digest(candidate.hex(), digest_hex)
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, InvalidHashError, VerificationError, VerifyMismatchError):
         return False
+
+
+def _needs_password_rehash(stored: str) -> bool:
+    if not stored.startswith("$argon2id$"):
+        return True
+    try:
+        return PASSWORD_HASHER.check_needs_rehash(stored)
+    except (InvalidHashError, VerificationError):
+        return True
 
 
 class RegisterInput(BaseModel):
@@ -309,6 +324,8 @@ def login(payload: LoginInput, request: Request, db: Session = DB) -> dict[str, 
         raise HTTPException(status_code=401, detail="Identifiants incorrects.")
     if user.account_type != "student":
         raise HTTPException(status_code=403, detail="AGORA est réservée aux élèves et étudiants.")
+    if _needs_password_rehash(user.password_hash):
+        user.password_hash = _password_hash(payload.password)
     if user.verification_status == "rejected":
         raise HTTPException(status_code=403, detail="La vérification de ce compte a été refusée. Pour refaire une demande, choisis « Créer un compte » et utilise ton adresse e-mail et ton mot de passe précédents.")
     two_factor = db.get(TwoFactorSecret, user.id)
