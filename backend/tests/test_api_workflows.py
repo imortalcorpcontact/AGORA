@@ -225,7 +225,7 @@ def test_report_requires_screenshot_and_admin_sanction_is_enforced(test_client) 
     with factory() as db:
         owner = db.scalar(select(User).where(User.email == "owner@example.test"))
         assert owner is not None
-        assert db.scalar(select(ServerMember.id).where(ServerMember.user_id == owner.id)) is None
+        assert db.scalar(select(ServerMember.user_id).where(ServerMember.user_id == owner.id)) is None
         assert db.scalar(select(MembershipSnapshot.id).where(MembershipSnapshot.user_id == owner.id)) is not None
 
 
