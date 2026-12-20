@@ -597,7 +597,7 @@ def toggle_reaction(message_id: UUID, payload: ReactionInput, user: User = VERIF
     message = db.get(Message, message_id)
     if message is None or message.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Message introuvable.")
-    if db.get(ServerMember, (message.server_id, user.id)) is None:
+    if db.get(ServerMember, (message.server_id, user.id)) is None or not can(message.server_id, user.id, "view_channels", db, message.channel_id, "text") or not can(message.server_id, user.id, "read_messages", db, message.channel_id, "text"):
         raise HTTPException(status_code=403, detail="Accès refusé.")
     existing = db.scalar(select(MessageReaction).where(
         MessageReaction.message_id == message.id, MessageReaction.user_id == user.id, MessageReaction.emoji == payload.emoji))
@@ -619,7 +619,7 @@ def reply_to_message(message_id: UUID, payload: ReplyInput, user: User = VERIFIE
     parent = db.get(Message, payload.reply_to_message_id)
     if message is None or parent is None or message.deleted_at is not None or parent.deleted_at is not None or message.server_id != parent.server_id:
         raise HTTPException(status_code=404, detail="Message ou message cité introuvable.")
-    if db.get(ServerMember, (message.server_id, user.id)) is None or message.author_user_id != user.id or not can(message.server_id, user.id, "view_channels", db, parent.channel_id, "text"):
+    if db.get(ServerMember, (message.server_id, user.id)) is None or message.author_user_id != user.id or not can(message.server_id, user.id, "view_channels", db, message.channel_id, "text") or not can(message.server_id, user.id, "read_messages", db, message.channel_id, "text") or not can(message.server_id, user.id, "view_channels", db, parent.channel_id, "text") or not can(message.server_id, user.id, "read_messages", db, parent.channel_id, "text"):
         raise HTTPException(status_code=403, detail="Seul l'auteur peut associer une réponse à son message.")
     db.merge(MessageReply(message_id=message.id, reply_to_message_id=parent.id))
     db.commit()
@@ -631,7 +631,7 @@ def pin_message(message_id: UUID, user: User = VERIFIED, db: Session = DB):
     message = db.get(Message, message_id)
     if message is None or message.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Message introuvable.")
-    if db.get(ServerMember, (message.server_id, user.id)) is None or not (message.author_user_id == user.id or can(message.server_id, user.id, "manage_messages", db, message.channel_id, "text")):
+    if db.get(ServerMember, (message.server_id, user.id)) is None or not can(message.server_id, user.id, "view_channels", db, message.channel_id, "text") or not can(message.server_id, user.id, "read_messages", db, message.channel_id, "text") or not (message.author_user_id == user.id or can(message.server_id, user.id, "manage_messages", db, message.channel_id, "text")):
         raise HTTPException(status_code=403, detail="Permission d'épingler refusée.")
     if db.scalar(select(MessagePin.id).where(MessagePin.message_id == message.id)) is None:
         db.add(MessagePin(message_id=message.id, server_id=message.server_id, pinned_by=user.id))
