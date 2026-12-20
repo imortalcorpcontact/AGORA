@@ -6,6 +6,7 @@ import { SupportInbox } from "./components/SupportInbox";
 import { VerificationQueue } from "./components/VerificationQueue";
 import { ProfileFriends, ServerFeatures, RealtimeNotifications, AccountSecurity, ChatAttachmentView } from "./components/CommunityFeatures";
 import { FeatureCenter, ServerBoostControls } from "./components/FeatureCenter";
+import { VoiceRoomControl } from "./components/VoiceRoomControl";
 
 const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 type User = { id: string; email: string; username: string; handle: string; account_type: string; verification_status: string; platform_roles: string[] };
@@ -645,7 +646,7 @@ export default function App() {
           </aside>
           <section className="chat-panel server-detail-page">
             {selectedServer ? <>
-              {channels.find(item=>item.id===selectedChannel)?.type==="voice" ? <div className="voice-channel-placeholder"><span className="voice-channel-icon">◖</span><h2>{channels.find(item=>item.id===selectedChannel)?.name}</h2><p>Salon vocal AGORA. La connexion audio est disponible lorsque tu rejoins le salon.</p><ServerFeatures token={token} serverId={selectedServer}/></div> : <>
+              {channels.find(item=>item.id===selectedChannel)?.type==="voice" ? <div className="voice-channel-placeholder"><span className="voice-channel-icon">◖</span><h2>{channels.find(item=>item.id===selectedChannel)?.name}</h2><p>Salon vocal AGORA. La connexion audio est disponible lorsque tu rejoins le salon.</p><VoiceRoomControl token={token} roomId={selectedChannel}/><ServerFeatures token={token} serverId={selectedServer}/></div> : <>
               <div className="channel-heading"><div className="channel-title-group"><span className="channel-heading-hash">#</span><strong>{channels.find(item=>item.id===selectedChannel)?.name ?? "Choisis un salon"}</strong><small>Les discussions de la communauté</small></div><div className="channel-toolbar"><button type="button" title="Notifications">♧</button><button type="button" title="Épingles">⌑</button><button type="button" title={membersVisible?"Masquer les membres":"Afficher les membres"} onClick={()=>setMembersVisible(value=>!value)}>☷</button><button type="button" title="Rechercher">⌕</button></div></div>
               <div className="message-list">{messages.map((message,index) => {
                 const previous=messages[index-1];
