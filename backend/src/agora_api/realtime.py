@@ -89,7 +89,7 @@ async def voice_signaling_socket(websocket: WebSocket, room_id: str, ticket: str
     with get_session_factory()() as db:
         room = db.get(VoiceRoom, room_uuid)
         membership = db.get(ServerMember, (room.server_id, user_id)) if room else None
-        if room is None or membership is None or not can(room.server_id, user_id, "join_voice", db):
+        if room is None or membership is None or not can(room.server_id, user_id, "join_voice", db, room_uuid, "voice"):
             await websocket.close(code=4403)
             return
     await websocket.accept()
