@@ -45,6 +45,43 @@ def require_owner(server_id: UUID, user: User, db: Session, permission: str = "m
         raise HTTPException(status_code=403, detail="Permission insuffisante.")
 
 
+def role_manager_top(server_id: UUID, user: User, db: Session) -> int:
+    membership = db.get(ServerMember, (server_id, user.id))
+    if membership is None:
+        raise HTTPException(status_code=403, detail="Accès réservé aux membres.")
+    if membership.role == "owner":
+        return 10000
+    if not can(server_id, user.id, "manage_roles", db):
+        raise HTTPException(status_code=403, detail="Permission de gestion des rôles manquante.")
+    assigned_ids = db.scalars(select(ServerMemberRole.role_id).where(
+        ServerMemberRole.server_id == server_id, ServerMemberRole.user_id == user.id,
+    )).all()
+    top = db.scalar(select(ServerRole.position).where(
+        ServerRole.server_id == server_id, ServerRole.id.in_(assigned_ids),
+    ).order_by(ServerRole.position.desc()).limit(1)) if assigned_ids else None
+    if top is None:
+        raise HTTPException(status_code=403, detail="Aucun rôle hiérarchique ne permet cette action.")
+    return top
+
+
+def ensure_assignable_permissions(server_id: UUID, user: User, db: Session, requested: list[str]) -> None:
+    membership = db.get(ServerMember, (server_id, user.id))
+    if membership and membership.role == "owner":
+        return
+    assigned_ids = db.scalars(select(ServerMemberRole.role_id).where(
+        ServerMemberRole.server_id == server_id, ServerMemberRole.user_id == user.id,
+    )).all()
+    rows = db.scalars(select(ServerRole).where(ServerRole.server_id == server_id, ServerRole.id.in_(assigned_ids))).all() if assigned_ids else []
+    own = set()
+    for row in rows:
+        try:
+            own.update(json.loads(row.permissions))
+        except (TypeError, ValueError):
+            continue
+    if "administrator" not in own and not set(requested).issubset(own):
+        raise HTTPException(status_code=403, detail="Tu ne peux pas attribuer des permissions supérieures aux tiennes.")
+
+
 def serialize_role(role: ServerRole) -> dict:
     try:
         permissions = json.loads(role.permissions)
@@ -136,7 +173,10 @@ def list_roles(server_id: UUID, user: User = VERIFIED, db: Session = DB):
 
 @router.post("/servers/{server_id}/roles", status_code=201)
 def create_role(server_id: UUID, payload: RoleInput, user: User = VERIFIED, db: Session = DB):
-    require_owner(server_id, user, db)
+    top = role_manager_top(server_id, user, db)
+    if payload.position >= top:
+        raise HTTPException(status_code=403, detail="Un rôle ne peut pas être placé au-dessus de ton rôle le plus élevé.")
+    ensure_assignable_permissions(server_id, user, db, payload.permissions)
     if any(p not in PERMISSIONS for p in payload.permissions):
         raise HTTPException(status_code=422, detail="Permission inconnue.")
     if db.scalar(select(ServerRole.id).where(ServerRole.server_id == server_id, ServerRole.name == payload.name.strip())):
@@ -152,10 +192,13 @@ def create_role(server_id: UUID, payload: RoleInput, user: User = VERIFIED, db: 
 
 @router.put("/servers/{server_id}/roles/{role_id}")
 def update_role(server_id: UUID, role_id: UUID, payload: RoleInput, user: User = VERIFIED, db: Session = DB):
-    require_owner(server_id, user, db)
+    top = role_manager_top(server_id, user, db)
     role = db.get(ServerRole, role_id)
     if role is None or role.server_id != server_id:
         raise HTTPException(status_code=404, detail="Rôle introuvable.")
+    if role.position >= top or payload.position >= top:
+        raise HTTPException(status_code=403, detail="Tu ne peux modifier que les rôles situés sous le tien.")
+    ensure_assignable_permissions(server_id, user, db, payload.permissions)
     if any(p not in PERMISSIONS for p in payload.permissions):
         raise HTTPException(status_code=422, detail="Permission inconnue.")
     duplicate = db.scalar(select(ServerRole.id).where(ServerRole.server_id == server_id, ServerRole.name == payload.name.strip(), ServerRole.id != role_id))
@@ -170,10 +213,12 @@ def update_role(server_id: UUID, role_id: UUID, payload: RoleInput, user: User =
 
 @router.delete("/servers/{server_id}/roles/{role_id}")
 def delete_role(server_id: UUID, role_id: UUID, user: User = VERIFIED, db: Session = DB):
-    require_owner(server_id, user, db)
+    top = role_manager_top(server_id, user, db)
     role = db.get(ServerRole, role_id)
     if role is None or role.server_id != server_id:
         raise HTTPException(status_code=404, detail="Rôle introuvable.")
+    if role.position >= top:
+        raise HTTPException(status_code=403, detail="Tu ne peux supprimer que les rôles situés sous le tien.")
     for override in db.scalars(select(ServerChannelPermission).where(
         ServerChannelPermission.server_id == server_id, ServerChannelPermission.target_type == "role",
         ServerChannelPermission.target_id == role_id,
@@ -186,13 +231,20 @@ def delete_role(server_id: UUID, role_id: UUID, user: User = VERIFIED, db: Sessi
 
 @router.put("/servers/{server_id}/members/{member_id}/roles")
 def assign_roles(server_id: UUID, member_id: UUID, payload: AssignmentInput, user: User = VERIFIED, db: Session = DB):
-    require_owner(server_id, user, db)
+    top = role_manager_top(server_id, user, db)
     member = db.get(ServerMember, (server_id, member_id))
     if member is None or member.role == "owner":
         raise HTTPException(status_code=404, detail="Membre introuvable ou protégé.")
+    current_ids = db.scalars(select(ServerMemberRole.role_id).where(ServerMemberRole.server_id == server_id, ServerMemberRole.user_id == member_id)).all()
+    current_top = db.scalar(select(ServerRole.position).where(ServerRole.id.in_(current_ids)).order_by(ServerRole.position.desc()).limit(1)) if current_ids else -1
+    if current_top is not None and current_top >= top:
+        raise HTTPException(status_code=403, detail="Tu ne peux modifier les rôles d'un membre de rang égal ou supérieur.")
     roles = db.scalars(select(ServerRole).where(ServerRole.server_id == server_id, ServerRole.id.in_(payload.role_ids))).all() if payload.role_ids else []
     if len(roles) != len(set(payload.role_ids)):
         raise HTTPException(status_code=422, detail="Un ou plusieurs rôles ne sont pas dans ce serveur.")
+    if any(role.position >= top for role in roles):
+        raise HTTPException(status_code=403, detail="Tu ne peux attribuer que des rôles situés sous le tien.")
+    ensure_assignable_permissions(server_id, user, db, [p for role in roles for p in json.loads(role.permissions)])
     db.query(ServerMemberRole).filter_by(server_id=server_id, user_id=member_id).delete(synchronize_session=False)
     for role in roles:
         db.add(ServerMemberRole(server_id=server_id, user_id=member_id, role_id=role.id))
