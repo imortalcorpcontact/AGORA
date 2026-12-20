@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 
-const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
+const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 async function api<T>(path:string, token:string, init?:RequestInit):Promise<T>{
   const response=await fetch(`${API}/api/v1/features${path}`,{...init,headers:{...(init?.body instanceof FormData?{}:{"Content-Type":"application/json"}),Authorization:`Bearer ${token}`,...init?.headers}});
   const raw=await response.text();
