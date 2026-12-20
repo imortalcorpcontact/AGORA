@@ -12,6 +12,8 @@ type User = { id: string; email: string; username: string; handle: string; accou
 type Server = { id: string; name: string; description: string; visibility: string; category?: string; subcategory?: string; tags?: string[]; creator?: string; creator_handle?: string };
 type Message = { id: string; author_id: string; content: string; created_at: string; attachments?: {id:string;filename:string;url:string}[] };
 type Channel = { id:string; name:string; type:"text"|"voice" };
+type ServerChannelCategory = {id:string;name:string;position:number};
+type ServerChannelMeta = {id:string;type:"text"|"voice";category_id:string|null;position:number;topic:string};
 type Category = { slug: string; name: string; subcategories: string[] };
 
 async function prepareSchoolCardUpload(file: File): Promise<File> {
@@ -109,6 +111,8 @@ export default function App() {
   const [servers, setServers] = useState<Server[]>([]);
   const [selectedServer, setSelectedServer] = useState("");
   const [channels, setChannels] = useState<Channel[]>([]);
+  const [serverChannelCategories,setServerChannelCategories]=useState<ServerChannelCategory[]>([]);
+  const [serverChannelMeta,setServerChannelMeta]=useState<ServerChannelMeta[]>([]);
   const [serverMembers, setServerMembers] = useState<{id:string;username:string;handle:string;role:string}[]>([]);
   const [membersVisible, setMembersVisible] = useState(true);
   const [selectedChannel, setSelectedChannel] = useState("");
@@ -258,13 +262,17 @@ export default function App() {
 
   useEffect(() => {
     if (token && selectedServer && user?.verification_status === "verified") {
-      void request<Channel[]>(`/servers/${selectedServer}/channels`, token)
-        .then(items => {
+      void Promise.all([
+        request<Channel[]>(`/servers/${selectedServer}/channels`, token),
+        request<{categories:ServerChannelCategory[];channels:ServerChannelMeta[]}>(`/servers/${selectedServer}/channel-categories`,token),
+      ]).then(([items,layout]) => {
           setChannels(items);
+          setServerChannelCategories(layout.categories);
+          setServerChannelMeta(layout.channels);
           setSelectedChannel(current => items.some(item => item.id === current) ? current : (items.find(item => item.type === "text")?.id ?? ""));
         })
         .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Chargement des salons impossible."));
-    } else { setChannels([]); setSelectedChannel(""); }
+    } else { setChannels([]); setServerChannelCategories([]); setServerChannelMeta([]); setSelectedChannel(""); }
   }, [token, selectedServer, user]);
 
   useEffect(() => {
@@ -624,10 +632,14 @@ export default function App() {
             <div className="channel-server-picker"><small>MES SERVEURS</small>{servers.map((server) => <button className={selectedServer === server.id ? "selected" : ""} key={server.id} title={server.name} onClick={() => void openServer(server)}><span className="server-guild-avatar">{server.name.trim().slice(0, 2).toUpperCase()}</span><span className="server-guild-name">{server.name}</span></button>)}</div>
             {selectedServer&&<>
               <div className="channel-server-title"><strong>{servers.find(item=>item.id===selectedServer)?.name ?? "Serveur"}</strong><button type="button" title="Créer un salon" onClick={()=>document.getElementById("channel-create-name")?.focus()}>⌄</button></div>
-              <div className="channel-group-title">SALONS TEXTUELS <span>＋</span></div>
-              {channels.filter(item=>item.type==="text").map(channel=><button className={selectedChannel===channel.id?"selected":""} key={channel.id} onClick={()=>{setSelectedChannel(channel.id);window.history.pushState({agora:true},"",`/servers/${selectedServer}/channels/${channel.id}`);}}><span className="channel-kind">#</span>{channel.name}</button>)}
-              <div className="channel-group-title">SALONS VOCAUX <span>＋</span></div>
-              {channels.filter(item=>item.type==="voice").map(channel=><button className={selectedChannel===channel.id?"selected":""} key={channel.id} onClick={()=>setSelectedChannel(channel.id)}><span className="channel-kind">◖</span>{channel.name}</button>)}
+              {serverChannelCategories.map(category=><div className="server-channel-category" key={category.id}>
+                <div className="channel-group-title">{category.name.toUpperCase()} <span>⌄</span></div>
+                {channels.filter(channel=>serverChannelMeta.find(meta=>meta.id===channel.id)?.category_id===category.id).map(channel=><button className={selectedChannel===channel.id?"selected":""} key={channel.id} onClick={()=>{setSelectedChannel(channel.id);if(channel.type==="text")window.history.pushState({agora:true},"",`/servers/${selectedServer}/channels/${channel.id}`);}}><span className="channel-kind">{channel.type==="voice"?"◖":"#"}</span>{channel.name}</button>)}
+              </div>)}
+              {channels.filter(channel=>!serverChannelMeta.find(meta=>meta.id===channel.id)?.category_id).length>0&&<div className="server-channel-category">
+                <div className="channel-group-title">SALONS <span>⌄</span></div>
+                {channels.filter(channel=>!serverChannelMeta.find(meta=>meta.id===channel.id)?.category_id).map(channel=><button className={selectedChannel===channel.id?"selected":""} key={channel.id} onClick={()=>{setSelectedChannel(channel.id);if(channel.type==="text")window.history.pushState({agora:true},"",`/servers/${selectedServer}/channels/${channel.id}`);}}><span className="channel-kind">{channel.type==="voice"?"◖":"#"}</span>{channel.name}</button>)}
+              </div>}
               <form className="channel-create-form" onSubmit={async event=>{event.preventDefault();try{await request(`/servers/${selectedServer}/channels`,token,{method:"POST",body:JSON.stringify({name:newChannelName,channel_type:newChannelType})});setNewChannelName("");setChannels(await request<Channel[]>(`/servers/${selectedServer}/channels`,token));}catch(cause){setError(cause instanceof Error?cause.message:"Création du salon impossible.");}}}><input id="channel-create-name" value={newChannelName} onChange={e=>setNewChannelName(e.target.value)} placeholder="Créer un salon…" minLength={2} maxLength={80} required/><select aria-label="Type de salon" value={newChannelType} onChange={e=>setNewChannelType(e.target.value as "text"|"voice")}><option value="text">Texte</option><option value="voice">Vocal</option></select><button type="submit" title="Ajouter">＋</button></form>
             </>}
           </aside>
