@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from agora_api.auth import current_user, require_staff
 from agora_api.database import get_db
 from agora_api.features import ServerBoost, Subscription
-from agora_api.models import PlatformRole, SchoolCardEvidence, Server, Suggestion, User, UserSanction, UserSession
+from agora_api.models import PlatformRole, SchoolCardEvidence, Server, Suggestion, User, UserProfile, UserSanction, UserSession
 from agora_api.settings import settings
 
 router = APIRouter(prefix="/admin", tags=["administration"])
@@ -333,6 +333,16 @@ def delete_account(user_id: str, actor: User = CURRENT_USER_DEPENDENCY, db: Sess
         session.revoked_at = now
     for role in db.scalars(select(PlatformRole).where(PlatformRole.user_id == target.id)).all():
         db.delete(role)
+    profile = db.get(UserProfile, target.id)
+    if profile is not None:
+        profile.bio = ""
+        profile.avatar_key = None
+        profile.banner_key = None
+        profile.pronouns = ""
+    evidence = db.scalar(select(SchoolCardEvidence).where(SchoolCardEvidence.user_id == target.id))
+    evidence_key = evidence.storage_key if evidence is not None else None
+    if evidence is not None:
+        db.delete(evidence)
     # Keep relational integrity for historical messages and moderation records,
     # while removing the account's identifying and login information.
     target.username = "Compte supprimé"
@@ -342,4 +352,6 @@ def delete_account(user_id: str, actor: User = CURRENT_USER_DEPENDENCY, db: Sess
     target.verification_status = "rejected"
     target.email_verified_at = None
     db.commit()
+    if evidence_key:
+        (settings.school_card_dir.resolve() / evidence_key).unlink(missing_ok=True)
     return {"user_id": str(target.id), "deleted": True, "anonymized": True}
