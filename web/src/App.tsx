@@ -7,6 +7,7 @@ import { VerificationQueue } from "./components/VerificationQueue";
 import { ProfileFriends, ServerFeatures, RealtimeNotifications, AccountSecurity, ChatAttachmentView } from "./components/CommunityFeatures";
 import { FeatureCenter, ServerBoostControls } from "./components/FeatureCenter";
 import { VoiceRoomControl } from "./components/VoiceRoomControl";
+import { WorkspaceHub } from "./components/WorkspaceHub";
 
 const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 type User = { id: string; email: string; username: string; handle: string; account_type: string; verification_status: string; platform_roles: string[] };
@@ -134,10 +135,10 @@ export default function App() {
   const [directorySubcategory, setDirectorySubcategory] = useState("");
   const [directoryServers, setDirectoryServers] = useState<Server[]>([]);
   const [reportMessage, setReportMessage] = useState<string | null>(null);
-  const [page, setPageState] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification" | "profile" | "friends" | "messages" | "settings" | "features" | "staff">("directory");
+  const [page, setPageState] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification" | "profile" | "friends" | "messages" | "settings" | "features" | "staff" | "school">("directory");
   const setPage = (next: typeof page) => {
     setPageState(next);
-    const paths: Record<typeof page, string> = { directory: "/directory", servers: selectedServer ? `/servers/${selectedServer}` : "/servers", moderation: "/moderation", suggestions: "/suggestions", support: "/support", verification: "/verification", profile: "/profile", friends: "/friends", messages: "/messages", settings: "/settings", features: "/features", staff: "/staff" };
+    const paths: Record<typeof page, string> = { directory: "/directory", servers: selectedServer ? `/servers/${selectedServer}` : "/servers", moderation: "/moderation", suggestions: "/suggestions", support: "/support", verification: "/verification", profile: "/profile", friends: "/friends", messages: "/messages", settings: "/settings", features: "/features", staff: "/staff", school: "/school" };
     if (window.location.pathname !== paths[next]) window.history.pushState({ agora: true }, "", paths[next]);
   };
   const [, setRouteRevision] = useState(0);
@@ -186,7 +187,7 @@ export default function App() {
         setSelectedServer("");
         setSelectedChannel("");
         setPageState("servers");
-      } else if (["directory", "search", "moderation", "suggestions", "support", "verification", "profile", "friends", "messages", "settings", "features", "staff"].includes(route)) {
+      } else if (["directory", "search", "moderation", "suggestions", "support", "verification", "profile", "friends", "messages", "settings", "features", "staff", "school"].includes(route)) {
         setPageState(route === "search" ? "directory" : route as typeof page);
         if (route === "search") setDirectoryQuery(new URLSearchParams(window.location.search).get("q") ?? "");
       } else {
@@ -199,7 +200,7 @@ export default function App() {
   useEffect(() => {
     const restoreRoute = () => {
       const parts = window.location.pathname.split("/").filter(Boolean);
-      const known = ["directory","servers","moderation","suggestions","support","verification","profile","friends","messages","settings","features","staff"];
+      const known = ["directory","servers","moderation","suggestions","support","verification","profile","friends","messages","settings","features","staff","school"];
       const route = parts[0] ?? "directory";
       if (route === "search") {
         setPageState("directory");
@@ -621,7 +622,7 @@ export default function App() {
       <button aria-label="Amis" title="Amis" className={page === "friends" ? "active" : ""} onClick={() => setPage("friends")}><span className="nav-icon">♧</span><span className="nav-label">Amis</span></button>
       <button aria-label="Messages" title="Messages" className={page === "messages" ? "active" : ""} onClick={() => setPage("messages")}><span className="nav-icon">▤</span><span className="nav-label">Messages</span></button>
       <button aria-label="Paramètres" title="Paramètres" className={page === "settings" ? "active" : ""} onClick={() => setPage("settings")}><span className="nav-icon">⚙</span><span className="nav-label">Paramètres</span></button>
-      <button aria-label="Classes et plus" title="Classes & Plus" className={page === "features" ? "active" : ""} onClick={() => setPage("features")}><span className="nav-icon">▧</span><span className="nav-label">Classes & Plus</span></button>
+      <button aria-label="Classes et plus" title="Classes & Plus" className={page === "features" ? "active" : ""} onClick={() => setPage("features")}><span className="nav-icon">▧</span><span className="nav-label">Classes & Plus</span></button>\n      <button aria-label="Espace scolaire" title="École & communauté" className={page === "school" ? "active" : ""} onClick={() => setPage("school")}><span className="nav-icon">▤</span><span className="nav-label">École & communauté</span></button>
       {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <>
         <button aria-label="Centre du personnel" title="Centre du personnel" className={page === "staff" ? "active" : ""} onClick={() => setPage("staff")}><span className="nav-icon">♙</span><span className="nav-label">Personnel</span></button>
         <button aria-label="Modération" title="Modération" className={page === "moderation" ? "active" : ""} onClick={() => setPage("moderation")}><span className="nav-icon">⚑</span><span className="nav-label">Modération</span></button>
@@ -684,7 +685,7 @@ export default function App() {
           {membersVisible&&selectedServer&&!serverSettingsOpen&&<aside className="member-sidebar"><div className="member-sidebar-heading">MEMBRES — {serverMembers.length}</div>{["owner","admin","moderator","member","guest"].map(role=>{const group=serverMembers.filter(member=>member.role===role);return group.length>0?<section className="member-role-group" key={role}><h3>{role==="owner"?"PROPRIÉTAIRE":role==="admin"?"ADMINISTRATEURS":role==="moderator"?"MODÉRATEURS":role==="guest"?"INVITÉS":"MEMBRES"} — {group.length}</h3>{group.map(member=><div className="member-row" key={member.id}><span className="member-avatar">{member.username.slice(0,1).toUpperCase()}<i/></span><span><strong>{member.username}</strong><small>@{member.handle}</small></span></div>)}</section>:null;})}</aside>}
         </div>
       </>}
-      {page === "features" && <FeatureCenter token={token} roles={user.platform_roles}/> }
+      {page === "features" && <FeatureCenter token={token} roles={user.platform_roles}/> }\n      {page === "school" && <WorkspaceHub token={token}/> }
       {page === "staff" && user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <StaffPanel token={token} roles={user.platform_roles} username={user.username}/>}
       {page === "moderation" && user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <ModerationQueue token={token}/>}
       {page === "profile" && <ProfileFriends token={token} user={user} mode="profile"/>}
