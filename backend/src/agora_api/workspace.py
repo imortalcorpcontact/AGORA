@@ -131,14 +131,28 @@ def expel_user(user: User, sanction: UserSanction, db: Session) -> int:
 
 
 def restore_memberships(user_id: UUID, sanction: UserSanction, db: Session) -> int:
+    now = utc_now()
+    active_ban = db.scalar(select(UserSanction.id).where(
+        UserSanction.target_user_id == user_id,
+        UserSanction.id != sanction.id,
+        UserSanction.sanction_type.in_({"temporary_ban", "permanent_ban"}),
+        UserSanction.revoked_at.is_(None),
+        (UserSanction.expires_at.is_(None)) | (UserSanction.expires_at > now),
+    ))
+    sanction_ids = select(UserSanction.id).where(
+        UserSanction.target_user_id == user_id,
+        UserSanction.sanction_type.in_({"temporary_ban", "permanent_ban"}),
+    )
     deleted = db.scalar(select(DeletedAccountRecord.id).where(DeletedAccountRecord.user_id == user_id))
+    if active_ban is not None:
+        return 0
     if deleted is not None:
-        for snapshot in db.scalars(select(MembershipSnapshot).where(MembershipSnapshot.sanction_id == sanction.id)).all():
+        for snapshot in db.scalars(select(MembershipSnapshot).where(MembershipSnapshot.sanction_id.in_(sanction_ids))).all():
             db.delete(snapshot)
-        for snapshot in db.scalars(select(StudyGroupMembershipSnapshot).where(StudyGroupMembershipSnapshot.sanction_id == sanction.id)).all():
+        for snapshot in db.scalars(select(StudyGroupMembershipSnapshot).where(StudyGroupMembershipSnapshot.sanction_id.in_(sanction_ids))).all():
             db.delete(snapshot)
         return 0
-    snapshots = db.scalars(select(MembershipSnapshot).where(MembershipSnapshot.sanction_id == sanction.id)).all()
+    snapshots = db.scalars(select(MembershipSnapshot).where(MembershipSnapshot.sanction_id.in_(sanction_ids))).all()
     restored = 0
     for snap in snapshots:
         if db.get(Server, snap.server_id) is not None and db.get(ServerMember, (snap.server_id, user_id)) is None:
@@ -146,7 +160,7 @@ def restore_memberships(user_id: UUID, sanction: UserSanction, db: Session) -> i
             restored += 1
         db.delete(snap)
     group_snapshots = db.scalars(select(StudyGroupMembershipSnapshot).where(
-        StudyGroupMembershipSnapshot.sanction_id == sanction.id
+        StudyGroupMembershipSnapshot.sanction_id.in_(sanction_ids)
     )).all()
     for snap in group_snapshots:
         if db.get(StudyGroup, snap.group_id) is not None and db.scalar(select(StudyGroupMember.id).where(
@@ -156,6 +170,7 @@ def restore_memberships(user_id: UUID, sanction: UserSanction, db: Session) -> i
             restored += 1
         db.delete(snap)
     return restored
+
 
 
 class SanctionInput(BaseModel):
