@@ -7,7 +7,7 @@ import { VerificationQueue } from "./components/VerificationQueue";
 import { ProfileFriends, ServerFeatures, RealtimeNotifications, AccountSecurity, ChatAttachmentView } from "./components/CommunityFeatures";
 import { FeatureCenter, ServerBoostControls } from "./components/FeatureCenter";
 
-const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
+const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 type User = { id: string; email: string; username: string; handle: string; account_type: string; verification_status: string; platform_roles: string[] };
 type Server = { id: string; name: string; description: string; visibility: string; category?: string; subcategory?: string; tags?: string[]; creator?: string; creator_handle?: string };
 type Message = { id: string; author_id: string; content: string; created_at: string; attachments?: {id:string;filename:string;url:string}[] };
