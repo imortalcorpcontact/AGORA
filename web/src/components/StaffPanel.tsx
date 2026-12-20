@@ -15,7 +15,8 @@ type DeletedAccount = {id:string;username:string;handle:string;email:string;reas
 type TrashItem = {id:string;message_id:string;content:string;reason:string;purge_at:string};
 type Appeal = {id:string;user_id:string;message:string;status:string;created_at:string};
 type SpamItem = {id:string;user_id:string;event_type:string;details:string;created_at:string};
-type IPBanItem = {id:string;reason:string;expires_at:string|null;revoked:boolean;created_at:string};\ntype SessionItem = {id:string;created_at:string;expires_at:string;revoked:boolean};
+type IPBanItem = {id:string;reason:string;expires_at:string|null;revoked:boolean;created_at:string};
+type SessionItem = {id:string;created_at:string;expires_at:string;revoked:boolean};
 type SafetyStats = {users:number;servers:number;messages:number;direct_messages:number;reports_open:number;active_sanctions:number};
 type Props = { token:string; roles:string[]; username:string };
 
@@ -71,7 +72,9 @@ export function StaffPanel({token,roles,username}:Props) {
   const [spamItems,setSpamItems]=useState<SpamItem[]>([]);
   const [ipBans,setIpBans]=useState<IPBanItem[]>([]);
   const [safetyStats,setSafetyStats]=useState<SafetyStats|null>(null);
-  const [maintenance,setMaintenance]=useState(false);\n  const [sessionUserId,setSessionUserId]=useState("");\n  const [sessionRows,setSessionRows]=useState<SessionItem[]>([]);
+  const [maintenance,setMaintenance]=useState(false);
+  const [sessionUserId,setSessionUserId]=useState("");
+  const [sessionRows,setSessionRows]=useState<SessionItem[]>([]);
   const [sanctionTarget,setSanctionTarget]=useState("");
   const [sanctionType,setSanctionType]=useState("temporary_ban");
   const [sanctionReason,setSanctionReason]=useState("");
