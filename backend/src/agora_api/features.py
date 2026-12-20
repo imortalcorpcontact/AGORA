@@ -28,6 +28,7 @@ from agora_api.database import get_db
 from agora_api.models import (
     Attachment,
     Base,
+    DeletedAccountRecord,
     PlatformRole,
     Server,
     ServerMember,
@@ -321,6 +322,9 @@ def ensure_class_server(classroom: Classroom, owner: User, db: Session) -> Serve
         select(ClassEnrollment).where(ClassEnrollment.classroom_id == classroom.id)
     ).all()
     for enrollment in enrollments:
+        deleted_account = db.scalar(select(DeletedAccountRecord.id).where(DeletedAccountRecord.user_id == enrollment.user_id))
+        if deleted_account is not None:
+            continue
         active_ban = db.scalar(select(UserSanction.id).where(
             UserSanction.target_user_id == enrollment.user_id,
             UserSanction.sanction_type.in_({"temporary_ban", "permanent_ban"}),
