@@ -124,6 +124,12 @@ export default function App() {
   const [newChannelType, setNewChannelType] = useState<"text"|"voice">("text");
   const [messages, setMessages] = useState<Message[]>([]);
   const [messageText, setMessageText] = useState("");
+  const [replyTarget,setReplyTarget]=useState<Message|null>(null);
+  const [messageSearchOpen,setMessageSearchOpen]=useState(false);
+  const [messageSearch,setMessageSearch]=useState("");
+  const [messageSearchResults,setMessageSearchResults]=useState<{id:string;content:string;created_at:string}[]>([]);
+  const [pinnedMessageIds,setPinnedMessageIds]=useState<string[]>([]);
+
   const [messageFile, setMessageFile] = useState<File | null>(null);
   const [newServerName, setNewServerName] = useState("");
   const [newServerDescription, setNewServerDescription] = useState("");
@@ -300,6 +306,23 @@ export default function App() {
       .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : "Chargement des messages impossible."); });
     return () => { active = false; };
   }, [token, selectedServer, selectedChannel, channels, channelsServerId]);
+  useEffect(()=>{
+    if(!token||!selectedChannel||!selectedServer)return;
+    let active=true;
+    void request<{content:string}>(`/workspace/channels/${selectedChannel}/draft`,token)
+      .then(data=>{if(active&&data.content)setMessageText(current=>current||data.content);})
+      .catch(()=>{});
+    return()=>{active=false;};
+  },[token,selectedChannel,selectedServer]);
+  useEffect(()=>{
+    if(!token||!selectedChannel||!messageText.trim())return;
+    const timer=window.setTimeout(()=>{void fetch(`${API}/api/v1/workspace/channels/${selectedChannel}/draft`,{
+      method:"PUT",headers:{"Authorization":`Bearer ${token}`,"Content-Type":"application/json"},
+      body:JSON.stringify({content:messageText})
+    }).catch(()=>{});},700);
+    return()=>window.clearTimeout(timer);
+  },[token,selectedChannel,messageText]);
+
 
   useEffect(() => {
     if (token && page === "directory") {
@@ -427,6 +450,25 @@ export default function App() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Accès impossible."); }
   }
 
+  async function reactToMessage(messageId:string,emoji:string){
+    try{await request(`/workspace/messages/${messageId}/reactions`,token,{method:"POST",body:JSON.stringify({emoji})});}
+    catch(cause){setError(cause instanceof Error?cause.message:"Réaction impossible.");}
+  }
+  async function pinMessage(messageId:string){
+    try{await request(`/workspace/messages/${messageId}/pin`,token,{method:"POST"});setNotice("Message épinglé.");}
+    catch(cause){setError(cause instanceof Error?cause.message:"Épinglage impossible.");}
+  }
+  async function searchMessages(){
+    if(messageSearch.trim().length<2)return;
+    try{const rows=await request<{id:string;content:string;created_at:string}[]>(`/workspace/search?q=${encodeURIComponent(messageSearch)}&server_id=${selectedServer}`,token);setMessageSearchResults(rows);}
+    catch(cause){setError(cause instanceof Error?cause.message:"Recherche impossible.");}
+  }
+  async function loadPins(){
+    if(!selectedServer)return;
+    try{const rows=await request<{message_id:string}[]>(`/workspace/servers/${selectedServer}/pins`,token);setPinnedMessageIds(rows.map(x=>x.message_id));}
+    catch(cause){setError(cause instanceof Error?cause.message:"Chargement des épingles impossible.");}
+  }
+
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedServer || (!messageText.trim() && !messageFile)) return;
@@ -437,11 +479,12 @@ export default function App() {
       const sent = await request<{id:string}>(`/servers/${selectedServer}/channels/${selectedChannel}/messages`, token, {
         method: "POST", body: JSON.stringify({ content: messageText || (messageFile ? "Pièce jointe" : "") }),
       });
+      if(replyTarget) await request(`/workspace/messages/${sent.id}/reply`,token,{method:"POST",body:JSON.stringify({reply_to_message_id:replyTarget.id})});
       if (messageFile) {
         const form = new FormData(); form.append("file", messageFile);
         await request(`/files?server_id=${selectedServer}&message_id=${sent.id}`, token, {method:"POST", body:form});
       }
-      setMessageText(""); setMessageFile(null);
+      setMessageText(""); setMessageFile(null); setReplyTarget(null);
       setMessages(await request<Message[]>(`/servers/${selectedServer}/channels/${selectedChannel}/messages`, token));
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Envoi impossible."); }
   }
@@ -664,7 +707,7 @@ export default function App() {
           <section className={`chat-panel server-detail-page${serverSettingsOpen ? " server-settings-page-open" : ""}`}>
             {selectedServer ? (serverSettingsOpen ? <div className="server-settings-page"><button type="button" className="page-back" onClick={()=>{setServerSettingsOpen(false);window.history.pushState({agora:true},"",`/servers/${selectedServer}${selectedChannel?`/channels/${selectedChannel}`:""}`);}}>← Retour au serveur</button><ServerFeatures token={token} serverId={selectedServer}/><ServerBoostControls token={token} serverId={selectedServer}/></div> : <>
               {channels.find(item=>item.id===selectedChannel)?.type==="voice" ? <div className="voice-channel-placeholder"><span className="voice-channel-icon">◖</span><h2>{channels.find(item=>item.id===selectedChannel)?.name}</h2><p>Salon vocal AGORA. La connexion audio est disponible lorsque tu rejoins le salon.</p><VoiceRoomControl token={token} roomId={selectedChannel}/></div> : <>
-              <div className="channel-heading"><div className="channel-title-group"><span className="channel-heading-hash">#</span><strong>{channels.find(item=>item.id===selectedChannel)?.name ?? "Choisis un salon"}</strong><small>Les discussions de la communauté</small></div><div className="channel-toolbar"><button type="button" title="Notifications">♧</button><button type="button" title="Épingles">⌑</button><button type="button" title={membersVisible?"Masquer les membres":"Afficher les membres"} onClick={()=>setMembersVisible(value=>!value)}>☷</button><button type="button" title="Rechercher">⌕</button></div></div>
+              <div className="channel-heading"><div className="channel-title-group"><span className="channel-heading-hash">#</span><strong>{channels.find(item=>item.id===selectedChannel)?.name ?? "Choisis un salon"}</strong><small>Les discussions de la communauté</small></div><div className="channel-toolbar"><button type="button" title="Notifications">♧</button><button type="button" title="Épingles" onClick={()=>void loadPins()}>⌑</button><button type="button" title={membersVisible?"Masquer les membres":"Afficher les membres"} onClick={()=>setMembersVisible(value=>!value)}>☷</button><button type="button" title="Rechercher" onClick={()=>setMessageSearchOpen(value=>!value)}>⌕</button></div></div>\n               {messageSearchOpen&&<div className="message-search-panel"><input value={messageSearch} onChange={e=>setMessageSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void searchMessages();}} placeholder="Rechercher dans ce serveur…"/><button type="button" onClick={()=>void searchMessages()}>Rechercher</button>{messageSearchResults.map(item=><p key={item.id}>{item.content}</p>)}</div>}\n               {pinnedMessageIds.length>0&&<div className="pinned-message-strip">Épinglés : {pinnedMessageIds.length} · {pinnedMessageIds.slice(0,3).join(" · ")}</div>}
               <div className="message-list">{messages.map((message,index) => {
                 const previous=messages[index-1];
                 const grouped=previous?.author_id===message.author_id && new Date(message.created_at).getTime()-new Date(previous.created_at).getTime()<5*60*1000;
@@ -674,10 +717,10 @@ export default function App() {
                   <p>{message.content}</p>
                   {message.attachments?.map(a=><ChatAttachmentView key={a.id} token={token} attachment={a} onError={setError}/>)}
                   {message.author_id !== user.id && <button className="report-link" onClick={() => setReportMessage(message.id)}>Signaler</button>}</div>
-                  <div className="message-hover-actions"><button type="button" title="Réagir">☺</button><button type="button" title="Répondre">↩</button><button type="button" title="Autres options">···</button></div>
+                  <div className="message-hover-actions"><button type="button" title="Réagir 👍" onClick={()=>void reactToMessage(message.id,"👍")}>👍</button><button type="button" title="Répondre" onClick={()=>setReplyTarget(message)}>↩</button><button type="button" title="Épingler" onClick={()=>void pinMessage(message.id)}>⌑</button></div>
                 </article>;
               })}</div>
-              <form className="message-composer" onSubmit={sendMessage}><button type="button" className="composer-add" title="Joindre un fichier" onClick={()=>document.getElementById("server-message-file")?.click()}>＋</button><input value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder={`Envoyer un message dans #${channels.find(item=>item.id===selectedChannel)?.name??"salon"}`} maxLength={10000} /><input id="server-message-file" className="composer-file" type="file" aria-label="Joindre un fichier" onChange={e=>setMessageFile(e.target.files?.[0]??null)}/><button type="submit" title="Envoyer">➤</button></form>
+              <form className="message-composer" onSubmit={sendMessage}>{replyTarget&&<div className="reply-preview">Réponse à : {replyTarget.content.slice(0,90)} <button type="button" onClick={()=>setReplyTarget(null)}>×</button></div>}<button type="button" className="composer-add" title="Joindre un fichier" onClick={()=>document.getElementById("server-message-file")?.click()}>＋</button><input value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder={`Envoyer un message dans #${channels.find(item=>item.id===selectedChannel)?.name??"salon"}`} maxLength={10000} /><input id="server-message-file" className="composer-file" type="file" aria-label="Joindre un fichier" onChange={e=>setMessageFile(e.target.files?.[0]??null)}/><button type="submit" title="Envoyer">➤</button></form>
               <button type="button" className="server-settings-entry" onClick={()=>{setServerSettingsOpen(true);window.history.pushState({agora:true},"",`/servers/${selectedServer}/settings`);}}><span className="server-settings-entry-icon">⚙</span><span><strong>Paramètres du serveur</strong><small>Rôles, membres, salons et permissions</small></span><span className="server-settings-entry-arrow">›</span></button>
               </>}
             </>) : <div className="server-empty"><span>▦</span><h2>Choisis un serveur</h2><p>Sélectionne un espace à gauche pour retrouver ses salons et ses discussions.</p><button type="button" onClick={()=>setPage("directory")}>Découvrir des serveurs</button></div>}
