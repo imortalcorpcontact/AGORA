@@ -84,6 +84,7 @@ export function StaffPanel({token,roles,username}:Props) {
   const [sanctionDuration,setSanctionDuration]=useState("24");
   const [ipAddress,setIpAddress]=useState("");
   const [ipBanReason,setIpBanReason]=useState("");
+  const [ipBanDuration,setIpBanDuration]=useState("");
   async function loadUsers(){
     setLoading(true);setError("");
     try { const r=await fetch(`${API}/api/v1/admin/users`,{headers:{Authorization:`Bearer ${token}`}});
@@ -153,7 +154,7 @@ export function StaffPanel({token,roles,username}:Props) {
   async function createIPBan(){
     if(!sanctionTarget.trim()||!ipAddress.trim()||ipBanReason.trim().length<8){setError("Identifiant, adresse IP et motif obligatoires.");return;}
     setBusy("ipban");setError("");
-    try{const r=await fetch(`${API}/api/v1/admin/users/${sanctionTarget}/ip-ban`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({address:ipAddress,reason:ipBanReason})});const d=await r.json();if(!r.ok)throw new Error(readableApiError(d.detail,"Blocage IP refusé."));setNotice("Blocage IP enregistré sous forme d'empreinte chiffrée.");setIpAddress("");setIpBanReason("");await loadSafety();}catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
+    try{const r=await fetch(`${API}/api/v1/admin/users/${sanctionTarget}/ip-ban`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({address:ipAddress,reason:ipBanReason,duration_hours:ipBanDuration?Number(ipBanDuration):null})});const d=await r.json();if(!r.ok)throw new Error(readableApiError(d.detail,"Blocage IP refusé."));setNotice("Blocage IP enregistré sous forme d'empreinte chiffrée.");setIpAddress("");setIpBanReason("");setIpBanDuration("");await loadSafety();}catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
   }
   async function revokeSanction(id:string){
     if(!window.confirm("Lever cette sanction et restaurer les anciennes adhésions si possible ?"))return;
@@ -281,7 +282,7 @@ export function StaffPanel({token,roles,username}:Props) {
       </div>
       <div className="staff-note"><strong>Bannissement IP (fondateur)</strong><p>L'adresse est transformée en empreinte HMAC et n'est pas réaffichée. Nécessite AGORA_IP_BAN_SECRET et la configuration du proxy de confiance.</p>
         <label>Adresse IP</label><input className="staff-search" value={ipAddress} onChange={e=>setIpAddress(e.target.value)} placeholder="Adresse IP à bloquer"/>
-        <label>Motif</label><textarea className="staff-search" value={ipBanReason} onChange={e=>setIpBanReason(e.target.value)} rows={2}/>
+        <label>Durée en heures (laisser vide pour définitif)</label><input className="staff-search" type="number" min="1" max="8760" value={ipBanDuration} onChange={e=>setIpBanDuration(e.target.value)}/><label>Motif</label><textarea className="staff-search" value={ipBanReason} onChange={e=>setIpBanReason(e.target.value)} rows={2}/>
         <button className="danger-button" disabled={!!busy||!sanctionTarget.trim()||!ipAddress.trim()||ipBanReason.trim().length<8} onClick={()=>void createIPBan()}>Bloquer cette IP</button>
       </div>
       <div className="staff-note"><strong>Attribuer un badge communautaire</strong><label>UUID du membre</label><input className="staff-search" value={badgeTarget} onChange={e=>setBadgeTarget(e.target.value)} placeholder="UUID du compte"/><label>Badge</label><select value={badgeKey} onChange={e=>setBadgeKey(e.target.value)}><option value="entraide">Entraide</option><option value="contribution">Contribution</option><option value="revision">Révisions</option><option value="bienveillance">Bienveillance</option><option value="evenement">Événement</option></select><label>Motif</label><input className="staff-search" value={badgeReason} onChange={e=>setBadgeReason(e.target.value)} placeholder="Pourquoi ce badge ?"/><button disabled={!!busy||!badgeTarget.trim()||!badgeReason.trim()} onClick={()=>void awardBadge()}>Attribuer le badge</button></div>
