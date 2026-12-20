@@ -35,7 +35,7 @@ async function prepareSchoolCardUpload(file: File): Promise<File> {
     for (const quality of [0.82, 0.72, 0.62, 0.52, 0.42]) {
       const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
       if (blob && blob.size <= maxBytes) {
-        const name = file.name.replace(/\\.[^.]+$/, "") + ".jpg";
+        const name = file.name.replace(/\.[^.]+$/, "") + ".jpg";
         return new File([blob], name, { type: "image/jpeg", lastModified: Date.now() });
       }
     }
