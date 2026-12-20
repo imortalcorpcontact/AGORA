@@ -310,7 +310,6 @@ def archive_deleted_account(user_id: UUID, payload: DeleteAccountInput, actor: U
     evidence = db.scalar(select(SchoolCardEvidence).where(SchoolCardEvidence.user_id == target.id))
     if evidence is not None:
         from agora_api.settings import settings
-from agora_api.features import StudyResource
         (settings.school_card_dir.resolve() / evidence.storage_key).unlink(missing_ok=True)
         db.delete(evidence)
     db.add(record)
