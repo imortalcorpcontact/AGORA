@@ -17,7 +17,7 @@ from agora_api.auth import current_user, require_staff, require_verified
 from agora_api.database import get_db
 from agora_api.models import (
     AppNotification, CalendarEvent, CommunityEvent, DeletedAccountRecord, EventRSVP,
-    IPBan, LoginChallenge, MembershipSnapshot, Message, MessageDraft, MessagePin,
+    IPBan, MembershipSnapshot, Message, MessageDraft, MessagePin,
     MessageReaction, MessageReply, MessageTrash, ModerationAppeal, PlatformAuditEvent,
     PlatformRole, PlatformSetting, Server, ServerMember, SpamEvent, StudyGroup,
     StudyGroupMember, StudyQuiz, StudyResource, TimetableEntry, User, UserBadge,
@@ -365,6 +365,56 @@ def staff_audit(actor: User = CURRENT, db: Session = DB):
              "event_type": x.event_type, "reason": x.reason, "details": x.details, "created_at": x.created_at.isoformat()} for x in rows]
 
 
+
+@admin_router.get("/sanctions")
+def list_sanctions(actor: User = CURRENT, db: Session = DB):
+    _staff(actor, db)
+    rows = db.scalars(select(UserSanction).order_by(UserSanction.created_at.desc()).limit(300)).all()
+    return [{"id": str(x.id), "target_user_id": str(x.target_user_id), "type": x.sanction_type,
+             "reason": x.reason, "expires_at": x.expires_at.isoformat() if x.expires_at else None,
+             "revoked": x.revoked_at is not None, "created_at": x.created_at.isoformat()} for x in rows]
+
+
+@admin_router.post("/sanctions/{sanction_id}/revoke")
+def revoke_sanction(sanction_id: UUID, actor: User = CURRENT, db: Session = DB):
+    _staff(actor, db, founder=True)
+    sanction = db.get(UserSanction, sanction_id)
+    if sanction is None:
+        raise HTTPException(status_code=404, detail="Sanction introuvable.")
+    sanction.revoked_at = utc_now()
+    restored = restore_memberships(sanction.target_user_id, sanction, db) if sanction.sanction_type in {"temporary_ban","permanent_ban"} else 0
+    _audit(db, actor, "sanction_revoked", "Sanction levée par un fondateur", sanction.target_user_id, {"restored_memberships": restored})
+    db.commit()
+    return {"revoked": True, "restored_memberships": restored}
+
+
+@admin_router.get("/ip-bans")
+def list_ip_bans(actor: User = CURRENT, db: Session = DB):
+    _staff(actor, db, founder=True)
+    rows = db.scalars(select(IPBan).order_by(IPBan.created_at.desc()).limit(200)).all()
+    return [{"id": str(x.id), "reason": x.reason, "expires_at": x.expires_at.isoformat() if x.expires_at else None,
+             "revoked": x.revoked_at is not None, "created_at": x.created_at.isoformat()} for x in rows]
+
+
+@admin_router.post("/ip-bans/{ban_id}/revoke")
+def revoke_ip_ban(ban_id: UUID, actor: User = CURRENT, db: Session = DB):
+    _staff(actor, db, founder=True)
+    row = db.get(IPBan, ban_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Blocage IP introuvable.")
+    row.revoked_at = utc_now()
+    _audit(db, actor, "ip_ban_revoked", "Blocage IP levé", details={"ban_id": str(row.id)})
+    db.commit()
+    return {"revoked": True}
+
+
+@admin_router.get("/spam-events")
+def list_spam_events(actor: User = CURRENT, db: Session = DB):
+    _staff(actor, db)
+    rows = db.scalars(select(SpamEvent).order_by(SpamEvent.created_at.desc()).limit(300)).all()
+    return [{"id": str(x.id), "user_id": str(x.user_id), "event_type": x.event_type,
+             "details": x.details, "created_at": x.created_at.isoformat()} for x in rows]
+
 @admin_router.get("/statistics")
 def admin_statistics(actor: User = CURRENT, db: Session = DB):
     _staff(actor, db, founder=True)
@@ -373,7 +423,7 @@ def admin_statistics(actor: User = CURRENT, db: Session = DB):
             "servers": db.scalar(select(func.count()).select_from(Server)) or 0,
             "messages": db.scalar(select(func.count()).select_from(Message)) or 0,
             "direct_messages": db.scalar(select(func.count()).select_from(DirectMessage)) or 0,
-            "reports_open": db.scalar(select(func.count()).select_from(__import__("agora_api.models", fromlist=["Report"]).Report).where(__import__("agora_api.models", fromlist=["Report"]).Report.status.in_({"received","reviewing"}))) or 0,
+            "reports_open": db.scalar(select(func.count()).select_from(Report).where(Report.status.in_({"received","reviewing"}))) or 0,
             "active_sanctions": db.scalar(select(func.count()).select_from(UserSanction).where(UserSanction.revoked_at.is_(None))) or 0}
 
 
