@@ -204,6 +204,10 @@ class QuizInput(BaseModel):
     classroom_id: UUID | None = None
 
 
+class QuizAttemptInput(BaseModel):
+    answers: list[str] = Field(min_length=1, max_length=50)
+
+
 class GroupInput(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     subject: str = Field(min_length=2, max_length=80)
@@ -700,17 +704,45 @@ def list_quizzes(classroom_id: UUID | None = None, user: User = VERIFIED, db: Se
             raise HTTPException(status_code=403, detail="Accès refusé.")
         statement = statement.where(or_(StudyQuiz.classroom_id.is_(None), StudyQuiz.classroom_id == classroom_id))
     rows = db.scalars(statement.order_by(StudyQuiz.created_at.desc()).limit(100)).all()
-    return [{"id": str(x.id), "subject": x.subject, "title": x.title, "questions": json.loads(x.questions_json)} for x in rows]
+    result = []
+    for item in rows:
+        questions = json.loads(item.questions_json)
+        public_questions = [{key: value for key, value in question.items() if key != "answer"} for question in questions]
+        result.append({"id": str(item.id), "subject": item.subject, "title": item.title, "questions": public_questions})
+    return result
 
 
 @router.post("/quizzes", status_code=201)
 def create_quiz(payload: QuizInput, user: User = VERIFIED, db: Session = DB):
     if payload.classroom_id and not _class_access(payload.classroom_id, user, db):
         raise HTTPException(status_code=403, detail="Accès refusé.")
+    for question in payload.questions:
+        if not isinstance(question.get("question"), str) or not isinstance(question.get("options"), list) or not isinstance(question.get("answer"), str):
+            raise HTTPException(status_code=422, detail="Chaque question doit contenir question, options et answer.")
+        options = question["options"]
+        if len(options) < 2 or len(options) > 6 or question["answer"] not in options or any(not isinstance(option, str) for option in options):
+            raise HTTPException(status_code=422, detail="Options invalides ou réponse absente des choix.")
+    serialized = json.dumps(payload.questions, ensure_ascii=False)
+    if len(serialized) > 19000:
+        raise HTTPException(status_code=413, detail="Le quiz est trop volumineux.")
     row = StudyQuiz(creator_id=user.id, classroom_id=payload.classroom_id, subject=payload.subject,
-                    title=payload.title, questions_json=json.dumps(payload.questions, ensure_ascii=False))
+                    title=payload.title, questions_json=serialized)
     db.add(row); db.commit()
     return {"id": str(row.id)}
+
+
+@router.post("/quizzes/{quiz_id}/attempt")
+def attempt_quiz(quiz_id: UUID, payload: QuizAttemptInput, user: User = VERIFIED, db: Session = DB):
+    quiz = db.get(StudyQuiz, quiz_id)
+    if quiz is None or not _class_access(quiz.classroom_id, user, db):
+        raise HTTPException(status_code=404, detail="Quiz introuvable.")
+    questions = json.loads(quiz.questions_json)
+    if len(payload.answers) != len(questions):
+        raise HTTPException(status_code=422, detail="Il faut répondre à toutes les questions.")
+    results = [{"correct": answer == question["answer"], "correct_answer": question["answer"]}
+               for question, answer in zip(questions, payload.answers, strict=True)]
+    score = sum(1 for result in results if result["correct"])
+    return {"score": score, "total": len(questions), "results": results}
 
 
 @router.get("/groups")
