@@ -33,7 +33,22 @@ sudo install -d -m 700 /var/backups/agora
 sudo install -m 750 scripts/backup_agora.sh /usr/local/sbin/backup_agora
 sudo bash -c 'set -a; source /etc/agora/backup.env; set +a; /usr/local/sbin/backup_agora'
 ```
-Pour l'exécution périodique, créer un service systemd qui charge `EnvironmentFile=/etc/agora/backup.env` et exécute `/usr/local/sbin/backup_agora`, puis un timer quotidien. Ne pas lancer le timer avant un premier test manuel et la vérification d'une restauration.
+Installer les unités systemd fournies :
+```sh
+sudo install -m 644 deploy/agora-backup.service /etc/systemd/system/agora-backup.service
+sudo install -m 644 deploy/agora-backup.timer /etc/systemd/system/agora-backup.timer
+sudo systemctl daemon-reload
+
+# Premier essai manuel : vérifier le résultat avant d'activer le timer.
+sudo systemctl start agora-backup.service
+sudo systemctl status agora-backup.service --no-pager
+sudo ls -lh /var/backups/agora/
+
+# Activer la sauvegarde quotidienne à 03:30 (décalage aléatoire jusqu'à 15 min).
+sudo systemctl enable --now agora-backup.timer
+systemctl list-timers agora-backup.timer
+```
+Ne pas activer le timer avant d'avoir vérifié un premier fichier chiffré, sa somme SHA-256, sa copie distante éventuelle et surtout une restauration de test.
 
 ## Restauration (procédure contrôlée)
 1. Copier l'archive chiffrée depuis le stockage indépendant.
