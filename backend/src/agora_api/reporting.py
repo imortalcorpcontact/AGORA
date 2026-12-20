@@ -14,6 +14,7 @@ from agora_api.auth import current_user, require_staff, require_verified
 from agora_api.database import get_db
 from agora_api.models import (
     Message,
+    MessageTrash,
     ModerationAction,
     ModerationAuditLog,
     ModerationNotification,
@@ -211,6 +212,11 @@ def decide_report(
         if message is None:
             raise HTTPException(status_code=404, detail="Message original introuvable.")
         message.deleted_at = datetime.now(UTC)
+        db.add(MessageTrash(
+            message_id=message.id, server_id=message.server_id, author_user_id=message.author_user_id,
+            content=message.content, deleted_by=user.id, reason=reason.strip(),
+            purge_at=datetime.now(UTC) + timedelta(days=30),
+        ))
     if decision in {"warning", "temporary_restriction", "temporary_ban", "permanent_ban"}:
         expiry = datetime.now(UTC) + timedelta(hours=duration_hours) if duration_hours else None
         sanction = UserSanction(
