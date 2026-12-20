@@ -150,6 +150,19 @@ def update_suggestion(suggestion_id: UUID, payload: SuggestionDecision, user: Us
     return {"id": str(item.id), "status": item.status}
 
 
+@router.delete("/admin/suggestions/{suggestion_id}")
+def delete_suggestion(suggestion_id: UUID, user: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
+    roles = require_staff(user, db)
+    if not roles.intersection({"admin", "founder"}):
+        raise HTTPException(status_code=403, detail="Action réservée aux administrateurs.")
+    item = db.get(Suggestion, suggestion_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Suggestion introuvable.")
+    db.delete(item)
+    db.commit()
+    return {"suggestion_id": str(suggestion_id), "deleted": True}
+
+
 @router.post("/servers/{server_id}/join-requests/{request_id}")
 def decide_join_request(server_id: UUID, request_id: UUID, decision: str, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
     server = db.get(Server, server_id)
