@@ -111,6 +111,7 @@ export default function App() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [servers, setServers] = useState<Server[]>([]);
   const [selectedServer, setSelectedServer] = useState("");
+  const [serverSettingsOpen, setServerSettingsOpen] = useState(false);
   const [channels, setChannels] = useState<Channel[]>([]);
   const [serverChannelCategories,setServerChannelCategories]=useState<ServerChannelCategory[]>([]);
   const [serverChannelMeta,setServerChannelMeta]=useState<ServerChannelMeta[]>([]);
@@ -175,10 +176,11 @@ export default function App() {
       const routeParts = window.location.pathname.split("/").filter(Boolean);
       const route = routeParts[0] ?? "directory";
       const routeServer = route === "servers" ? routeParts[1] ?? "" : "";
+      setServerSettingsOpen(route === "servers" && routeParts[2] === "settings");
       if (routeServer && ownServers.some((item) => item.id === routeServer)) {
         setSelectedServer(routeServer);
         setPageState("servers");
-        if (routeParts[3]) setSelectedChannel(routeParts[3]);
+        if (routeParts[2] === "channels" && routeParts[3]) setSelectedChannel(routeParts[3]);
       } else if (route === "servers") {
         setSelectedServer("");
         setSelectedChannel("");
@@ -202,7 +204,7 @@ export default function App() {
         setPageState("directory");
         setDirectoryQuery(new URLSearchParams(window.location.search).get("q") ?? "");
       } else if (known.includes(route)) setPageState(route as typeof page);
-      if (route === "servers") { setSelectedServer(parts[1] ? decodeURIComponent(parts[1]) : ""); setSelectedChannel(parts[3] ? decodeURIComponent(parts[3]) : ""); }
+      if (route === "servers") { setSelectedServer(parts[1] ? decodeURIComponent(parts[1]) : ""); setServerSettingsOpen(parts[2] === "settings"); setSelectedChannel(parts[2] === "channels" && parts[3] ? decodeURIComponent(parts[3]) : ""); }
     };
     window.addEventListener("popstate", restoreRoute);
     restoreRoute();
@@ -644,9 +646,9 @@ export default function App() {
               <form className="channel-create-form" onSubmit={async event=>{event.preventDefault();try{await request(`/servers/${selectedServer}/channels`,token,{method:"POST",body:JSON.stringify({name:newChannelName,channel_type:newChannelType})});setNewChannelName("");setChannels(await request<Channel[]>(`/servers/${selectedServer}/channels`,token));}catch(cause){setError(cause instanceof Error?cause.message:"Création du salon impossible.");}}}><input id="channel-create-name" value={newChannelName} onChange={e=>setNewChannelName(e.target.value)} placeholder="Créer un salon…" minLength={2} maxLength={80} required/><select aria-label="Type de salon" value={newChannelType} onChange={e=>setNewChannelType(e.target.value as "text"|"voice")}><option value="text">Texte</option><option value="voice">Vocal</option></select><button type="submit" title="Ajouter">＋</button></form>
             </>}
           </aside>
-          <section className="chat-panel server-detail-page">
-            {selectedServer ? <>
-              {channels.find(item=>item.id===selectedChannel)?.type==="voice" ? <div className="voice-channel-placeholder"><span className="voice-channel-icon">◖</span><h2>{channels.find(item=>item.id===selectedChannel)?.name}</h2><p>Salon vocal AGORA. La connexion audio est disponible lorsque tu rejoins le salon.</p><VoiceRoomControl token={token} roomId={selectedChannel}/><ServerFeatures token={token} serverId={selectedServer}/></div> : <>
+          <section className={`chat-panel server-detail-page${serverSettingsOpen ? " server-settings-page-open" : ""}`}>
+            {selectedServer ? (serverSettingsOpen ? <div className="server-settings-page"><button type="button" className="page-back" onClick={()=>{setServerSettingsOpen(false);window.history.pushState({agora:true},"",`/servers/${selectedServer}${selectedChannel?`/channels/${selectedChannel}`:""}`);}}>← Retour au serveur</button><ServerFeatures token={token} serverId={selectedServer}/><ServerBoostControls token={token} serverId={selectedServer}/></div> : <>
+              {channels.find(item=>item.id===selectedChannel)?.type==="voice" ? <div className="voice-channel-placeholder"><span className="voice-channel-icon">◖</span><h2>{channels.find(item=>item.id===selectedChannel)?.name}</h2><p>Salon vocal AGORA. La connexion audio est disponible lorsque tu rejoins le salon.</p><VoiceRoomControl token={token} roomId={selectedChannel}/></div> : <>
               <div className="channel-heading"><div className="channel-title-group"><span className="channel-heading-hash">#</span><strong>{channels.find(item=>item.id===selectedChannel)?.name ?? "Choisis un salon"}</strong><small>Les discussions de la communauté</small></div><div className="channel-toolbar"><button type="button" title="Notifications">♧</button><button type="button" title="Épingles">⌑</button><button type="button" title={membersVisible?"Masquer les membres":"Afficher les membres"} onClick={()=>setMembersVisible(value=>!value)}>☷</button><button type="button" title="Rechercher">⌕</button></div></div>
               <div className="message-list">{messages.map((message,index) => {
                 const previous=messages[index-1];
@@ -661,11 +663,11 @@ export default function App() {
                 </article>;
               })}</div>
               <form className="message-composer" onSubmit={sendMessage}><button type="button" className="composer-add" title="Joindre un fichier" onClick={()=>document.getElementById("server-message-file")?.click()}>＋</button><input value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder={`Envoyer un message dans #${channels.find(item=>item.id===selectedChannel)?.name??"salon"}`} maxLength={10000} /><input id="server-message-file" className="composer-file" type="file" aria-label="Joindre un fichier" onChange={e=>setMessageFile(e.target.files?.[0]??null)}/><button type="submit" title="Envoyer">➤</button></form>
-              <details className="server-tools-details"><summary>Paramètres et gestion du serveur</summary><ServerFeatures token={token} serverId={selectedServer}/><ServerBoostControls token={token} serverId={selectedServer}/></details>
+              <button type="button" className="server-settings-entry" onClick={()=>{setServerSettingsOpen(true);window.history.pushState({agora:true},"",`/servers/${selectedServer}/settings`);}}><span className="server-settings-entry-icon">⚙</span><span><strong>Paramètres du serveur</strong><small>Rôles, membres, salons et permissions</small></span><span className="server-settings-entry-arrow">›</span></button>
               </>}
-            </> : <div className="server-empty"><span>▦</span><h2>Choisis un serveur</h2><p>Sélectionne un espace à gauche pour retrouver ses salons et ses discussions.</p><button type="button" onClick={()=>setPage("directory")}>Découvrir des serveurs</button></div>}
+            </>) : <div className="server-empty"><span>▦</span><h2>Choisis un serveur</h2><p>Sélectionne un espace à gauche pour retrouver ses salons et ses discussions.</p><button type="button" onClick={()=>setPage("directory")}>Découvrir des serveurs</button></div>}
           </section>
-          {membersVisible&&selectedServer&&<aside className="member-sidebar"><div className="member-sidebar-heading">MEMBRES — {serverMembers.length}</div>{["owner","admin","moderator","member","guest"].map(role=>{const group=serverMembers.filter(member=>member.role===role);return group.length>0?<section className="member-role-group" key={role}><h3>{role==="owner"?"PROPRIÉTAIRE":role==="admin"?"ADMINISTRATEURS":role==="moderator"?"MODÉRATEURS":role==="guest"?"INVITÉS":"MEMBRES"} — {group.length}</h3>{group.map(member=><div className="member-row" key={member.id}><span className="member-avatar">{member.username.slice(0,1).toUpperCase()}<i/></span><span><strong>{member.username}</strong><small>@{member.handle}</small></span></div>)}</section>:null;})}</aside>}
+          {membersVisible&&selectedServer&&!serverSettingsOpen&&<aside className="member-sidebar"><div className="member-sidebar-heading">MEMBRES — {serverMembers.length}</div>{["owner","admin","moderator","member","guest"].map(role=>{const group=serverMembers.filter(member=>member.role===role);return group.length>0?<section className="member-role-group" key={role}><h3>{role==="owner"?"PROPRIÉTAIRE":role==="admin"?"ADMINISTRATEURS":role==="moderator"?"MODÉRATEURS":role==="guest"?"INVITÉS":"MEMBRES"} — {group.length}</h3>{group.map(member=><div className="member-row" key={member.id}><span className="member-avatar">{member.username.slice(0,1).toUpperCase()}<i/></span><span><strong>{member.username}</strong><small>@{member.handle}</small></span></div>)}</section>:null;})}</aside>}
         </div>
       </>}
       {page === "features" && <FeatureCenter token={token} roles={user.platform_roles}/> }
