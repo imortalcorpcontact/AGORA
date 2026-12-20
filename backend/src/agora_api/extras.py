@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from agora_api.auth import current_user, platform_roles, require_staff, require_verified
+from agora_api.auth import current_user, require_staff, require_verified
 from agora_api.database import get_db
 from agora_api.models import (
     Server,
