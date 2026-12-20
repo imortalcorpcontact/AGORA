@@ -669,6 +669,15 @@ def save_draft(channel_id: UUID, payload: DraftInput, user: User = VERIFIED, db:
     return {"saved": True, "updated_at": row.updated_at.isoformat()}
 
 
+@router.delete("/channels/{channel_id}/draft")
+def delete_draft(channel_id: UUID, user: User = VERIFIED, db: Session = DB):
+    row = db.scalar(select(MessageDraft).where(MessageDraft.user_id == user.id, MessageDraft.channel_id == channel_id))
+    if row is not None:
+        db.delete(row)
+        db.commit()
+    return {"deleted": True}
+
+
 @router.get("/channels/{channel_id}/draft")
 def get_draft(channel_id: UUID, user: User = VERIFIED, db: Session = DB):
     row = db.scalar(select(MessageDraft).where(MessageDraft.user_id == user.id, MessageDraft.channel_id == channel_id))
