@@ -124,8 +124,8 @@ def join_server(server_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, db: Sess
 @router.get("/servers/{server_id}/channels")
 def list_server_channels(server_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
     enforce_not_banned(user, db)
-    if db.get(ServerMember, (server_id, user.id)) is None:
-        raise HTTPException(status_code=403, detail="Accès réservé aux membres du serveur.")
+    if not can(server_id, user.id, "view_channels", db):
+        raise HTTPException(status_code=403, detail="Permission d'accès aux salons manquante.")
     text_channels = db.scalars(select(ServerChannel).where(
         ServerChannel.server_id == server_id
     ).order_by(ServerChannel.created_at.asc())).all()
@@ -185,8 +185,8 @@ def list_channel_messages(server_id: UUID, channel_id: UUID, user: User = VERIFI
     channel = db.get(ServerChannel, channel_id)
     if channel is None or channel.server_id != server_id:
         raise HTTPException(status_code=404, detail="Salon introuvable.")
-    if not can(server_id, user.id, "read_messages", db):
-        raise HTTPException(status_code=403, detail="Permission de lecture manquante.")
+    if not can(server_id, user.id, "view_channels", db) or not can(server_id, user.id, "read_messages", db):
+        raise HTTPException(status_code=403, detail="Permission de lecture des salons manquante.")
     channel_message_filter = Message.channel_id == channel_id
     if channel.name == "general":
         # Keep legacy server-wide messages visible in the default channel.
@@ -213,8 +213,8 @@ def send_channel_message(server_id: UUID, channel_id: UUID, payload: MessageInpu
     channel = db.get(ServerChannel, channel_id)
     if channel is None or channel.server_id != server_id:
         raise HTTPException(status_code=404, detail="Salon introuvable.")
-    if not can(server_id, user.id, "send_messages", db):
-        raise HTTPException(status_code=403, detail="Permission d’envoi manquante.")
+    if not can(server_id, user.id, "view_channels", db) or not can(server_id, user.id, "send_messages", db):
+        raise HTTPException(status_code=403, detail="Permission d’envoi dans les salons manquante.")
     blocked = db.scalars(select(ServerWordFilter.normalized_word).where(ServerWordFilter.server_id == server_id)).all()
     normalized_content = payload.content.casefold()
     if any(re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", normalized_content) for word in blocked):
@@ -234,8 +234,8 @@ def send_channel_message(server_id: UUID, channel_id: UUID, payload: MessageInpu
 @router.get("/servers/{server_id}/messages")
 def list_messages(server_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
     enforce_not_banned(user, db)
-    if not can(server_id, user.id, "read_messages", db):
-        raise HTTPException(status_code=403, detail="Permission de lecture manquante.")
+    if not can(server_id, user.id, "view_channels", db) or not can(server_id, user.id, "read_messages", db):
+        raise HTTPException(status_code=403, detail="Permission de lecture des salons manquante.")
     messages = db.scalars(select(Message).where(Message.server_id == server_id, Message.deleted_at.is_(None)).order_by(Message.created_at.asc()).limit(200)).all()
     return [{"id": str(m.id), "author_id": str(m.author_user_id), "content": m.content, "created_at": m.created_at.isoformat(),
              "attachments": [{"id": str(a.id), "filename": a.filename, "url": f"/api/v1/files/{a.id}"} for a in db.scalars(select(Attachment).where(Attachment.message_id == m.id)).all()]}
@@ -247,8 +247,8 @@ def send_message(server_id: UUID, payload: MessageInput, user: User = VERIFIED_U
     enforce_not_banned(user, db)
     if any(item.sanction_type == "temporary_restriction" for item in active_sanctions(user.id, db)):
         raise HTTPException(status_code=403, detail="L'envoi de messages est temporairement restreint.")
-    if not can(server_id, user.id, "send_messages", db):
-        raise HTTPException(status_code=403, detail="Permission d’envoi manquante.")
+    if not can(server_id, user.id, "view_channels", db) or not can(server_id, user.id, "send_messages", db):
+        raise HTTPException(status_code=403, detail="Permission d’envoi dans les salons manquante.")
     blocked = db.scalars(select(ServerWordFilter.normalized_word).where(ServerWordFilter.server_id == server_id)).all()
     normalized_content = payload.content.casefold()
     if any(re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", normalized_content) for word in blocked):
