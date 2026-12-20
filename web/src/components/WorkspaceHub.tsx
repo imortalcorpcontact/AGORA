@@ -124,8 +124,8 @@ export function WorkspaceHub({ token }: Props) {
         {tab==="quizzes"&&<>
           <label>Titre<input value={title} onChange={e=>setTitle(e.target.value)}/></label>
           <label>Matière<input value={subject} onChange={e=>setSubject(e.target.value)}/></label>
-          <p className="workspace-hint">Crée un quiz de démonstration ; la gestion complète des questions sera ajoutée dans une prochaine version.</p>
-          <button disabled={busy||!title.trim()||!subject.trim()} onClick={()=>void create("quizzes",{title,subject,questions:[{question:"Exemple : quelle est la capitale de la France ?",options:["Paris","Lyon","Marseille"],answer:"Paris"}]})}>Créer un quiz modèle</button>
+          <label>Questions au format JSON (chaque objet : question, options, answer)<textarea rows={7} value={quizJson} onChange={e=>setQuizJson(e.target.value)}/></label>
+          <button disabled={busy||!title.trim()||!subject.trim()} onClick={()=>{try{const questions=JSON.parse(quizJson);if(!Array.isArray(questions))throw new Error("Le JSON doit être une liste.");void create("quizzes",{title,subject,questions,classroom_id:classroomId||null});}catch(e){setError(e instanceof Error?e.message:"JSON invalide.");}}}>Créer le quiz</button>
         </>}
         {tab==="groups"&&<>
           <label>Nom du groupe<input value={title} onChange={e=>setTitle(e.target.value)}/></label>
