@@ -921,3 +921,13 @@ body{background:var(--agora-bg)!important;color:var(--agora-text);background-ima
 @media (max-width: 700px) {
   .rail nav button { width:auto !important; min-width:max-content !important; flex:0 0 auto !important; padding:7px 9px !important; }
 }
+
+
+/* Message tools */
+.message-search-panel{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border,#303039);background:var(--panel,#1d1d24)}
+.message-search-panel input{flex:1;min-width:180px;background:var(--surface,#121218);color:inherit;border:1px solid var(--border,#303039);border-radius:8px;padding:9px 11px}
+.message-search-panel button{border:0;border-radius:8px;background:var(--accent,#5865f2);color:white;padding:9px 12px}
+.message-search-panel p{width:100%;margin:2px 0;padding:7px 9px;border-radius:7px;background:var(--surface,#121218);overflow-wrap:anywhere}
+.pinned-message-strip{padding:7px 14px;background:var(--panel,#1d1d24);border-bottom:1px solid var(--border,#303039);font-size:12px;color:var(--muted,#a1a1aa);overflow-wrap:anywhere}
+.reply-preview{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-left:3px solid var(--accent,#5865f2);background:var(--panel,#1d1d24);border-radius:7px;font-size:12px;color:var(--muted,#a1a1aa)}
+.reply-preview button{border:0;background:transparent;color:inherit;font-size:18px}
