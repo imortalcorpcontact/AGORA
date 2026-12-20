@@ -16,7 +16,6 @@ from agora_api.database import get_db
 from agora_api.file_validation import FileValidationError, validate_image
 from agora_api.models import (
     DeletedAccountRecord,
-    UserCharterAcceptance,
     EmailAction,
     LoginChallenge,
     PlatformRole,
@@ -24,6 +23,7 @@ from agora_api.models import (
     SchoolCardEvidence,
     TwoFactorSecret,
     User,
+    UserCharterAcceptance,
     UserSanction,
     UserSession,
 )
