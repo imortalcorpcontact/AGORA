@@ -14,7 +14,7 @@ from sqlalchemy.pool import StaticPool
 from agora_api import account_security
 from agora_api.database import get_db
 from agora_api.main import app
-from agora_api.models import Base, PlatformRole, Server, ServerMember, User
+from agora_api.models import Base, MembershipSnapshot, PlatformRole, Server, ServerMember, User
 from agora_api.settings import settings
 
 
@@ -213,7 +213,20 @@ def test_report_requires_screenshot_and_admin_sanction_is_enforced(test_client) 
         "decision": "temporary_ban", "reason": "Violation confirmée après examen.", "duration_hours": "1",
     })
     assert decision.status_code == 200
-    assert client.get("/api/v1/servers", headers=owner_headers).status_code == 403
+    # The existing session is revoked immediately; a fresh login is still allowed
+    # so the member can submit an appeal, but protected community routes remain blocked.
+    assert client.get("/api/v1/servers", headers=owner_headers).status_code == 401
+    fresh_login = client.post("/api/v1/auth/login", json={
+        "email": "owner@example.test", "password": "Strong-Test-Password-123",
+    })
+    assert fresh_login.status_code == 200
+    fresh_headers = {"Authorization": f"Bearer {fresh_login.json()['access_token']}"}
+    assert client.get("/api/v1/servers", headers=fresh_headers).status_code == 403
+    with factory() as db:
+        owner = db.scalar(select(User).where(User.email == "owner@example.test"))
+        assert owner is not None
+        assert db.scalar(select(ServerMember.id).where(ServerMember.user_id == owner.id)) is None
+        assert db.scalar(select(MembershipSnapshot.id).where(MembershipSnapshot.user_id == owner.id)) is not None
 
 
 def test_suggestions_votes_and_request_to_join(test_client) -> None:
