@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from agora_api.database import get_db
 from agora_api.models import (
+    DeletedAccountRecord,
     EmailAction,
     LoginChallenge,
     MembershipSnapshot,
