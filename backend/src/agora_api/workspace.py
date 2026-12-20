@@ -302,6 +302,15 @@ from agora_api.features import StudyResource
         db.delete(member)
     for session in db.scalars(select(UserSession).where(UserSession.user_id == target.id, UserSession.revoked_at.is_(None))).all():
         session.revoked_at = now
+    for owned_server in db.scalars(select(Server).where(Server.owner_user_id == target.id)).all():
+        owned_server.owner_user_id = actor.id
+        actor_membership = db.get(ServerMember, (owned_server.id, actor.id))
+        if actor_membership is None:
+            db.add(ServerMember(server_id=owned_server.id, user_id=actor.id, role="owner"))
+        else:
+            actor_membership.role = "owner"
+    for role_assignment in db.scalars(select(PlatformRole).where(PlatformRole.user_id == target.id)).all():
+        db.delete(role_assignment)
     target.email = f"deleted+{target.id}@accounts.invalid"
     target.username = "Compte supprimé"
     target.handle = f"deleted_{str(target.id).replace('-', '')[:20]}"
