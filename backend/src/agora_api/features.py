@@ -32,6 +32,7 @@ from agora_api.models import (
     Server,
     ServerMember,
     User,
+    UserSanction,
     UUIDType,
     utc_now,
 )
@@ -319,6 +320,14 @@ def ensure_class_server(classroom: Classroom, owner: User, db: Session) -> Serve
         select(ClassEnrollment).where(ClassEnrollment.classroom_id == classroom.id)
     ).all()
     for enrollment in enrollments:
+        active_ban = db.scalar(select(UserSanction.id).where(
+            UserSanction.target_user_id == enrollment.user_id,
+            UserSanction.sanction_type.in_({"temporary_ban", "permanent_ban"}),
+            UserSanction.revoked_at.is_(None),
+            (UserSanction.expires_at.is_(None)) | (UserSanction.expires_at > datetime.now(UTC)),
+        ))
+        if active_ban is not None:
+            continue
         if enrollment.user_id not in member_ids:
             role = "owner" if enrollment.user_id == server.owner_user_id else "member"
             db.add(ServerMember(server_id=server.id, user_id=enrollment.user_id, role=role))
