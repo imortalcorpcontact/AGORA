@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -15,6 +15,7 @@ from agora_api.database import get_db
 from agora_api.features import ServerBoost, Subscription
 from agora_api.models import (
     Message,
+    MessageTrash,
     PlatformAuditEvent,
     PlatformRole,
     SchoolCardEvidence,
@@ -390,6 +391,11 @@ def founder_delete_any_message(
     if message.deleted_at is not None:
         return {"message_id": str(message.id), "deleted": True, "already_deleted": True}
     message.deleted_at = datetime.now(UTC)
+    db.add(MessageTrash(
+        message_id=message.id, server_id=message.server_id, author_user_id=message.author_user_id,
+        content=message.content, deleted_by=actor.id, reason=payload.reason.strip(),
+        purge_at=datetime.now(UTC) + timedelta(days=30),
+    ))
     db.add(PlatformAuditEvent(
         actor_user_id=actor.id,
         target_user_id=message.author_user_id,
