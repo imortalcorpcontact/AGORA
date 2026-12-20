@@ -60,6 +60,7 @@ def pending_users(actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
             "created_at": item.created_at.isoformat(),
             "email_verified": item.email_verified_at is not None,
             "school_card_uploaded": item.id in evidence_user_ids,
+            "verification_status": item.verification_status,
         }
         for item in users
     ]
