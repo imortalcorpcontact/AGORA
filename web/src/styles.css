@@ -835,3 +835,6 @@ body{background:var(--agora-bg)!important;color:var(--agora-text);background-ima
 
 .discord-role-basic{grid-template-columns:minmax(0,1fr) 100px 86px}.discord-settings-editor>label input{width:100%;min-width:0;padding:8px 9px;border:1px solid var(--agora-border);border-radius:6px;background:var(--agora-bg);color:var(--agora-text)}
 @media(max-width:700px){.discord-role-basic{grid-template-columns:minmax(0,1fr) 76px 72px}}
+
+.discord-overview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.discord-overview-grid .discord-settings-empty{display:flex;flex-direction:column;align-items:flex-start;gap:10px}.discord-invite-link{max-width:100%;overflow-wrap:anywhere;color:var(--agora-accent);font-size:11px}.voice-room-control{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;padding:14px;border:1px solid var(--agora-border);border-radius:8px;background:var(--agora-surface)}.voice-room-control>div{display:grid;gap:3px}.voice-room-control small{color:var(--agora-muted);font-size:11px}.voice-room-control button{padding:9px 13px;border:0;border-radius:7px;background:var(--agora-accent-strong);color:white;font-size:12px}
+@media(max-width:700px){.discord-overview-grid{grid-template-columns:minmax(0,1fr)}}
