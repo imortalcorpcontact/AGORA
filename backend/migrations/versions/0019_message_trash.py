@@ -1,6 +1,6 @@
 """Add retention-limited moderation message trash."""
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0019_message_trash"
 down_revision = "0018_platform_workspace"
