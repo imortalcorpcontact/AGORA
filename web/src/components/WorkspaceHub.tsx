@@ -4,6 +4,19 @@ const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 type Props = { token: string };
 type Row = Record<string, unknown> & { id: string };
 
+type QuizQuestion={question:string;options:string[]};
+function QuizRunner({quizId,questions,token}:{quizId:string;questions:QuizQuestion[];token:string}){
+ const [answers,setAnswers]=useState<Record<number,string>>({});
+ const [result,setResult]=useState<{score:number;total:number;results:{correct:boolean;correct_answer:string}[]}|null>(null);
+ const [error,setError]=useState("");
+ async function submit(){
+  if(questions.some((_,i)=>!answers[i])){setError("Réponds à toutes les questions.");return;}
+  try{const r=await fetch(API+"/api/v1/workspace/quizzes/"+quizId+"/attempt",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({answers:questions.map((_,i)=>answers[i])})});const d=await r.json();if(!r.ok)throw new Error(d.detail??"Correction impossible.");setResult(d);setError("");}
+  catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}
+ }
+ return <div className="quiz-runner">{questions.map((q,i)=><fieldset key={i}><legend>{i+1}. {q.question}</legend>{q.options.map(option=><label key={option}><input type="radio" name={quizId+"-"+i} checked={answers[i]===option} onChange={()=>setAnswers(v=>({...v,[i]:option}))}/>{option}</label>)}{result&&<small>{result.results[i].correct?"Bonne réponse":"Réponse attendue : "+result.results[i].correct_answer}</small>}</fieldset>)}{error&&<p className="workspace-error">{error}</p>}{result?<strong>Résultat : {result.score}/{result.total}</strong>:<button type="button" onClick={()=>void submit()}>Corriger le quiz</button>}</div>;
+}
+
 export function WorkspaceHub({ token }: Props) {
   const [tab,setTab]=useState("calendar");
   const [rows,setRows]=useState<Row[]>([]);
@@ -21,7 +34,7 @@ export function WorkspaceHub({ token }: Props) {
   const [room,setRoom]=useState("");
   const [weekday,setWeekday]=useState("0");
   const [location,setLocation]=useState("");
-  const [capacity,setCapacity]=useState("30");
+  const [capacity,setCapacity]=useState("30");\n  const [quizJson,setQuizJson]=useState('[{"question":"Quelle est la capitale de la France ?","options":["Paris","Lyon","Marseille"],"answer":"Paris"}]');
   const headers = { Authorization: "Bearer " + token, "Content-Type":"application/json" };
 
   async function load(next=tab) {
