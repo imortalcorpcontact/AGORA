@@ -7,7 +7,7 @@ from collections import defaultdict
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 
 from agora_api.auth import require_verified
 from agora_api.database import get_db, get_session_factory
@@ -46,18 +46,27 @@ async def notification_socket(websocket: WebSocket, ticket: str):
         await websocket.close(code=4401)
         return
     await websocket.accept()
-    last_seen = None
+    last_seen: tuple[object, UUID] | None = None
     try:
         while True:
             with get_session_factory()() as db:
                 query = select(AppNotification).where(AppNotification.recipient_id == user_id)
                 if last_seen is not None:
-                    query = query.where(AppNotification.created_at > last_seen)
-                rows = db.scalars(query.order_by(AppNotification.created_at.asc()).limit(50)).all()
+                    last_timestamp, last_id = last_seen
+                    query = query.where(or_(
+                        AppNotification.created_at > last_timestamp,
+                        and_(
+                            AppNotification.created_at == last_timestamp,
+                            AppNotification.id > last_id,
+                        ),
+                    ))
+                rows = db.scalars(
+                    query.order_by(AppNotification.created_at.asc(), AppNotification.id.asc()).limit(50)
+                ).all()
                 events = [{"id": str(n.id), "kind": n.kind, "title": n.title, "body": n.body,
                            "created_at": n.created_at.isoformat()} for n in rows]
                 if rows:
-                    last_seen = rows[-1].created_at
+                    last_seen = (rows[-1].created_at, rows[-1].id)
             if events:
                 await websocket.send_json({"type": "notifications", "items": events})
             await asyncio.sleep(2)
