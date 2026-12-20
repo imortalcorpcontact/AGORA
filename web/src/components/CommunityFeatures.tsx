@@ -22,6 +22,25 @@ type Person = { id: string; username: string; handle: string };
 type ChatMessage = { id: string; sender_id: string; content: string; created_at: string; attachments?: {id:string;filename:string;url:string}[] };
 
 type ChatAttachment = {id:string;filename:string;url:string};
+
+function useAuthenticatedImage(path:string,token:string){
+  const [source,setSource]=useState("");
+  useEffect(()=>{
+    let active=true;let objectUrl="";
+    if(!path){setSource("");return;}
+    void fetch(`${API}${path}`,{headers:{Authorization:`Bearer ${token}`},cache:"no-store"})
+      .then(async response=>{
+        if(!response.ok)throw new Error("Image inaccessible.");
+        const blob=await response.blob();
+        if(!blob.type.startsWith("image/"))throw new Error("Le fichier reçu n'est pas une image.");
+        objectUrl=URL.createObjectURL(blob);
+        if(active)setSource(objectUrl);else URL.revokeObjectURL(objectUrl);
+      })
+      .catch(()=>{if(active)setSource("");});
+    return ()=>{active=false;if(objectUrl)URL.revokeObjectURL(objectUrl);};
+  },[path,token]);
+  return source;
+}
 export function ChatAttachmentView({token,attachment,onError}:{token:string;attachment:ChatAttachment;onError:(message:string)=>void}) {
   const [imageUrl,setImageUrl]=useState("");
   const isImage=/\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(attachment.filename);
@@ -41,6 +60,8 @@ export function ChatAttachmentView({token,attachment,onError}:{token:string;atta
 export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseConversation }: { token: string; user: Person; mode: "profile" | "friends" | "messages"; onOpenConversation?: (personId:string)=>void; onCloseConversation?: () => void }) {
   const [profile, setProfile] = useState({ username: user.username, bio: "", status: "online", theme: "system", pronouns: "" });
   const [avatarUrl,setAvatarUrl]=useState("");const [bannerUrl,setBannerUrl]=useState("");const [animatedAvatarUrl,setAnimatedAvatarUrl]=useState("");const [animatedBannerUrl,setAnimatedBannerUrl]=useState("");
+  const animatedAvatarSrc=useAuthenticatedImage(animatedAvatarUrl,token);
+  const animatedBannerSrc=useAuthenticatedImage(animatedBannerUrl,token);
   const [friends, setFriends] = useState<Person[]>([]);
   const [conversationIds, setConversationIds] = useState<string[]>([]);
   const [requests, setRequests] = useState<{ id: string; handle: string }[]>([]);
@@ -144,7 +165,7 @@ export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseC
     {mode === "profile" && <form className="feature-panel profile-editor" onSubmit={saveProfile}>
       <h2>Informations du profil</h2>
       {bannerUrl && <img className="profile-banner-preview" src={`${API}${bannerUrl}`} alt="Bannière du profil"/>}
-      {avatarUrl && <img className="profile-avatar-preview" src={`${API}${avatarUrl}`} alt="Avatar du profil"/>}{animatedAvatarUrl && <img className="profile-avatar-preview" src={`${API}${animatedAvatarUrl}`} alt="Avatar animé du profil"/>}{animatedBannerUrl && <img className="profile-banner-preview" src={`${API}${animatedBannerUrl}`} alt="Bannière animée du profil"/>}
+      {avatarUrl && <img className="profile-avatar-preview" src={`${API}${avatarUrl}`} alt="Avatar du profil"/>}{animatedAvatarSrc && <img className="profile-avatar-preview" src={animatedAvatarSrc} alt="Avatar animé du profil"/>}{animatedBannerSrc && <img className="profile-banner-preview" src={animatedBannerSrc} alt="Bannière animée du profil"/>}
       <label>Nom affiché</label><input value={profile.username} onChange={e => setProfile({...profile, username:e.target.value})} minLength={2} maxLength={40} required/>
       <label>Photo de profil</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const file=e.target.files?.[0];if(file)void uploadProfileAsset("avatar",file);}}/>
       <label>Bannière</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const file=e.target.files?.[0];if(file)void uploadProfileAsset("banner",file);}}/>
