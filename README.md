@@ -1,51 +1,90 @@
 # AGORA
 
-**Un lycée. Une communauté.**
+**La communauté étudiante, au même endroit.**
 
-AGORA est une plateforme communautaire destinée aux élèves et aux équipes éducatives, avec une expérience cohérente sur le Web, Windows et Android.
+AGORA est une plateforme communautaire conçue pour permettre aux élèves de travailler ensemble, de partager leurs centres d'intérêt et de créer des communautés autour de leur établissement, de leurs études et de leurs projets.
+
+AGORA est réservée aux élèves : aucun professeur ne peut rejoindre ou utiliser la communauté.
 
 > AGORA n'est pas affiliée à la Croix-Rouge de Brest et ne représente pas cet organisme.
 
+## Ce que propose AGORA
+
+- **Communautés et serveurs** : espaces publics ou privés, accès sur demande, invitations et organisation par salons.
+- **Scolaire et études supérieures** : espaces par matière, domaine et niveau d'études.
+- **Échanges** : messages dans les serveurs, conversations privées entre amis et pièces jointes.
+- **Vie étudiante** : profils personnalisables, amis, notifications et salons vocaux.
+- **Organisation** : rôles et permissions configurables selon le serveur.
+- **Sécurité et modération** : comptes élèves vérifiés manuellement à partir d’une carte scolaire privée, signalements avec preuve, outils de modération et double authentification.
+- **Suggestions** : les membres peuvent proposer des matières, fonctionnalités et améliorations.
+
+## Clients et plateformes
+
+- Application Web installable (PWA).
+- Projet client Windows basé sur Tauri.
+- Projet client Android basé sur Capacitor.
+
+Les projets Windows et Android disposent d'un workflow de compilation, mais les installateurs et APK doivent encore être générés et testés. Ils ne sont pas annoncés comme disponibles au téléchargement.
+
 ## État du projet
 
-Le dépôt contient le cahier des charges consolidé, les décisions produit, une architecture cible et un premier socle technique. **Ce dépôt n'est pas encore une version de production** : les fonctions sensibles (authentification, vérification des personnes, messagerie, voix, modération et stockage des documents) doivent être implémentées, auditées et testées avant toute ouverture.
+Le dépôt contient un **MVP technique en développement**, pas encore un service public prêt à accueillir des utilisateurs réels.
 
-## Principes
+La branche `feature/agora-functional-core` rassemble les fonctionnalités sociales, les comptes et les clients. Les tests automatisés du backend, le lint et le build Web ont été mis en place. Les validations CI ne remplacent pas des tests sur appareils réels ni un audit de sécurité.
 
-- Communauté réservée aux comptes vérifiés.
-- Élèves et professeurs peuvent participer selon des permissions explicites.
-- Aucun professeur ne reçoit automatiquement un accès aux messages privés d'un élève.
-- Contrôles d'autorisation côté serveur.
-- Protection renforcée des mineurs et minimisation des données.
-- Interface sobre, éditoriale et distincte des interfaces existantes.
-- Une API et une identité communes aux clients Web, Windows et Android.
+### Avant une bêta privée
 
-## Structure
+- Déployer l'API et PostgreSQL sur une infrastructure persistante.
+- Configurer un domaine HTTPS, l'envoi d'e-mails, les clés secrètes et TURN.
+- Compiler puis tester les clients Windows et Android.
+- Vérifier les parcours complets avec plusieurs comptes de test.
+- Terminer la limitation de débit, l'analyse antivirus, les codes de secours 2FA et les règles de conservation des données.
+- Réaliser une revue de sécurité, de confidentialité et de conformité adaptée à un public potentiellement mineur.
 
-- `backend/` : API Python/FastAPI, tests et configuration.
-- `web/` : application Web React + TypeScript.
-- `apps/android/` : emplacement du futur client Android.
-- `apps/desktop/` : emplacement du futur client Windows.
-- `docs/` : spécifications, architecture, sécurité, feuille de route et décisions.
-- `.github/workflows/` : intégration continue.
+## Architecture
+
+- `backend/` : API Python/FastAPI, SQLAlchemy et migrations Alembic.
+- `web/` : client Web React + TypeScript.
+- `apps/desktop/` : client Windows Tauri.
+- `apps/android/` : client Android Capacitor.
+- `docs/` : cahier des charges, architecture, sécurité et exploitation.
 
 ## Démarrage local
 
-### API
+Prérequis : Python 3.12+, Node.js 22+ et PostgreSQL 15+.
+
+### 1. Base de données
+
+Créer une base PostgreSQL `agora` et un utilisateur dédié `agora_app`. Ne pas réutiliser une base d'un autre projet.
+
+### 2. API
+
+Depuis la racine :
 
 ```bash
 cd backend
 python -m venv .venv
 # Windows : .venv\\Scripts\\activate
-# macOS/Linux : source .venv/bin/activate
+# Linux/macOS : source .venv/bin/activate
 pip install -e ".[dev]"
+cp .env.example .env
+```
+
+Configurer les variables dans `backend/.env`, notamment l'URL PostgreSQL, l'origine Web autorisée et un secret aléatoire `AGORA_SETUP_SECRET` d'au moins 32 caractères. Ne jamais publier les secrets.
+
+Puis :
+
+```bash
+alembic -c ../alembic.ini upgrade head
 uvicorn agora_api.main:app --reload
 ```
 
 API : http://127.0.0.1:8000  
-Documentation OpenAPI locale : http://127.0.0.1:8000/docs
+Documentation : http://127.0.0.1:8000/docs
 
-### Web
+### 3. Client Web
+
+Dans un second terminal :
 
 ```bash
 cd web
@@ -53,20 +92,21 @@ npm install
 npm run dev
 ```
 
-Le client Web utilise `VITE_API_URL` (par défaut `http://127.0.0.1:8000/api/v1`).
+Le client utilise `VITE_API_URL` comme origine de l'API ; par défaut `http://127.0.0.1:8000`.
 
-## Configuration
+### 4. Initialiser les deux fondateurs
 
-Copier `backend/.env.example` vers `backend/.env` et adapter les valeurs. Ne jamais committer de secrets, clés, mots de passe, jetons ou documents d'identité.
+La procédure d'initialisation des deux comptes fondateurs est décrite dans la documentation de sécurité. Elle doit être exécutée une seule fois depuis un environnement opérateur sécurisé, jamais depuis un client public. Vérifier les deux adresses autorisées hors ligne avant l'opération.
 
-## Développement
+## Documentation
 
-Consulter :
-- [Cahier des charges](docs/cahier-des-charges.md)
-- [Architecture](docs/architecture.md)
-- [Sécurité et confidentialité](docs/securite.md)
+- [Présentation commerciale et scénario de démonstration](docs/presentation-commerciale.md)
+- [Discours de 3 minutes et guide de démonstration](docs/discours-presentation-3-minutes.md)
 - [Feuille de route](docs/roadmap.md)
-- [Contribuer](CONTRIBUTING.md)
+- [Architecture](docs/architecture.md)
+- [Fonctionnalités sociales et sécurité](docs/fonctionnalites-social-securite.md)
+- [Vérification des cartes scolaires et confidentialité](docs/verification-cartes-scolaires.md)
+- [Hébergement Raspberry Pi](docs/hebergement-raspberry-pi.md)
 
 ## Licence
 

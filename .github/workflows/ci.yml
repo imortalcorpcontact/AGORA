@@ -1,9 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main]
   pull_request:
-    branches: [main]
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -18,7 +16,36 @@ jobs:
           pip install -e "./backend[dev]"
       - name: Lint
         run: ruff check backend
+      - name: Validate backup script syntax
+        run: bash -n scripts/backup_agora.sh
       - name: Migration SQL validation
         run: alembic -c alembic.ini upgrade head --sql
       - name: Tests
         run: pytest backend/tests
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install web dependencies
+        working-directory: web
+        run: npm ci
+      - name: Build web client
+        working-directory: web
+        run: npm run build
+
+  mobile-desktop-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate Android wrapper dependencies
+        working-directory: apps/android
+        run: npm install
+      - name: Validate desktop wrapper dependencies
+        working-directory: apps/desktop
+        run: npm install

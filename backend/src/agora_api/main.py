@@ -1,26 +1,55 @@
+# ruff: noqa: I001
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from agora_api.admin import router as admin_router
+from agora_api.auth import router as auth_router
+from agora_api.bootstrap import router as bootstrap_router
+from agora_api.community import router as community_router
+from agora_api.extras import router as extras_router
+from agora_api.features import router as features_router
 from agora_api.reporting import router as reporting_router
+from agora_api.social import router as social_router
+from agora_api.server_settings import router as server_settings_router
+from agora_api.account_security import router as security_router
+from agora_api.realtime import router as realtime_router
+from agora_api.workspace import router as workspace_router, admin_router as workspace_admin_router
 from agora_api.routes import router
 from agora_api.settings import settings
 
+is_production = settings.env.lower() == "production"
+
 app = FastAPI(
     title="AGORA API",
-    version="0.1.0",
-    description="API de la plateforme AGORA. Socle de développement, non destiné à la production.",
+    version="0.2.0",
+    description="API de la plateforme communautaire AGORA.",
+    docs_url=None if is_production else "/docs",
+    redoc_url=None if is_production else "/redoc",
+    openapi_url=None if is_production else "/openapi.json",
 )
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
 
 app.include_router(router, prefix=settings.api_prefix)
+app.include_router(auth_router, prefix=settings.api_prefix)
+app.include_router(bootstrap_router, prefix=settings.api_prefix)
+app.include_router(admin_router, prefix=settings.api_prefix)
+app.include_router(community_router, prefix=settings.api_prefix)
+app.include_router(extras_router, prefix=settings.api_prefix)
+app.include_router(features_router, prefix=settings.api_prefix)
 app.include_router(reporting_router, prefix=settings.api_prefix)
+app.include_router(social_router, prefix=settings.api_prefix)
+app.include_router(server_settings_router, prefix=settings.api_prefix)
+app.include_router(security_router, prefix=settings.api_prefix)
+app.include_router(realtime_router, prefix=settings.api_prefix)
+app.include_router(workspace_router, prefix=settings.api_prefix)
+app.include_router(workspace_admin_router, prefix=settings.api_prefix)
 
 
 @app.get("/", tags=["meta"])

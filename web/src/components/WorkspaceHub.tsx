@@ -1,0 +1,150 @@
+import { useEffect, useState } from "react";
+import "./WorkspaceHub.css";
+const API = import.meta.env.VITE_API_URL ?? window.location.origin;
+type Props = { token: string };
+type Row = Record<string, unknown> & { id: string };
+
+type QuizQuestion={question:string;options:string[]};
+function QuizRunner({quizId,questions,token}:{quizId:string;questions:QuizQuestion[];token:string}){
+ const [answers,setAnswers]=useState<Record<number,string>>({});
+ const [result,setResult]=useState<{score:number;total:number;results:{correct:boolean;correct_answer:string}[]}|null>(null);
+ const [error,setError]=useState("");
+ async function submit(){
+  if(questions.some((_,i)=>!answers[i])){setError("Réponds à toutes les questions.");return;}
+  try{const r=await fetch(API+"/api/v1/workspace/quizzes/"+quizId+"/attempt",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({answers:questions.map((_,i)=>answers[i])})});const d=await r.json();if(!r.ok)throw new Error(d.detail??"Correction impossible.");setResult(d);setError("");}
+  catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}
+ }
+ return <div className="quiz-runner">{questions.map((q,i)=><fieldset key={i}><legend>{i+1}. {q.question}</legend>{q.options.map(option=><label key={option}><input type="radio" name={quizId+"-"+i} checked={answers[i]===option} onChange={()=>setAnswers(v=>({...v,[i]:option}))}/>{option}</label>)}{result&&<small>{result.results[i].correct?"Bonne réponse":"Réponse attendue : "+result.results[i].correct_answer}</small>}</fieldset>)}{error&&<p className="workspace-error">{error}</p>}{result?<strong>Résultat : {result.score}/{result.total}</strong>:<button type="button" onClick={()=>void submit()}>Corriger le quiz</button>}</div>;
+}
+
+export function WorkspaceHub({ token }: Props) {
+  const [tab,setTab]=useState("calendar");
+  const [rows,setRows]=useState<Row[]>([]);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [title,setTitle]=useState("");
+  const [description,setDescription]=useState("");
+  const [subject,setSubject]=useState("");
+  const [grade,setGrade]=useState("3e");
+  const [url,setUrl]=useState("");
+  const [date,setDate]=useState("");
+  const [time,setTime]=useState("08:00");
+  const [endTime,setEndTime]=useState("09:00");
+  const [room,setRoom]=useState("");
+  const [weekday,setWeekday]=useState("0");
+  const [location,setLocation]=useState("");
+  const [capacity,setCapacity]=useState("30");
+  const [classroomId,setClassroomId]=useState("");
+  const [quizJson,setQuizJson]=useState('[{"question":"Quelle est la capitale de la France ?","options":["Paris","Lyon","Marseille"],"answer":"Paris"}]');
+  const headers = { Authorization: "Bearer " + token, "Content-Type":"application/json" };
+
+  useEffect(()=>{
+    let active=true;
+    fetch(API+"/api/v1/features/classes/me",{headers:{Authorization:"Bearer "+token}}).then(r=>r.ok?r.json():null).then(d=>{if(active&&d?.classroom?.id)setClassroomId(d.classroom.id);}).catch(()=>{});
+    return()=>{active=false;};
+  },[token]);
+
+  async function load(next=tab) {
+    setError("");
+    try {
+      const paths:Record<string,string>={calendar:"calendar",timetable:"timetable",resources:"resources",quizzes:"quizzes",groups:"groups",events:"events",badges:"badges/me"};
+      const scoped=["calendar","resources","quizzes"].includes(next)&&classroomId?"?classroom_id="+classroomId:"";
+      const response=await fetch(API + "/api/v1/workspace/" + paths[next]+scoped,{headers});
+      const data=await response.json();
+      if(!response.ok) throw new Error(typeof data.detail==="string"?data.detail:"Chargement impossible.");
+      setRows(Array.isArray(data)?data:[]);
+    } catch(e) { setError(e instanceof Error?e.message:"Erreur réseau."); }
+  }
+  useEffect(()=>{void load();},[tab,token,classroomId]);
+
+  async function create(path:string,payload:unknown) {
+    setBusy(true);setError("");setNotice("");
+    try {
+      const response=await fetch(API + "/api/v1/workspace/" + path,{method:"POST",headers,body:JSON.stringify(payload)});
+      const data=await response.json();
+      if(!response.ok) throw new Error(typeof data.detail==="string"?data.detail:"Enregistrement impossible.");
+      setNotice("Enregistré !");
+      setTitle("");setDescription("");setSubject("");setUrl("");setDate("");setLocation("");
+      await load();
+    } catch(e) { setError(e instanceof Error?e.message:"Erreur réseau."); }
+    finally { setBusy(false); }
+  }
+
+  async function joinGroup(id:string){
+    try{const r=await fetch(API+"/api/v1/workspace/groups/"+id+"/join",{method:"POST",headers});const d=await r.json();if(!r.ok)throw new Error(d.detail??"Impossible de rejoindre ce groupe.");setNotice("Tu as rejoint le groupe.");}
+    catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}
+  }
+  async function rsvpEvent(id:string){
+    try{const r=await fetch(API+"/api/v1/workspace/events/"+id+"/rsvp",{method:"POST",headers});const d=await r.json();if(!r.ok)throw new Error(d.detail??"Inscription impossible.");setNotice("Inscription confirmée à l'événement.");}
+    catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}
+  }
+  const tabs=[["calendar","Calendrier"],["timetable","Emploi du temps"],["resources","Bibliothèque"],["quizzes","Quiz"],["groups","Groupes de travail"],["events","Événements"],["badges","Badges"]];
+  return <section className="workspace-hub">
+    <header className="workspace-head"><p className="eyebrow">ESPACE COMMUNAUTAIRE</p><h1>École & communauté</h1><p>Organise tes révisions, retrouve les ressources et participe à la vie du lycée.</p></header>
+    <nav className="workspace-tabs">{tabs.map(([key,label])=><button key={key} className={tab===key?"active":""} onClick={()=>setTab(key)}>{label}</button>)}</nav>
+    {error&&<p className="workspace-error" role="alert">{error}</p>}{notice&&<p className="workspace-notice">{notice}</p>}
+    <div className="workspace-layout">
+      <div className="workspace-list">
+        {rows.length===0?<div className="workspace-empty">Aucun élément pour le moment.</div>:rows.map((row)=><article className="workspace-item" key={row.id}>
+          <strong>{String(row.title??row.name??row.subject??row.badge_key??"Élément")}</strong>
+          {typeof row.description === "string" && row.description &&<p>{String(row.description)}</p>}
+          {typeof row.starts_at === "string" && row.starts_at &&<p>{new Date(String(row.starts_at)).toLocaleString("fr-FR")}</p>}
+          {typeof row.subject === "string" && row.subject &&<span>{String(row.subject)} {row.grade?"· "+String(row.grade):""}</span>}
+          {typeof row.resource_url === "string" && row.resource_url &&<p><a href={String(row.resource_url)} target="_blank" rel="noreferrer">Ouvrir la ressource ↗</a></p>}
+          {typeof row.location === "string" && row.location &&<p>{String(row.location)}</p>}
+          {tab==="quizzes"&&Array.isArray(row.questions)&&<QuizRunner quizId={row.id} questions={row.questions as QuizQuestion[]} token={token}/>}
+          {typeof row.badge_key === "string" && row.badge_key &&<span className="workspace-badge">✦ {String(row.badge_key)}</span>}
+          {tab==="groups"&&<button type="button" onClick={()=>void joinGroup(row.id)}>Rejoindre le groupe</button>}
+          {tab==="events"&&<button type="button" onClick={()=>void rsvpEvent(row.id)}>Participer</button>}
+        </article>)}
+      </div>
+      <aside className="workspace-form">
+        <h2>{tab==="calendar"?"Ajouter au calendrier":tab==="timetable"?"Ajouter un cours":tab==="resources"?"Partager une ressource":tab==="quizzes"?"Créer un quiz":tab==="groups"?"Créer un groupe":tab==="events"?"Créer un événement":"Mes badges"}</h2>
+        {tab==="calendar"&&<>
+          <label>Titre<input value={title} onChange={e=>setTitle(e.target.value)} placeholder="Contrôle de maths"/></label>
+          <label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)}/></label>
+          <label>Date et heure<input type="datetime-local" value={date} onChange={e=>setDate(e.target.value)}/></label>
+          <button disabled={busy||!title.trim()||!date} onClick={()=>void create("calendar",{title,description,starts_at:new Date(date).toISOString(),kind:"event",classroom_id:classroomId||null})}>Ajouter</button>
+        </>}
+        {tab==="timetable"&&<>
+          <label>Matière<input value={subject} onChange={e=>setSubject(e.target.value)}/></label>
+          <label>Jour<select value={weekday} onChange={e=>setWeekday(e.target.value)}>{["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"].map((x,i)=><option value={i} key={x}>{x}</option>)}</select></label>
+          <label>Début<input type="time" value={time} onChange={e=>setTime(e.target.value)}/></label>
+          <label>Fin<input type="time" value={endTime} onChange={e=>setEndTime(e.target.value)}/></label>
+          <label>Salle<input value={room} onChange={e=>setRoom(e.target.value)}/></label>
+          <button disabled={busy||!subject.trim()} onClick={()=>void create("timetable",{weekday:Number(weekday),starts_at:time,ends_at:endTime,subject,room})}>Ajouter le cours</button>
+        </>}
+        {tab==="resources"&&<>
+          <label>Titre<input value={title} onChange={e=>setTitle(e.target.value)}/></label>
+          <label>Matière<input value={subject} onChange={e=>setSubject(e.target.value)}/></label>
+          <label>Niveau<input value={grade} onChange={e=>setGrade(e.target.value)}/></label>
+          <label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)}/></label>
+          <label>URL<input value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://…"/></label>
+          <button disabled={busy||!title.trim()||!subject.trim()||!url.startsWith("http")} onClick={()=>void create("resources",{title,subject,grade,description,resource_url:url,classroom_id:classroomId||null})}>Partager</button>
+        </>}
+        {tab==="quizzes"&&<>
+          <label>Titre<input value={title} onChange={e=>setTitle(e.target.value)}/></label>
+          <label>Matière<input value={subject} onChange={e=>setSubject(e.target.value)}/></label>
+          <label>Questions au format JSON (chaque objet : question, options, answer)<textarea rows={7} value={quizJson} onChange={e=>setQuizJson(e.target.value)}/></label>
+          <button disabled={busy||!title.trim()||!subject.trim()} onClick={()=>{try{const questions=JSON.parse(quizJson);if(!Array.isArray(questions))throw new Error("Le JSON doit être une liste.");void create("quizzes",{title,subject,questions,classroom_id:classroomId||null});}catch(e){setError(e instanceof Error?e.message:"JSON invalide.");}}}>Créer le quiz</button>
+        </>}
+        {tab==="groups"&&<>
+          <label>Nom du groupe<input value={title} onChange={e=>setTitle(e.target.value)}/></label>
+          <label>Matière<input value={subject} onChange={e=>setSubject(e.target.value)}/></label>
+          <label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)}/></label>
+          <button disabled={busy||!title.trim()||!subject.trim()} onClick={()=>void create("groups",{name:title,subject,description,classroom_id:classroomId||null})}>Créer le groupe</button>
+        </>}
+        {tab==="events"&&<>
+          <label>Nom<input value={title} onChange={e=>setTitle(e.target.value)}/></label>
+          <label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)}/></label>
+          <label>Date et heure<input type="datetime-local" value={date} onChange={e=>setDate(e.target.value)}/></label>
+          <label>Lieu<input value={location} onChange={e=>setLocation(e.target.value)}/></label>
+          <label>Places<input type="number" min="1" value={capacity} onChange={e=>setCapacity(e.target.value)}/></label>
+          <button disabled={busy||!title.trim()||!date} onClick={()=>void create("events",{title,description,starts_at:new Date(date).toISOString(),location,capacity:Number(capacity)||null})}>Créer l'événement</button>
+        </>}
+        {tab==="badges"&&<p className="workspace-hint">Les badges sont attribués par l'équipe AGORA pour valoriser l'entraide et les contributions positives.</p>}
+      </aside>
+    </div>
+  </section>;
+}
