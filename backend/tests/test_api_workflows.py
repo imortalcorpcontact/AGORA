@@ -4,6 +4,18 @@ from collections.abc import Generator
 from datetime import UTC, datetime
 from uuid import UUID
 
+
+from io import BytesIO
+
+from PIL import Image
+
+
+def valid_png() -> bytes:
+    output = BytesIO()
+    Image.new("RGB", (2, 2), "red").save(output, format="PNG")
+    return output.getvalue()
+
+
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 import pytest
@@ -102,7 +114,7 @@ def test_pending_user_can_only_use_support(test_client) -> None:
     card_upload = client.post(
         "/api/v1/auth/school-card",
         headers=headers,
-        files={"file": ("carte.png", b"\x89PNG\r\n\x1a\ncarte-test", "image/png")},
+        files={"file": ("carte.png", valid_png(), "image/png")},
     )
     assert card_upload.status_code == 201
     assert client.get("/api/v1/servers", headers=headers).status_code == 403
@@ -203,7 +215,7 @@ def test_report_requires_screenshot_and_admin_sanction_is_enforced(test_client) 
 
     report = client.post("/api/v1/reports", headers=reporter_headers, data={
         "message_id": message_id, "reason": "harassment", "description": "Message problématique.",
-    }, files={"screenshot": ("capture.png", b"\x89PNG\r\n\x1a\ncontent", "image/png")})
+    }, files={"screenshot": ("capture.png", valid_png(), "image/png")})
     assert report.status_code == 201
     queue = client.get("/api/v1/moderation/reports", headers=admin_headers)
     assert queue.status_code == 200
@@ -351,7 +363,7 @@ def test_profiles_friends_dms_permissions_invites_uploads_and_voice(test_client)
     owner_profile = client.get("/api/v1/profiles/social_owner", headers=friend).json()
     assert owner_profile["bio"] == "A test bio"
     avatar = client.post("/api/v1/profiles/me/assets?kind=avatar", headers=owner,
-        files={"file": ("avatar.png", b"\x89PNG\r\n\x1a\nimage", "image/png")})
+        files={"file": ("avatar.png", valid_png(), "image/png")})
     assert avatar.status_code == 201
     avatar_url = client.get("/api/v1/profiles/social_owner", headers=friend).json()["avatar_url"]
     assert client.get(avatar_url, headers=friend).status_code == 200
@@ -455,7 +467,7 @@ def test_profiles_friends_dms_permissions_invites_uploads_and_voice(test_client)
     assert client.get("/api/v1/voice/ice-config", headers=owner).status_code == 200
 
     uploaded = client.post("/api/v1/files", headers=owner, params={"server_id": server_id},
-        files={"file": ("capture.png", b"\x89PNG\r\n\x1a\nimage", "image/png")})
+        files={"file": ("capture.png", valid_png(), "image/png")})
     assert uploaded.status_code == 201
     downloaded = client.get(uploaded.json()["url"], headers=friend)
     assert downloaded.status_code == 200
@@ -524,7 +536,7 @@ def test_email_verification_and_password_recovery(test_client, monkeypatch) -> N
     target_card = client.post(
         "/api/v1/auth/school-card",
         headers={"Authorization": f"Bearer {target_login.json()['access_token']}"},
-        files={"file": ("carte.png", bytes.fromhex("89504e470d0a1a0a") + b"carte-test", "image/png")},
+        files={"file": ("carte.png", valid_png(), "image/png")},
     )
     assert target_card.status_code == 201
 

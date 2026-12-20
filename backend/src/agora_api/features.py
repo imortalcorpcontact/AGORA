@@ -25,6 +25,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from agora_api.auth import require_staff, require_verified
 from agora_api.database import get_db
+from agora_api.file_validation import FileValidationError, validate_image
 from agora_api.models import (
     Attachment,
     Base,
@@ -45,6 +46,14 @@ VERIFIED = Depends(require_verified)
 
 
 def sanitize_animated_gif(data: bytes) -> bytes:
+    try:
+        validate_image(data, "image/gif", allow_animation=True)
+    except FileValidationError as exc:
+        raise HTTPException(status_code=415, detail="GIF invalide.") from exc
+    try:
+        validate_image(data, "image/gif", allow_animation=True)
+    except FileValidationError as exc:
+        raise HTTPException(status_code=415, detail="GIF invalide.") from exc
     try:
         with Image.open(BytesIO(data)) as source:
             if source.format != "GIF" or source.n_frames < 2:

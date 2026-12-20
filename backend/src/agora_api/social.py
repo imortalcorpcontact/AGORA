@@ -20,6 +20,11 @@ from agora_api.models import (
     AppNotification, Attachment, DirectConversation, DirectMessage, FriendRequest, Message,
     ServerInvite, ServerMember, ServerPermission, ServerMemberRole, ServerRole, ServerChannelPermission, User, UserProfile, VoiceRoom,
 )
+from agora_api.file_validation import (
+    FileValidationError,
+    store_private_file,
+    validate_image,
+)
 from agora_api.settings import settings
 
 router = APIRouter(tags=["social", "messaging", "files", "server-permissions"])
@@ -235,14 +240,18 @@ async def upload_profile_asset(kind: str, file: UploadFile = File(...),  # noqa:
     if not data or len(data) > 5 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Image vide ou supérieure à 5 Mo.")
     mime = file.content_type or ""
-    valid = ((mime == "image/png" and data.startswith(b"\x89PNG\r\n\x1a\n")) or
-             (mime == "image/jpeg" and data.startswith(b"\xff\xd8\xff")) or
-             (mime == "image/webp" and data.startswith(b"RIFF") and data[8:12] == b"WEBP"))
-    if not valid:
-        raise HTTPException(status_code=415, detail="Seules les images PNG, JPEG et WebP sont autorisées.")
+    try:
+        if mime not in {"image/png", "image/jpeg", "image/webp"}:
+            raise FileValidationError("Format non autorisé.")
+        validate_image(data, mime)
+    except FileValidationError as exc:
+        raise HTTPException(
+            status_code=415,
+            detail="Image invalide. Seules les images PNG, JPEG et WebP valides sont autorisées.",
+        ) from exc
     key = secrets.token_hex(24)
     settings.attachment_dir.mkdir(parents=True, exist_ok=True)
-    (settings.attachment_dir / key).write_bytes(data)
+    store_private_file(settings.attachment_dir, key, data)
     item = Attachment(id=uuid4(), uploader_id=user.id, filename=Path(file.filename or kind).name[:255],
         storage_key=key, mime_type=mime, byte_size=len(data), sha256=hashlib.sha256(data).hexdigest())
     profile = db.get(UserProfile, user.id)
@@ -585,7 +594,7 @@ async def upload_file(file: UploadFile = File(...),  # noqa: B008
     key = secrets.token_hex(24)
     folder = settings.attachment_dir
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / key).write_bytes(data)
+    store_private_file(folder, key, data)
     filename = Path(file.filename or "fichier").name[:255]
     item = Attachment(id=uuid4(), uploader_id=user.id, server_id=server_id, message_id=message_id, direct_message_id=direct_message_id, filename=filename,
                       storage_key=key, mime_type=mime, byte_size=len(data),

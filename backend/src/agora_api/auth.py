@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora_api.database import get_db
+from agora_api.file_validation import FileValidationError, validate_image
 from agora_api.models import (
     DeletedAccountRecord,
     EmailAction,
@@ -258,6 +259,14 @@ async def upload_school_card(
     if not data or len(data) > max_size:
         raise HTTPException(status_code=413, detail="La carte doit peser au maximum 20 Mo.")
     mime_type = _school_card_image_type(data)
+    try:
+        validate_image(data, mime_type)
+    except FileValidationError as exc:
+        raise HTTPException(status_code=415, detail="Image invalide.") from exc
+    try:
+        validate_image(data, mime_type)
+    except FileValidationError as exc:
+        raise HTTPException(status_code=415, detail="Image invalide.") from exc
     if mime_type is None:
         raise HTTPException(status_code=415, detail="Format refusé : utilise une image JPEG, PNG ou WebP.")
     root = settings.school_card_dir.resolve()

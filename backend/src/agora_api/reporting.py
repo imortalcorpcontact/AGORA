@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from agora_api.auth import current_user, require_staff, require_verified
 from agora_api.database import get_db
+from agora_api.file_validation import FileValidationError, store_private_file, validate_image
 from agora_api.models import (
     Message,
     MessageTrash,
@@ -81,6 +82,14 @@ async def create_report(
     if len(data) > MAX_EVIDENCE_BYTES:
         raise HTTPException(status_code=413, detail="Capture trop volumineuse (5 Mo maximum).")
     detected_type = _image_type(data)
+    try:
+        validate_image(data, detected_type)
+    except FileValidationError as exc:
+        raise HTTPException(status_code=415, detail="Image invalide.") from exc
+    try:
+        validate_image(data, detected_type)
+    except FileValidationError as exc:
+        raise HTTPException(status_code=415, detail="Image invalide.") from exc
     if detected_type is None:
         raise HTTPException(status_code=415, detail="Format refusé. Utilise une capture PNG, JPEG ou WebP.")
     root = settings.report_evidence_dir.resolve()
@@ -88,7 +97,7 @@ async def create_report(
     suffix = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}[detected_type]
     storage_name = secrets.token_hex(24) + suffix
     destination = root / storage_name
-    destination.write_bytes(data)
+    store_private_file(root, storage_name, data)
     report = Report(
         id=uuid4(), reporter_user_id=user.id, target_user_id=message.author_user_id,
         message_id=str(message.id), reason=reason, description=description.strip(), status="received",
