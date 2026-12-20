@@ -9,6 +9,7 @@ type EntitlementUser = {id:string;username:string;handle:string;email:string;pre
 type ManagedAccount = {id:string;username:string;handle:string;email:string;verification_status:string;roles:string[];suspended:boolean};
 type ManagedServer = {id:string;name:string;description:string;visibility:string;category:string;owner:string;owner_handle:string};
 type ManagedSuggestion = {id:string;title:string;category:string;description:string;status:string;staff_response:string;votes:number};
+type AuditEvent = {id:string;actor_user_id:string;target_user_id:string|null;target_message_id:string|null;event_type:string;reason:string;details:string;created_at:string};
 type Props = { token:string; roles:string[]; username:string };
 
 function readableApiError(detail: unknown, fallback: string): string {
@@ -53,6 +54,9 @@ export function StaffPanel({token,roles,username}:Props) {
   const [managedServers,setManagedServers]=useState<ManagedServer[]>([]);
   const [managedSuggestions,setManagedSuggestions]=useState<ManagedSuggestion[]>([]);
   const [managementQuery,setManagementQuery]=useState("");
+  const [auditEvents,setAuditEvents]=useState<AuditEvent[]>([]);
+  const [messageIdToDelete,setMessageIdToDelete]=useState("");
+  const [messageDeleteReason,setMessageDeleteReason]=useState("");
   async function loadUsers(){
     setLoading(true);setError("");
     try { const r=await fetch(`${API}/api/v1/admin/users`,{headers:{Authorization:`Bearer ${token}`}});
@@ -85,6 +89,23 @@ export function StaffPanel({token,roles,username}:Props) {
       method:grant?"POST":"DELETE",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},
       ...(grant?{body:JSON.stringify({user_id:userId,role})}:{})
     });const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(readableApiError(data.detail,"Modification du rôle refusée."));await loadUsers();
+    }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
+  }
+
+  async function loadAudit(){
+    setLoading(true);setError("");
+    try{const r=await fetch(`${API}/api/v1/admin/audit?limit=100`,{headers:{Authorization:`Bearer ${token}`}});
+      const data=await r.json();if(!r.ok)throw new Error(readableApiError(data.detail,"Chargement du journal impossible."));setAuditEvents(data);
+    }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setLoading(false);}
+  }
+  async function founderDeleteMessage(){
+    const id=messageIdToDelete.trim(),reason=messageDeleteReason.trim();
+    if(!/^[0-9a-f-]{36}$/i.test(id)||reason.length<8){setError("Saisis un identifiant de message valide et un motif d'au moins 8 caractères.");return;}
+    if(!window.confirm("Supprimer ce message de façon globale ?"))return;
+    setBusy("global-message");setError("");
+    try{const r=await fetch(`${API}/api/v1/admin/messages/${id}`,{method:"DELETE",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({reason})});
+      const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(readableApiError(data.detail,"Suppression refusée."));
+      setNotice("Message supprimé et action inscrite au journal.");setMessageIdToDelete("");setMessageDeleteReason("");await loadAudit();
     }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
   }
 
@@ -137,7 +158,7 @@ export function StaffPanel({token,roles,username}:Props) {
     <div className="staff-hero"><div><p className="eyebrow">CENTRE DE CONTRÔLE · AGORA</p><h1>{founder?"Espace fondateur":admin?"Administration":"Modération"}</h1><p>Bonjour {username}, voici les outils de ton équipe.</p></div><span className="staff-role">{founder?"FONDATEUR":admin?"ADMINISTRATEUR":"MODÉRATEUR"}</span></div>
     <nav className="staff-tabs">
       {founder&&<button className={tab==="overview"?"active":""} onClick={()=>setTab("overview")}>Vue générale</button>}
-      {founder&&<button className={tab==="staff"?"active":""} onClick={()=>setTab("staff")}>Équipe & rôles</button>}
+      {founder&&<button className={tab==="staff"?"active":""} onClick={()=>setTab("staff")}>Équipe & rôles</button>}\n      {founder&&<button className={tab==="audit"?"active":""} onClick={()=>{setTab("audit");void loadAudit();}}>Journal & suppressions</button>}
       {(admin||founder)&&<button className={tab==="verification"?"active":""} onClick={()=>setTab("verification")}>Comptes</button>}
       {(admin||founder)&&<button className={tab==="entitlements"?"active":""} onClick={()=>{setTab("entitlements");void loadEntitlementUsers();}}>Premium & boosts</button>}
       {(admin||founder)&&<button className={tab==="accounts"?"active":""} onClick={()=>{setTab("accounts");void loadManagement("accounts");}}>Gestion des comptes</button>}
@@ -148,6 +169,16 @@ export function StaffPanel({token,roles,username}:Props) {
     </nav>
     {error&&<p className="form-error">{error}</p>}
     {notice&&<p className="success-note">{notice}</p>}
+    {tab==="audit"&&founder&&<div className="staff-card">
+      <div className="staff-card-head"><div><h2>Journal d’audit fondateur</h2><p>Les suppressions globales de messages sont tracées avec leur auteur et leur motif.</p></div><button onClick={()=>void loadAudit()}>Actualiser</button></div>
+      <div className="staff-note"><strong>Suppression globale d’un message</strong><p>Cette action est réservée aux fondateurs. Elle masque le message sur tous les serveurs et conserve une trace d’audit.</p>
+        <label>Identifiant UUID du message</label><input className="staff-search" value={messageIdToDelete} onChange={e=>setMessageIdToDelete(e.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"/>
+        <label>Motif obligatoire</label><textarea className="staff-search" value={messageDeleteReason} onChange={e=>setMessageDeleteReason(e.target.value)} rows={3} placeholder="Explique pourquoi ce message doit être supprimé…"/>
+        <button className="danger-button" disabled={!!busy||!messageIdToDelete.trim()||messageDeleteReason.trim().length<8} onClick={()=>void founderDeleteMessage()}>{busy==="global-message"?"Suppression…":"Supprimer le message"}</button>
+      </div>
+      {loading?<p>Chargement…</p>:auditEvents.map(event=><article className="staff-user" key={event.id}><div><strong>{event.event_type}</strong><p>{new Date(event.created_at).toLocaleString("fr-FR")} · acteur {event.actor_user_id}</p><span>Message : {event.target_message_id??"—"} · membre : {event.target_user_id??"—"}</span><p>{event.reason}</p></div></article>)}
+      {!loading&&auditEvents.length===0&&<p>Aucune action enregistrée.</p>}
+    </div>}
     {tab==="overview"&&founder&&<><div className="staff-stats">
       <article><small>MEMBRES</small><strong>{stats.total}</strong><span>Comptes enregistrés</span></article>
       <article><small>EN ATTENTE</small><strong>{stats.pending}</strong><span>À examiner</span></article>
