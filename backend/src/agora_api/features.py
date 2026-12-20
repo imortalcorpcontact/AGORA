@@ -253,6 +253,8 @@ def class_payload(item: Classroom, server_id: UUID | None = None) -> dict:
 
 
 def ensure_class_server(classroom: Classroom, owner: User, db: Session) -> Server:
+    # Serialize first-time provisioning so concurrent enrollments cannot create duplicate servers.
+    db.execute(select(Classroom.id).where(Classroom.id == classroom.id).with_for_update())
     marker = f"classroom:{classroom.id}"
 
     def verified_platform_owner(candidate: User | None) -> User | None:
