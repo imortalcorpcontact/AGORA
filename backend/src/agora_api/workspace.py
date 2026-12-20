@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from agora_api.auth import current_user, require_staff, require_verified
 from agora_api.database import get_db
-from agora_api.social import can
+from agora_api.features import StudyResource
 from agora_api.models import (
     CalendarEvent,
     CommunityEvent,
@@ -37,6 +37,7 @@ from agora_api.models import (
     PlatformSetting,
     Report,
     Server,
+    SchoolCardEvidence,
     ServerMember,
     SpamEvent,
     StudyGroup,
@@ -46,12 +47,12 @@ from agora_api.models import (
     TimetableEntry,
     User,
     UserBadge,
-    SchoolCardEvidence,
     UserProfile,
     UserSanction,
     UserSession,
     utc_now,
 )
+from agora_api.social import can
 
 router = APIRouter(prefix="/workspace", tags=["workspace"])
 admin_router = APIRouter(prefix="/admin", tags=["administration"])
