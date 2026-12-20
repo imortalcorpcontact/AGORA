@@ -366,6 +366,10 @@ def test_profiles_friends_dms_permissions_invites_uploads_and_voice(test_client)
     assert dm_history[0]["content"] == "Salut en privé"
     assert dm_history[0]["attachments"][0]["filename"] == "note.txt"
     assert client.get(dm_file.json()["url"], headers=friend).status_code == 200
+    orphan_upload = client.post("/api/v1/files", headers=owner, files={
+        "file": ("orphan.txt", b"Sans destination", "text/plain"),
+    })
+    assert orphan_upload.status_code == 422
 
     server = client.post("/api/v1/servers", headers=owner, json={
         "name": "Serveur permissions", "description": "", "visibility": "public",
@@ -382,6 +386,22 @@ def test_profiles_friends_dms_permissions_invites_uploads_and_voice(test_client)
     })
     server_message = client.post(f"/api/v1/servers/{server_id}/messages", headers=friend, json={"content": "autorisé"})
     assert server_message.status_code == 201
+    before_channel_notices = sum(
+        item["kind"] == "server_message"
+        for item in client.get("/api/v1/notifications", headers=owner).json()
+    )
+    channels = client.get(f"/api/v1/servers/{server_id}/channels", headers=friend).json()
+    text_channel = next(item for item in channels if item["type"] == "text")
+    channel_message = client.post(
+        f"/api/v1/servers/{server_id}/channels/{text_channel['id']}/messages",
+        headers=friend, json={"content": "Message dans un salon"},
+    )
+    assert channel_message.status_code == 201
+    after_channel_notices = sum(
+        item["kind"] == "server_message"
+        for item in client.get("/api/v1/notifications", headers=owner).json()
+    )
+    assert after_channel_notices == before_channel_notices + 1
     server_file = client.post("/api/v1/files", headers=friend, params={"server_id": server_id, "message_id": server_message.json()["id"]},
         files={"file": ("server-note.txt", b"Document partage", "text/plain")})
     assert server_file.status_code == 201
@@ -582,6 +602,12 @@ def test_boost_and_server_word_filter_are_enforced(test_client) -> None:
     assert added.status_code == 201
     blocked = client.post(f"/api/v1/servers/{server_id}/messages", headers=headers, json={"content": "This contains spamword."})
     assert blocked.status_code == 422
+    allowed_substring = client.post(
+        f"/api/v1/servers/{server_id}/messages",
+        headers=headers,
+        json={"content": "This word is part of spamwording."},
+    )
+    assert allowed_substring.status_code == 201
 
 
 def test_cash_appointment_only_activates_premium_after_staff_confirms_payment(test_client) -> None:
