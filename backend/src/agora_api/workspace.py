@@ -364,6 +364,19 @@ def decide_appeal(appeal_id: UUID, payload: AppealDecision, actor: User = CURREN
     return {"id": str(appeal.id), "status": appeal.status}
 
 
+@router.get("/my-sanctions")
+def my_sanctions(user: User = CURRENT, db: Session = DB):
+    now = utc_now()
+    rows = db.scalars(select(UserSanction).where(
+        UserSanction.target_user_id == user.id,
+        UserSanction.revoked_at.is_(None),
+        (UserSanction.expires_at.is_(None)) | (UserSanction.expires_at > now),
+    ).order_by(UserSanction.created_at.desc())).all()
+    return [{"id": str(x.id), "type": x.sanction_type, "reason": x.reason,
+             "expires_at": x.expires_at.isoformat() if x.expires_at else None,
+             "created_at": x.created_at.isoformat()} for x in rows]
+
+
 @router.post("/appeals", status_code=201)
 def submit_appeal(payload: AppealInput, user: User = CURRENT, db: Session = DB):
     now = utc_now()
