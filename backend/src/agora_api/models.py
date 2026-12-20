@@ -576,19 +576,6 @@ class TimetableEntry(Base):
     room: Mapped[str] = mapped_column(String(40), default="", nullable=False)
 
 
-class StudyResource(Base):
-    __tablename__ = "study_resources"
-    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
-    creator_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
-    classroom_id: Mapped[UUID | None] = mapped_column(UUIDType(), ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=True, index=True)
-    subject: Mapped[str] = mapped_column(String(80), nullable=False)
-    grade: Mapped[str] = mapped_column(String(20), nullable=False)
-    title: Mapped[str] = mapped_column(String(120), nullable=False)
-    description: Mapped[str] = mapped_column(String(1200), default="", nullable=False)
-    resource_url: Mapped[str] = mapped_column(String(1000), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
-
-
 class StudyQuiz(Base):
     __tablename__ = "study_quizzes"
     id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
