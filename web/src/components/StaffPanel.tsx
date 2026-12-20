@@ -149,7 +149,7 @@ export function StaffPanel({token,roles,username}:Props) {
   async function createSanction(){
     if(!sanctionTarget.trim()||sanctionReason.trim().length<8){setError("Identifiant du membre et motif obligatoire.");return;}
     setBusy("sanction");setError("");
-    try{const r=await fetch(`${API}/api/v1/admin/users/${sanctionTarget}/sanctions`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({sanction_type:sanctionType,reason:sanctionReason,duration_hours:sanctionType==="temporary_ban"?Number(sanctionDuration):null})});const d=await r.json();if(!r.ok)throw new Error(readableApiError(d.detail,"Sanction refusée."));setNotice("Sanction appliquée. Adhésions expulsées : "+(d.expelled_memberships??0));setSanctionReason("");await loadSafety();}catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
+    try{const r=await fetch(`${API}/api/v1/admin/users/${sanctionTarget}/sanctions`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({sanction_type:sanctionType,reason:sanctionReason,duration_hours:["temporary_ban","temporary_restriction"].includes(sanctionType)?Number(sanctionDuration):null})});const d=await r.json();if(!r.ok)throw new Error(readableApiError(d.detail,"Sanction refusée."));setNotice("Sanction appliquée. Adhésions expulsées : "+(d.expelled_memberships??0));setSanctionReason("");await loadSafety();}catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
   }
   async function createIPBan(){
     if(!sanctionTarget.trim()||!ipAddress.trim()||ipBanReason.trim().length<8){setError("Identifiant, adresse IP et motif obligatoires.");return;}
@@ -276,7 +276,7 @@ export function StaffPanel({token,roles,username}:Props) {
       <div className="staff-note"><strong>Sanctionner un compte</strong>
         <label>UUID du membre</label><input className="staff-search" value={sanctionTarget} onChange={e=>setSanctionTarget(e.target.value)} placeholder="UUID du compte"/>
         <label>Type de sanction</label><select value={sanctionType} onChange={e=>setSanctionType(e.target.value)}><option value="temporary_ban">Bannissement temporaire</option><option value="permanent_ban">Bannissement définitif</option><option value="warning">Avertissement</option><option value="temporary_restriction">Restriction temporaire</option></select>
-        {sanctionType==="temporary_ban"&&<label>Durée en heures<input type="number" min="1" max="8760" value={sanctionDuration} onChange={e=>setSanctionDuration(e.target.value)}/></label>}
+        {["temporary_ban","temporary_restriction"].includes(sanctionType)&&<label>Durée en heures<input type="number" min="1" max="8760" value={sanctionDuration} onChange={e=>setSanctionDuration(e.target.value)}/></label>}
         <label>Motif</label><textarea className="staff-search" value={sanctionReason} onChange={e=>setSanctionReason(e.target.value)} rows={2}/>
         <button className="danger-button" disabled={!!busy||!sanctionTarget.trim()||sanctionReason.trim().length<8} onClick={()=>void createSanction()}>Appliquer la sanction et expulser</button>
       </div>
