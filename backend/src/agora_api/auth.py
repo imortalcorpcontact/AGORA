@@ -228,9 +228,10 @@ async def upload_school_card(
     if user.verification_status != "pending":
         raise HTTPException(status_code=409, detail="La vérification de ce compte est déjà terminée.")
 
-    data = await file.read(5 * 1024 * 1024 + 1)
-    if not data or len(data) > 5 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="La carte doit peser au maximum 5 Mo.")
+    max_size = 20 * 1024 * 1024
+    data = await file.read(max_size + 1)
+    if not data or len(data) > max_size:
+        raise HTTPException(status_code=413, detail="La carte doit peser au maximum 20 Mo.")
     mime_type = _school_card_image_type(data)
     if mime_type is None:
         raise HTTPException(status_code=415, detail="Format refusé : utilise une image JPEG, PNG ou WebP.")
