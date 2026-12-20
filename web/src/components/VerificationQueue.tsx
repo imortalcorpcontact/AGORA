@@ -19,8 +19,11 @@ export function VerificationQueue({ token }: { token: string }) {
 
   useEffect(() => {
     void load().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Erreur."));
-    return () => { if (preview) URL.revokeObjectURL(preview.url); };
   }, [token]);
+
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview.url);
+  }, [preview?.url]);
 
   async function previewSchoolCard(user: PendingUser) {
     setPreviewBusy(user.id);
