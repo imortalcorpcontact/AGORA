@@ -451,3 +451,15 @@ class ServerChannelPermission(Base):
     target_id: Mapped[UUID] = mapped_column(UUIDType(), nullable=False)
     allow_permissions: Mapped[str] = mapped_column(String(4000), default="[]", nullable=False)
     deny_permissions: Mapped[str] = mapped_column(String(4000), default="[]", nullable=False)
+
+
+class PlatformAuditEvent(Base):
+    __tablename__ = "platform_audit_events"
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    actor_user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    target_user_id: Mapped[UUID | None] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    target_message_id: Mapped[UUID | None] = mapped_column(UUIDType(), nullable=True, index=True)
+    event_type: Mapped[str] = mapped_column(String(48), nullable=False, index=True)
+    reason: Mapped[str] = mapped_column(String(1000), default="", nullable=False)
+    details: Mapped[str] = mapped_column(String(3000), default="{}", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, index=True)
