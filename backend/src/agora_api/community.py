@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from agora_api.auth import require_verified
 from agora_api.database import get_db
-from agora_api.models import Attachment, Message, Server, ServerChannel, ServerJoinRequest, ServerMember, User, UserSanction, VoiceRoom, SpamEvent
+from agora_api.models import Attachment, Message, Server, ServerChannel, ServerJoinRequest, ServerMember, User, UserSanction, VoiceRoom, SpamEvent, MessageReply
 from agora_api.features import ServerWordFilter
 from agora_api.social import can, notify
 
@@ -196,6 +196,16 @@ def create_server_channel(server_id: UUID, payload: ChannelInput, user: User = V
     return {"id": str(item.id), "name": item.name, "type": payload.channel_type}
 
 
+def reply_preview(message: Message, db: Session) -> dict | None:
+    relation = db.scalar(select(MessageReply).where(MessageReply.message_id == message.id))
+    if relation is None:
+        return None
+    parent = db.get(Message, relation.reply_to_message_id)
+    if parent is None or parent.deleted_at is not None:
+        return None
+    return {"id": str(parent.id), "content": parent.content}
+
+
 @router.get("/servers/{server_id}/channels/{channel_id}/messages")
 def list_channel_messages(server_id: UUID, channel_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
     enforce_not_banned(user, db)
@@ -216,6 +226,7 @@ def list_channel_messages(server_id: UUID, channel_id: UUID, user: User = VERIFI
     return [{
         "id": str(m.id), "author_id": str(m.author_user_id), "content": m.content,
         "created_at": m.created_at.isoformat(),
+        "reply_to": reply_preview(m, db),
         "attachments": [{
             "id": str(a.id), "filename": a.filename, "url": f"/api/v1/files/{a.id}"
         } for a in db.scalars(select(Attachment).where(Attachment.message_id == m.id)).all()],
