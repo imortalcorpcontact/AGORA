@@ -24,7 +24,7 @@ type ChatMessage = { id: string; sender_id: string; content: string; created_at:
 type ChatAttachment = {id:string;filename:string;url:string};
 export function ChatAttachmentView({token,attachment,onError}:{token:string;attachment:ChatAttachment;onError:(message:string)=>void}) {
   const [imageUrl,setImageUrl]=useState("");
-  const isImage=/\\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(attachment.filename);
+  const isImage=/\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(attachment.filename);
   useEffect(()=>{
     if(!isImage)return;
     let active=true;let objectUrl="";
