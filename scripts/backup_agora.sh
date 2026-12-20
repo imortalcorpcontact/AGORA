@@ -36,7 +36,7 @@ cleanup() { rm -rf -- "$WORK"; }
 trap cleanup EXIT
 
 # Never enable shell tracing here: connection strings may contain credentials.
-pg_dump --no-owner --no-acl --format=custom --file="$WORK/agora.dump" "$AGORA_DATABASE_URL"
+PGDATABASE="$AGORA_DATABASE_URL" pg_dump --no-owner --no-acl --format=custom --file="$WORK/agora.dump"
 if [[ -n "${AGORA_UPLOAD_DIR:-}" ]]; then
   tar --create --gzip --file="$WORK/uploads.tar.gz" --directory="$(dirname "$AGORA_UPLOAD_DIR")" "$(basename "$AGORA_UPLOAD_DIR")"
 fi
