@@ -528,8 +528,14 @@ def download_file(file_id: UUID, user: User = VERIFIED, db: Session = DB):
     item = db.get(Attachment, file_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Fichier introuvable.")
-    if item.server_id and not can(item.server_id, user.id, "view_channels", db):
-        raise HTTPException(status_code=403, detail="Accès au fichier refusé.")
+    if item.server_id:
+        required_permission = "read_messages" if item.message_id else "view_channels"
+        if not can(item.server_id, user.id, required_permission, db):
+            raise HTTPException(status_code=403, detail="Accès au fichier refusé.")
+        if item.message_id:
+            message = db.get(Message, item.message_id)
+            if message is None or message.deleted_at is not None or message.server_id != item.server_id:
+                raise HTTPException(status_code=404, detail="Message ou fichier indisponible.")
     if item.direct_message_id:
         dm = db.get(DirectMessage, item.direct_message_id)
         conversation = db.get(DirectConversation, dm.conversation_id) if dm else None
