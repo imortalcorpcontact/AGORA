@@ -473,7 +473,9 @@ async def upload_file(file: UploadFile = File(...),  # noqa: B008
         raise HTTPException(status_code=403, detail="Permission d’envoi de fichiers manquante.")
     if message_id:
         message = db.get(Message, message_id)
-        if message is None or message.author_user_id != user.id or message.server_id != server_id or not can(server_id, user.id, "send_messages", db):
+        if (message is None or message.author_user_id != user.id or message.server_id != server_id
+                or not can(server_id, user.id, "view_channels", db)
+                or not can(server_id, user.id, "send_messages", db)):
             raise HTTPException(status_code=403, detail="Association au message refusée.")
     if direct_message_id:
         direct_message = db.get(DirectMessage, direct_message_id)
@@ -529,9 +531,10 @@ def download_file(file_id: UUID, user: User = VERIFIED, db: Session = DB):
     if item is None:
         raise HTTPException(status_code=404, detail="Fichier introuvable.")
     if item.server_id:
-        required_permission = "read_messages" if item.message_id else "view_channels"
-        if not can(item.server_id, user.id, required_permission, db):
+        if not can(item.server_id, user.id, "view_channels", db):
             raise HTTPException(status_code=403, detail="Accès au fichier refusé.")
+        if item.message_id and not can(item.server_id, user.id, "read_messages", db):
+            raise HTTPException(status_code=403, detail="Permission de lecture manquante.")
         if item.message_id:
             message = db.get(Message, item.message_id)
             if message is None or message.deleted_at is not None or message.server_id != item.server_id:
