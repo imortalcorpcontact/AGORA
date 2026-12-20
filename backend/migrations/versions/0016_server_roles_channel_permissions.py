@@ -1,3 +1,4 @@
+# ruff: noqa: I001
 """Add Discord-style server roles and channel overrides."""
 
 from alembic import op
