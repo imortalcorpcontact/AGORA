@@ -384,9 +384,17 @@ def submit_appeal(payload: AppealInput, user: User = CURRENT, db: Session = DB):
 @router.get("/staff-audit")
 def staff_audit(actor: User = CURRENT, db: Session = DB):
     _staff(actor, db)
-    rows = db.scalars(select(PlatformAuditEvent).order_by(PlatformAuditEvent.created_at.desc()).limit(300)).all()
-    return [{"id": str(x.id), "actor_user_id": str(x.actor_user_id), "target_user_id": str(x.target_user_id) if x.target_user_id else None,
-             "event_type": x.event_type, "reason": x.reason, "details": x.details, "created_at": x.created_at.isoformat()} for x in rows]
+    platform_rows = db.scalars(select(PlatformAuditEvent).order_by(PlatformAuditEvent.created_at.desc()).limit(300)).all()
+    moderation_rows = db.scalars(select(ModerationAuditLog).order_by(ModerationAuditLog.created_at.desc()).limit(300)).all()
+    actions = db.scalars(select(ModerationAction).order_by(ModerationAction.created_at.desc()).limit(300)).all()
+    result = [{"id": str(x.id), "actor_user_id": str(x.actor_user_id), "target_user_id": str(x.target_user_id) if x.target_user_id else None,
+               "event_type": x.event_type, "reason": x.reason, "details": x.details, "created_at": x.created_at.isoformat()} for x in platform_rows]
+    result += [{"id": str(x.id), "actor_user_id": str(x.actor_user_id), "target_user_id": None,
+                "event_type": x.event_type, "reason": "", "details": x.details, "created_at": x.created_at.isoformat()} for x in moderation_rows]
+    result += [{"id": str(x.id), "actor_user_id": str(x.moderator_user_id), "target_user_id": str(x.target_user_id) if x.target_user_id else None,
+                "event_type": "moderation_action:" + x.action_type, "reason": x.reason, "details": str(x.report_id),
+                "created_at": x.created_at.isoformat()} for x in actions]
+    return sorted(result, key=lambda x: x["created_at"], reverse=True)[:500]
 
 
 
@@ -449,6 +457,24 @@ def admin_statistics(actor: User = CURRENT, db: Session = DB):
             "direct_messages": db.scalar(select(func.count()).select_from(DirectMessage)) or 0,
             "reports_open": db.scalar(select(func.count()).select_from(Report).where(Report.status.in_({"received","reviewing"}))) or 0,
             "active_sanctions": db.scalar(select(func.count()).select_from(UserSanction).where(UserSanction.revoked_at.is_(None))) or 0}
+
+
+@admin_router.get("/maintenance")
+def get_maintenance(actor: User = CURRENT, db: Session = DB):
+    _staff(actor, db, founder=True)
+    setting = db.get(PlatformSetting, "maintenance")
+    return {"maintenance": bool(setting and setting.value == "true")}
+
+
+@admin_router.post("/purge-message-trash")
+def purge_message_trash(actor: User = CURRENT, db: Session = DB):
+    _staff(actor, db, founder=True)
+    expired = db.scalars(select(MessageTrash).where(MessageTrash.purge_at <= utc_now())).all()
+    count = len(expired)
+    for row in expired:
+        db.delete(row)
+    db.commit()
+    return {"purged": count}
 
 
 @admin_router.post("/maintenance")
