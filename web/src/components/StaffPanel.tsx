@@ -74,7 +74,7 @@ export function StaffPanel({token,roles,username}:Props) {
   const [safetyStats,setSafetyStats]=useState<SafetyStats|null>(null);
   const [maintenance,setMaintenance]=useState(false);
   const [sessionUserId,setSessionUserId]=useState("");
-  const [sessionRows,setSessionRows]=useState<SessionItem[]>([]);
+  const [sessionRows,setSessionRows]=useState<SessionItem[]>([]);\n  const [badgeTarget,setBadgeTarget]=useState("");\n  const [badgeKey,setBadgeKey]=useState("entraide");\n  const [badgeReason,setBadgeReason]=useState("");
   const [sanctionTarget,setSanctionTarget]=useState("");
   const [sanctionType,setSanctionType]=useState("temporary_ban");
   const [sanctionReason,setSanctionReason]=useState("");
@@ -181,6 +181,11 @@ export function StaffPanel({token,roles,username}:Props) {
     try{const r=await fetch(`${API}/api/v1/admin/sessions/${id}`,{method:"DELETE",headers:{Authorization:`Bearer ${token}`}});const d=await r.json();if(!r.ok)throw new Error(readableApiError(d.detail,"Déconnexion refusée."));await loadSessions();}catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
   }
 
+  async function awardBadge(){
+    if(!badgeTarget.trim()||!badgeReason.trim()){setError("Compte et motif du badge obligatoires.");return;}
+    setBusy("badge");setError("");
+    try{const r=await fetch(`${API}/api/v1/workspace/badges/${badgeTarget}/${encodeURIComponent(badgeKey)}?reason=${encodeURIComponent(badgeReason)}`,{method:"POST",headers:{Authorization:`Bearer ${token}`}});const d=await r.json();if(!r.ok)throw new Error(readableApiError(d.detail,"Attribution refusée."));setNotice("Badge attribué.");setBadgeReason("");}catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
+  }
   async function setMaintenanceMode(enabled:boolean){
     setBusy("maintenance");setError("");
     try{const r=await fetch(`${API}/api/v1/admin/maintenance?enabled=${enabled}`,{method:"POST",headers:{Authorization:`Bearer ${token}`}});const d=await r.json();if(!r.ok)throw new Error(readableApiError(d.detail,"Modification refusée."));setMaintenance(enabled);setNotice(enabled?"Mode maintenance activé.":"Mode maintenance désactivé.");}catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
@@ -276,6 +281,7 @@ export function StaffPanel({token,roles,username}:Props) {
         <label>Motif</label><textarea className="staff-search" value={ipBanReason} onChange={e=>setIpBanReason(e.target.value)} rows={2}/>
         <button className="danger-button" disabled={!!busy||!sanctionTarget.trim()||!ipAddress.trim()||ipBanReason.trim().length<8} onClick={()=>void createIPBan()}>Bloquer cette IP</button>
       </div>
+      <div className="staff-note"><strong>Attribuer un badge communautaire</strong><label>UUID du membre</label><input className="staff-search" value={badgeTarget} onChange={e=>setBadgeTarget(e.target.value)} placeholder="UUID du compte"/><label>Badge</label><select value={badgeKey} onChange={e=>setBadgeKey(e.target.value)}><option value="entraide">Entraide</option><option value="contribution">Contribution</option><option value="revision">Révisions</option><option value="bienveillance">Bienveillance</option><option value="evenement">Événement</option></select><label>Motif</label><input className="staff-search" value={badgeReason} onChange={e=>setBadgeReason(e.target.value)} placeholder="Pourquoi ce badge ?"/><button disabled={!!busy||!badgeTarget.trim()||!badgeReason.trim()} onClick={()=>void awardBadge()}>Attribuer le badge</button></div>
       <h3>Sanctions actives et historiques</h3>{safetySanctions.map(x=><article className="staff-user" key={x.id}><div><strong>{x.type} · @{x.target_user_id.slice(0,8)}</strong><p>{x.reason}</p><span>{x.revoked?"Levée":x.expires_at?"Expire le "+new Date(x.expires_at).toLocaleString("fr-FR"):"Sans expiration"}</span></div>{!x.revoked&&<button disabled={!!busy} onClick={()=>void revokeSanction(x.id)}>Lever</button>}</article>)}
       <h3>Comptes supprimés</h3>{deletedAccounts.map(x=><article className="staff-user" key={x.id}><div><strong>{x.username} · @{x.handle}</strong><p>{x.email}</p><span>{x.reason} · {new Date(x.deleted_at).toLocaleString("fr-FR")}</span></div></article>)}
       <h3>Corbeille de modération (rétention 30 jours)</h3>{trashItems.map(x=><article className="staff-user" key={x.id}><div><strong>{x.content.slice(0,100)}</strong><p>{x.reason}</p><span>Expire le {new Date(x.purge_at).toLocaleString("fr-FR")}</span></div><button disabled={!!busy} onClick={()=>void restoreTrash(x.id)}>Restaurer</button></article>)}
