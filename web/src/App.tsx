@@ -8,6 +8,7 @@ import { ProfileFriends, ServerFeatures, RealtimeNotifications, AccountSecurity,
 import { FeatureCenter, ServerBoostControls } from "./components/FeatureCenter";
 import { VoiceRoomControl } from "./components/VoiceRoomControl";
 import { WorkspaceHub } from "./components/WorkspaceHub";
+import { AppealCenter } from "./components/AppealCenter";
 
 const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 type User = { id: string; email: string; username: string; handle: string; account_type: string; verification_status: string; platform_roles: string[] };
@@ -141,10 +142,10 @@ export default function App() {
   const [directorySubcategory, setDirectorySubcategory] = useState("");
   const [directoryServers, setDirectoryServers] = useState<Server[]>([]);
   const [reportMessage, setReportMessage] = useState<string | null>(null);
-  const [page, setPageState] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification" | "profile" | "friends" | "messages" | "settings" | "features" | "staff" | "school">("directory");
+  const [page, setPageState] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification" | "profile" | "friends" | "messages" | "settings" | "features" | "staff" | "school" | "appeal">("directory");
   const setPage = (next: typeof page) => {
     setPageState(next);
-    const paths: Record<typeof page, string> = { directory: "/directory", servers: selectedServer ? `/servers/${selectedServer}` : "/servers", moderation: "/moderation", suggestions: "/suggestions", support: "/support", verification: "/verification", profile: "/profile", friends: "/friends", messages: "/messages", settings: "/settings", features: "/features", staff: "/staff", school: "/school" };
+    const paths: Record<typeof page, string> = { directory: "/directory", servers: selectedServer ? `/servers/${selectedServer}` : "/servers", moderation: "/moderation", suggestions: "/suggestions", support: "/support", verification: "/verification", profile: "/profile", friends: "/friends", messages: "/messages", settings: "/settings", features: "/features", staff: "/staff", school: "/school", appeal: "/appeal" };
     if (window.location.pathname !== paths[next]) window.history.pushState({ agora: true }, "", paths[next]);
   };
   const [, setRouteRevision] = useState(0);
@@ -193,7 +194,7 @@ export default function App() {
         setSelectedServer("");
         setSelectedChannel("");
         setPageState("servers");
-      } else if (["directory", "search", "moderation", "suggestions", "support", "verification", "profile", "friends", "messages", "settings", "features", "staff", "school"].includes(route)) {
+      } else if (["directory", "search", "moderation", "suggestions", "support", "verification", "profile", "friends", "messages", "settings", "features", "staff", "school", "appeal"].includes(route)) {
         setPageState(route === "search" ? "directory" : route as typeof page);
         if (route === "search") setDirectoryQuery(new URLSearchParams(window.location.search).get("q") ?? "");
       } else {
@@ -206,7 +207,7 @@ export default function App() {
   useEffect(() => {
     const restoreRoute = () => {
       const parts = window.location.pathname.split("/").filter(Boolean);
-      const known = ["directory","servers","moderation","suggestions","support","verification","profile","friends","messages","settings","features","staff","school"];
+      const known = ["directory","servers","moderation","suggestions","support","verification","profile","friends","messages","settings","features","staff","school","appeal"];
       const route = parts[0] ?? "directory";
       if (route === "search") {
         setPageState("directory");
@@ -733,6 +734,7 @@ export default function App() {
       </>}
       {page === "features" && <FeatureCenter token={token} roles={user.platform_roles}/> }
       {page === "school" && <WorkspaceHub token={token}/> }
+      {page === "appeal" && <AppealCenter token={token}/> }
       {page === "staff" && user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <StaffPanel token={token} roles={user.platform_roles} username={user.username}/>}
       {page === "moderation" && user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <ModerationQueue token={token}/>}
       {page === "profile" && <ProfileFriends token={token} user={user} mode="profile"/>}
