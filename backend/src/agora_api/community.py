@@ -145,9 +145,11 @@ def list_server_channels(server_id: UUID, user: User = VERIFIED_USER_DEPENDENCY,
     return [
         {"id": str(item.id), "name": item.name, "type": "text"}
         for item in text_channels
+        if can(server_id, user.id, "view_channels", db, item.id, "text")
     ] + [
         {"id": str(item.id), "name": item.name, "type": "voice"}
         for item in voice_channels
+        if can(server_id, user.id, "view_channels", db, item.id, "voice")
     ]
 
 
@@ -185,7 +187,7 @@ def list_channel_messages(server_id: UUID, channel_id: UUID, user: User = VERIFI
     channel = db.get(ServerChannel, channel_id)
     if channel is None or channel.server_id != server_id:
         raise HTTPException(status_code=404, detail="Salon introuvable.")
-    if not can(server_id, user.id, "view_channels", db) or not can(server_id, user.id, "read_messages", db):
+    if not can(server_id, user.id, "view_channels", db, channel_id, "text") or not can(server_id, user.id, "read_messages", db, channel_id, "text"):
         raise HTTPException(status_code=403, detail="Permission de lecture des salons manquante.")
     channel_message_filter = Message.channel_id == channel_id
     if channel.name == "general":
@@ -213,7 +215,7 @@ def send_channel_message(server_id: UUID, channel_id: UUID, payload: MessageInpu
     channel = db.get(ServerChannel, channel_id)
     if channel is None or channel.server_id != server_id:
         raise HTTPException(status_code=404, detail="Salon introuvable.")
-    if not can(server_id, user.id, "view_channels", db) or not can(server_id, user.id, "send_messages", db):
+    if not can(server_id, user.id, "view_channels", db, channel_id, "text") or not can(server_id, user.id, "send_messages", db, channel_id, "text"):
         raise HTTPException(status_code=403, detail="Permission d’envoi dans les salons manquante.")
     blocked = db.scalars(select(ServerWordFilter.normalized_word).where(ServerWordFilter.server_id == server_id)).all()
     normalized_content = payload.content.casefold()
