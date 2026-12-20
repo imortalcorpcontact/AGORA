@@ -209,6 +209,7 @@ export function RealtimeNotifications({token}:{token:string}){
   const openRef=useRef(false);
   const [unread,setUnread]=useState(0);
   const [permission,setPermission]=useState<NotificationPermission>(()=>"Notification" in window?Notification.permission:"denied");
+  const [quietMode,setQuietMode]=useState(()=>localStorage.getItem("agora-notifications-quiet")==="true");
   useEffect(()=>{
     let socket:WebSocket|undefined;let active=true;
     async function start(){
@@ -223,13 +224,13 @@ export function RealtimeNotifications({token}:{token:string}){
             if(!Array.isArray(data.items)||!data.items.length)return;
             setItems(old=>[...data.items,...old.filter(item=>!data.items.some(next=>next.id===item.id))].slice(0,20));
             setUnread(old=>openRef.current?old:Math.min(old+data.items.length,99));
-            if("Notification" in window && Notification.permission==="granted")data.items.forEach(n=>new Notification(n.title,{body:n.body}));
+            if(!quietMode && "Notification" in window && Notification.permission==="granted")data.items.forEach(n=>new Notification(n.title,{body:n.body}));
           }catch{/* Ignore malformed realtime payloads. */}
         };
       }catch{/* Notifications remain available from the inbox endpoint. */}
     }
     void start();return()=>{active=false;socket?.close();};
-  },[token]);
+  },[token,quietMode]);
   async function enableNotifications(){
     if(!("Notification" in window))return;
     const result=await Notification.requestPermission();
@@ -245,7 +246,7 @@ export function RealtimeNotifications({token}:{token:string}){
       <div className="notification-list">
         {items.length===0?<div className="notification-empty"><span className="notification-empty-icon">♧</span><strong>Tout est calme ici</strong><p>Les nouvelles notifications apparaîtront ici.</p></div>:items.map(n=><article className="notification-item" key={n.id}><span className="notification-dot"/><div><strong>{n.title}</strong><p>{n.body}</p><time>{Number.isNaN(Date.parse(n.created_at))?"À l’instant":new Date(n.created_at).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}</time></div></article>)}
       </div>
-      <footer className="notification-popover-foot"><span>{permission==="granted"?"Alertes du navigateur activées":permission==="denied"?"Alertes du navigateur bloquées":"Ne rien manquer"}</span>{permission!=="granted"&&permission!=="denied"&&<button type="button" onClick={()=>void enableNotifications()}>Activer les alertes</button>}</footer>
+      <footer className="notification-popover-foot"><span>{permission==="granted"?"Alertes du navigateur activées":permission==="denied"?"Alertes du navigateur bloquées":"Ne rien manquer"}</span>{permission!=="granted"&&permission!=="denied"&&<button type="button" onClick={()=>void enableNotifications()}>Activer les alertes</button>}<label className="notification-quiet-toggle"><input type="checkbox" checked={quietMode} onChange={event=>{const next=event.target.checked;setQuietMode(next);localStorage.setItem("agora-notifications-quiet",String(next));}}/>Mode silencieux</label></footer>
     </section>}
   </div>;
 }
