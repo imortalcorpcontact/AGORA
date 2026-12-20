@@ -14,6 +14,37 @@ type Message = { id: string; author_id: string; content: string; created_at: str
 type Channel = { id:string; name:string; type:"text"|"voice" };
 type Category = { slug: string; name: string; subcategories: string[] };
 
+async function prepareSchoolCardUpload(file: File): Promise<File> {
+  const maxBytes = 4.5 * 1024 * 1024;
+  if (file.size <= maxBytes) return file;
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = objectUrl;
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("Impossible de lire cette image. Choisis une photo JPEG, PNG ou WebP."));
+    });
+    const scale = Math.min(1, 2000 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Compression indisponible sur cet appareil.");
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.82, 0.72, 0.62, 0.52, 0.42]) {
+      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
+      if (blob && blob.size <= maxBytes) {
+        const name = file.name.replace(/\\.[^.]+$/, "") + ".jpg";
+        return new File([blob], name, { type: "image/jpeg", lastModified: Date.now() });
+      }
+    }
+    throw new Error("La photo reste trop volumineuse après compression. Essaie une photo moins grande.");
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 async function downloadProtectedFile(token:string,url:string,filename:string) {
   const response=await fetch(`${API}${url}`,{headers:{Authorization:`Bearer ${token}`}});
   if(!response.ok) throw new Error("Téléchargement refusé.");
@@ -248,9 +279,7 @@ export default function App() {
         if (!schoolCardFile) {
           throw new Error("Ajoute une photo de ta carte scolaire pour continuer.");
         }
-        if (schoolCardFile.size > 5 * 1024 * 1024) {
-          throw new Error("La photo doit peser 5 Mo maximum.");
-        }
+        const uploadFile = await prepareSchoolCardUpload(schoolCardFile);
 
         await request("/auth/register", undefined, {
           method: "POST",
@@ -276,7 +305,7 @@ export default function App() {
         setToken(loginResult.access_token);
 
         const formData = new FormData();
-        formData.append("file", schoolCardFile);
+        formData.append("file", uploadFile);
         await request("/auth/school-card", loginResult.access_token, {
           method: "POST",
           body: formData,
@@ -484,16 +513,12 @@ export default function App() {
       setError("Sélectionne une photo de ta carte scolaire.");
       return;
     }
-    if (schoolCardFile.size > 5 * 1024 * 1024) {
-      setError("La photo doit peser 5 Mo maximum.");
-      return;
-    }
-
     setError("");
     setNotice("");
-    const formData = new FormData();
-    formData.append("file", schoolCardFile);
     try {
+      const uploadFile = await prepareSchoolCardUpload(schoolCardFile);
+      const formData = new FormData();
+      formData.append("file", uploadFile);
       await request("/auth/school-card", token, {
         method: "POST",
         body: formData,
