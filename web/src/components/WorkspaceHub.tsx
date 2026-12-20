@@ -58,13 +58,13 @@ export function WorkspaceHub({ token }: Props) {
       <div className="workspace-list">
         {rows.length===0?<div className="workspace-empty">Aucun élément pour le moment.</div>:rows.map((row)=><article className="workspace-item" key={row.id}>
           <strong>{String(row.title??row.name??row.subject??row.badge_key??"Élément")}</strong>
-          {row.description&&<p>{String(row.description)}</p>}
-          {row.starts_at&&<p>{new Date(String(row.starts_at)).toLocaleString("fr-FR")}</p>}
-          {row.subject&&<span>{String(row.subject)} {row.grade?"· "+String(row.grade):""}</span>}
-          {row.resource_url&&<p><a href={String(row.resource_url)} target="_blank" rel="noreferrer">Ouvrir la ressource ↗</a></p>}
-          {row.location&&<p>{String(row.location)}</p>}
-          {row.questions&&<details><summary>Voir les questions ({Array.isArray(row.questions)?row.questions.length:0})</summary><pre>{JSON.stringify(row.questions,null,2)}</pre></details>}
-          {row.badge_key&&<span className="workspace-badge">✦ {String(row.badge_key)}</span>}
+          {typeof row.description === "string" && row.description &&<p>{String(row.description)}</p>}
+          {typeof row.starts_at === "string" && row.starts_at &&<p>{new Date(String(row.starts_at)).toLocaleString("fr-FR")}</p>}
+          {typeof row.subject === "string" && row.subject &&<span>{String(row.subject)} {row.grade?"· "+String(row.grade):""}</span>}
+          {typeof row.resource_url === "string" && row.resource_url &&<p><a href={String(row.resource_url)} target="_blank" rel="noreferrer">Ouvrir la ressource ↗</a></p>}
+          {typeof row.location === "string" && row.location &&<p>{String(row.location)}</p>}
+          {typeof row.questions === "string" && row.questions &&<details><summary>Voir les questions ({Array.isArray(row.questions)?row.questions.length:0})</summary><pre>{JSON.stringify(row.questions,null,2)}</pre></details>}
+          {typeof row.badge_key === "string" && row.badge_key &&<span className="workspace-badge">✦ {String(row.badge_key)}</span>}
         </article>)}
       </div>
       <aside className="workspace-form">
