@@ -105,22 +105,10 @@ def require_verified(user: User = CURRENT_USER_DEPENDENCY, db: Session = DB) -> 
         UserSanction.revoked_at.is_(None), UserSanction.expires_at.is_not(None),
         UserSanction.expires_at <= now,
     )).all()
-    for expired in expired_bans:
-        snapshots = db.scalars(select(MembershipSnapshot).where(MembershipSnapshot.sanction_id == expired.id)).all()
-        for snapshot in snapshots:
-            if db.get(Server, snapshot.server_id) is not None and db.get(ServerMember, (snapshot.server_id, user.id)) is None:
-                db.add(ServerMember(server_id=snapshot.server_id, user_id=user.id, role=snapshot.role, joined_at=snapshot.joined_at))
-            db.delete(snapshot)
-        group_snapshots = db.scalars(select(StudyGroupMembershipSnapshot).where(
-            StudyGroupMembershipSnapshot.sanction_id == expired.id
-        )).all()
-        for snapshot in group_snapshots:
-            if db.get(StudyGroup, snapshot.group_id) is not None and db.scalar(select(StudyGroupMember.id).where(
-                StudyGroupMember.group_id == snapshot.group_id, StudyGroupMember.user_id == user.id
-            )) is None:
-                db.add(StudyGroupMember(group_id=snapshot.group_id, user_id=user.id, created_at=snapshot.created_at))
-            db.delete(snapshot)
     if expired_bans:
+        from agora_api.workspace import restore_memberships
+        for expired in expired_bans:
+            restore_memberships(user.id, expired, db)
         db.commit()
     maintenance = db.get(PlatformSetting, "maintenance")
     if maintenance is not None and maintenance.value == "true":
