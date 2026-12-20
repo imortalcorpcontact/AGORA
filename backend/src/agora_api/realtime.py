@@ -4,6 +4,7 @@ import asyncio
 import secrets
 import time
 from collections import defaultdict
+from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
@@ -46,7 +47,7 @@ async def notification_socket(websocket: WebSocket, ticket: str):
         await websocket.close(code=4401)
         return
     await websocket.accept()
-    last_seen: tuple[object, UUID] | None = None
+    last_seen: tuple[datetime, UUID] | None = None
     try:
         while True:
             with get_session_factory()() as db:
