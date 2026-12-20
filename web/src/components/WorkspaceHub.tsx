@@ -93,8 +93,10 @@ export function WorkspaceHub({ token }: Props) {
           {typeof row.subject === "string" && row.subject &&<span>{String(row.subject)} {row.grade?"· "+String(row.grade):""}</span>}
           {typeof row.resource_url === "string" && row.resource_url &&<p><a href={String(row.resource_url)} target="_blank" rel="noreferrer">Ouvrir la ressource ↗</a></p>}
           {typeof row.location === "string" && row.location &&<p>{String(row.location)}</p>}
-          {Array.isArray(row.questions)&&<details><summary>Voir les questions ({Array.isArray(row.questions)?row.questions.length:0})</summary><pre>{JSON.stringify(row.questions,null,2)}</pre></details>}
+          {tab==="quizzes"&&Array.isArray(row.questions)&&<QuizRunner quizId={row.id} questions={row.questions as QuizQuestion[]} token={token}/>}
           {typeof row.badge_key === "string" && row.badge_key &&<span className="workspace-badge">✦ {String(row.badge_key)}</span>}
+          {tab==="groups"&&<button type="button" onClick={()=>void joinGroup(row.id)}>Rejoindre le groupe</button>}
+          {tab==="events"&&<button type="button" onClick={()=>void rsvpEvent(row.id)}>Participer</button>}
         </article>)}
       </div>
       <aside className="workspace-form">
