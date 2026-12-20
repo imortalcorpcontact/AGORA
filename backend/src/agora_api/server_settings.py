@@ -36,7 +36,11 @@ PERMISSIONS = {
 def require_owner(server_id: UUID, user: User, db: Session, permission: str = "manage_roles") -> None:
     if db.get(Server, server_id) is None:
         raise HTTPException(status_code=404, detail="Serveur introuvable.")
-    if not can(server_id, user.id, permission, db):
+    if permission == "manage_roles":
+        membership = db.get(ServerMember, (server_id, user.id))
+        if membership is None or membership.role != "owner":
+            raise HTTPException(status_code=403, detail="Seul le propriétaire peut modifier la hiérarchie des rôles.")
+    elif not can(server_id, user.id, permission, db):
         raise HTTPException(status_code=403, detail="Permission insuffisante.")
 
 
