@@ -12,6 +12,7 @@ from sqlalchemy import select
 from agora_api.auth import require_verified
 from agora_api.database import get_db, get_session_factory
 from agora_api.models import AppNotification, ServerMember, User, VoiceRoom
+from agora_api.social import can
 
 router = APIRouter(tags=["realtime"])
 DB = Depends(get_db)
@@ -78,7 +79,7 @@ async def voice_signaling_socket(websocket: WebSocket, room_id: str, ticket: str
     with get_session_factory()() as db:
         room = db.get(VoiceRoom, room_uuid)
         membership = db.get(ServerMember, (room.server_id, user_id)) if room else None
-        if room is None or membership is None:
+        if room is None or membership is None or not can(room.server_id, user_id, "join_voice", db):
             await websocket.close(code=4403)
             return
     await websocket.accept()
