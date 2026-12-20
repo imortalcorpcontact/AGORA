@@ -4,7 +4,7 @@ import { StaffPanel } from "./components/StaffPanel";
 import { ReportMessageDialog } from "./components/ReportMessageDialog";
 import { SupportInbox } from "./components/SupportInbox";
 import { VerificationQueue } from "./components/VerificationQueue";
-import { ProfileFriends, ServerFeatures, RealtimeNotifications, AccountSecurity } from "./components/CommunityFeatures";
+import { ProfileFriends, ServerFeatures, RealtimeNotifications, AccountSecurity, ChatAttachmentView } from "./components/CommunityFeatures";
 import { FeatureCenter, ServerBoostControls } from "./components/FeatureCenter";
 
 const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
@@ -612,7 +612,7 @@ export default function App() {
               <div className="message-list">{messages.map((message) => <article key={message.id}>
                 <div><strong>{message.author_id === user.id ? "Toi" : message.author_id.slice(0, 8)}</strong><small>{new Date(message.created_at).toLocaleString("fr-FR")}</small></div>
                 <p>{message.content}</p>
-                {message.attachments?.map(a=><button key={a.id} className="attachment-link" onClick={()=>void downloadProtectedFile(token,a.url,a.filename).catch(cause=>setError(cause instanceof Error?cause.message:"Téléchargement impossible."))}>{a.filename}</button>)}
+                {message.attachments?.map(a=><ChatAttachmentView key={a.id} token={token} attachment={a} onError={setError}/>) }
                 {message.author_id !== user.id && <button className="report-link" onClick={() => setReportMessage(message.id)}>Signaler</button>}
               </article>)}</div>
               <form className="message-composer" onSubmit={sendMessage}><input value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder="Écrire un message…" maxLength={10000} /><input type="file" onChange={e=>setMessageFile(e.target.files?.[0]??null)}/><button type="submit">Envoyer</button></form>
