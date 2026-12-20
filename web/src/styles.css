@@ -740,3 +740,37 @@ body{background:var(--agora-bg)!important;color:var(--agora-text);background-ima
 .server-tools-details .agora-server-settings{margin:0;padding:12px;border:0;border-radius:0}
 .server-tools-details .server-settings-heading,.server-tools-details .server-quick-actions{display:none}
 @media(max-width:700px){.server-tools-details[open]{max-height:28vh}}
+
+
+/* Compact message composer: keep the chat input visually lightweight */
+.message-composer{
+  min-height:44px!important;
+  height:44px!important;
+  padding:5px 9px!important;
+  margin:0 17px 12px!important;
+  gap:8px!important;
+}
+.message-composer input:not([type="file"]){
+  height:30px!important;
+  min-height:30px!important;
+  padding:0 3px!important;
+  line-height:30px!important;
+  font-size:13px!important;
+}
+.message-composer .composer-add,
+.message-composer>button[type="submit"]{
+  width:30px!important;
+  height:30px!important;
+  min-height:30px!important;
+  flex:0 0 30px!important;
+  padding:0!important;
+}
+@media(max-width:700px){
+  .message-composer{
+    min-height:42px!important;
+    height:42px!important;
+    margin:0 7px 8px!important;
+    padding:4px 7px!important;
+  }
+  .message-composer input:not([type="file"]){height:30px!important;min-height:30px!important;line-height:30px!important}
+}
