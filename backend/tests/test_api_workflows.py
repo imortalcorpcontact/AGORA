@@ -2,6 +2,7 @@
 import base64
 from collections.abc import Generator
 from datetime import UTC, datetime
+from uuid import UUID
 
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
@@ -13,7 +14,7 @@ from sqlalchemy.pool import StaticPool
 from agora_api import account_security
 from agora_api.database import get_db
 from agora_api.main import app
-from agora_api.models import Base, PlatformRole, User
+from agora_api.models import Base, PlatformRole, Server, ServerMember, User
 from agora_api.settings import settings
 
 
@@ -117,9 +118,16 @@ def test_pending_user_can_only_use_support(test_client) -> None:
         pending_user = db.scalar(select(User).where(User.email == "pending@example.test"))
         assert staff is not None and pending_user is not None
         db.add(PlatformRole(user_id=staff.id, role="moderator"))
+        staff.verification_status = "pending"
         db.commit()
         pending_id = str(pending_user.id)
     staff_headers = {"Authorization": f"Bearer {staff_token}"}
+    assert client.get("/api/v1/support/conversations", headers=staff_headers).status_code == 403
+    with factory() as db:
+        staff = db.scalar(select(User).where(User.email == "supportstaff@example.test"))
+        assert staff is not None
+        staff.verification_status = "verified"
+        db.commit()
     inbox = client.get("/api/v1/support/conversations", headers=staff_headers)
     assert inbox.status_code == 200
     reply = client.post("/api/v1/support/messages", headers=staff_headers, json={
@@ -532,13 +540,21 @@ def test_class_enrollment_and_admin_appointed_delegate(test_client) -> None:
     })
     assert created.status_code == 201
     classroom_id = created.json()["id"]
+    server_id = UUID(created.json()["server_id"])
     enrolled = client.post("/api/v1/features/classes/me", headers={"Authorization": f"Bearer {student_token}"}, json={"classroom_id": classroom_id})
     assert enrolled.status_code == 201
 
     with factory() as db:
         student = db.scalar(select(User).where(User.email == "delegate@example.test"))
-        assert student is not None
+        admin = db.scalar(select(User).where(User.email == "classadmin@example.test"))
+        assert student is not None and admin is not None
         student_id = str(student.id)
+        server = db.get(Server, server_id)
+        student_membership = db.get(ServerMember, (server_id, student.id))
+        admin_membership = db.get(ServerMember, (server_id, admin.id))
+        assert server is not None and server.owner_user_id == admin.id
+        assert student_membership is not None and student_membership.role == "member"
+        assert admin_membership is not None and admin_membership.role == "owner"
 
     appointed = client.post(f"/api/v1/features/admin/classes/{classroom_id}/delegates",
         headers={"Authorization": f"Bearer {admin_token}"}, json={"user_id": student_id})
