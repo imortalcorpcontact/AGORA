@@ -669,6 +669,7 @@ export default function App() {
       <button aria-label="Paramètres" title="Paramètres" className={page === "settings" ? "active" : ""} onClick={() => setPage("settings")}><span className="nav-icon">⚙</span><span className="nav-label">Paramètres</span></button>
       <button aria-label="Classes et plus" title="Classes & Plus" className={page === "features" ? "active" : ""} onClick={() => setPage("features")}><span className="nav-icon">▧</span><span className="nav-label">Classes & Plus</span></button>
       <button aria-label="Espace scolaire" title="École & communauté" className={page === "school" ? "active" : ""} onClick={() => setPage("school")}><span className="nav-icon">▤</span><span className="nav-label">École & communauté</span></button>
+      <button aria-label="Mes recours" title="Mes recours" className={page === "appeal" ? "active" : ""} onClick={() => setPage("appeal")}><span className="nav-icon">⚖</span><span className="nav-label">Mes recours</span></button>
       {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <>
         <button aria-label="Centre du personnel" title="Centre du personnel" className={page === "staff" ? "active" : ""} onClick={() => setPage("staff")}><span className="nav-icon">♙</span><span className="nav-label">Personnel</span></button>
         <button aria-label="Modération" title="Modération" className={page === "moderation" ? "active" : ""} onClick={() => setPage("moderation")}><span className="nav-icon">⚑</span><span className="nav-label">Modération</span></button>
