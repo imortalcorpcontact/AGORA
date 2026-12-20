@@ -729,3 +729,14 @@ body{background:var(--agora-bg)!important;color:var(--agora-text);background-ima
   .server-tools-details{max-height:24vh}
 }
 @media(prefers-reduced-motion:reduce){.message-hover-actions{transition:none}}
+
+
+.server-tools-details{flex:0 0 auto;max-height:none;overflow:auto;border-top:1px solid var(--agora-border);background:var(--agora-bg)}
+.server-tools-details>summary{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;gap:8px;min-height:34px;padding:7px 14px;background:var(--agora-surface);color:var(--agora-muted);font-size:10px;font-weight:650;letter-spacing:.04em;cursor:pointer;list-style:none}
+.server-tools-details>summary::-webkit-details-marker{display:none}
+.server-tools-details>summary:before{content:"▸";font-size:12px}
+.server-tools-details[open]>summary:before{content:"▾"}
+.server-tools-details[open]{max-height:36vh}
+.server-tools-details .agora-server-settings{margin:0;padding:12px;border:0;border-radius:0}
+.server-tools-details .server-settings-heading,.server-tools-details .server-quick-actions{display:none}
+@media(max-width:700px){.server-tools-details[open]{max-height:28vh}}
