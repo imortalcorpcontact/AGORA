@@ -60,7 +60,18 @@ async function request<T>(path: string, token?: string, init?: RequestInit): Pro
 }
 
 export default function App() {
-  const [token, setToken] = useState(() => sessionStorage.getItem("agora-token") ?? "");
+  const [token, setToken] = useState(() => {
+    const saved = localStorage.getItem("agora-token");
+    if (saved) return saved;
+    // Migrate an existing session from older AGORA versions.
+    const legacy = sessionStorage.getItem("agora-token");
+    if (legacy) {
+      localStorage.setItem("agora-token", legacy);
+      localStorage.removeItem("agora-token");
+        sessionStorage.removeItem("agora-token");
+    }
+    return legacy ?? "";
+  });
   const [theme, setTheme] = useState<"dark" | "light">(() => (localStorage.getItem("agora-theme") as "dark" | "light") || "dark");
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem("agora-theme", theme); }, [theme]);
   const [user, setUser] = useState<User | null>(null);
@@ -212,6 +223,7 @@ export default function App() {
           .catch((cause:unknown)=>setError(cause instanceof Error?cause.message:"Invitation invalide."));
       } else {
         void loadWorkspace(token).catch((cause: unknown) => {
+        localStorage.removeItem("agora-token");
         sessionStorage.removeItem("agora-token");
         setToken("");
         setError(cause instanceof Error ? cause.message : "Session invalide.");
@@ -294,7 +306,7 @@ export default function App() {
           throw new Error("Compte créé. Connecte-toi pour envoyer ta carte scolaire.");
         }
 
-        sessionStorage.setItem("agora-token", loginResult.access_token);
+        localStorage.setItem("agora-token", loginResult.access_token);
         setToken(loginResult.access_token);
 
         const formData = new FormData();
@@ -312,7 +324,7 @@ export default function App() {
         const result = await request<{ access_token: string }>("/auth/2fa/login", undefined, {
           method: "POST", body: JSON.stringify({ challenge_token: challengeToken, code: twoFactorCode }),
         });
-        sessionStorage.setItem("agora-token", result.access_token);
+        localStorage.setItem("agora-token", result.access_token);
         setToken(result.access_token);
         setChallengeToken("");
         return;
@@ -322,7 +334,7 @@ export default function App() {
       });
       if (result.requires_2fa && result.challenge_token) { setChallengeToken(result.challenge_token); setNotice("Saisis le code de ton application d'authentification."); return; }
       if (!result.access_token) throw new Error("Réponse de connexion invalide.");
-      sessionStorage.setItem("agora-token", result.access_token);
+      localStorage.setItem("agora-token", result.access_token);
       setToken(result.access_token);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Connexion impossible.");
@@ -331,7 +343,8 @@ export default function App() {
 
   async function logout() {
     try { await request("/auth/logout", token, { method: "POST" }); } catch { /* local logout still clears the session */ }
-    sessionStorage.removeItem("agora-token");
+    localStorage.removeItem("agora-token");
+        sessionStorage.removeItem("agora-token");
     sessionStorage.removeItem("agora-last-server");
     setToken("");
     setUser(null);
