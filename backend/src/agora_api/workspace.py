@@ -42,7 +42,6 @@ from agora_api.models import (
     StudyGroup,
     StudyGroupMember,
     StudyQuiz,
-    StudyResource,
     TimetableEntry,
     User,
     UserBadge,
@@ -294,6 +293,7 @@ def archive_deleted_account(user_id: UUID, payload: DeleteAccountInput, actor: U
     evidence = db.scalar(select(SchoolCardEvidence).where(SchoolCardEvidence.user_id == target.id))
     if evidence is not None:
         from agora_api.settings import settings
+from agora_api.features import StudyResource
         (settings.school_card_dir.resolve() / evidence.storage_key).unlink(missing_ok=True)
         db.delete(evidence)
     db.add(record)
@@ -702,7 +702,7 @@ def add_resource(payload: ResourceInput, user: User = VERIFIED, db: Session = DB
         raise HTTPException(status_code=403, detail="Accès refusé.")
     if not payload.resource_url.startswith(("https://", "http://")):
         raise HTTPException(status_code=422, detail="L'adresse de la ressource doit être une URL HTTP(S).")
-    row = StudyResource(creator_id=user.id, **payload.model_dump()); db.add(row); db.commit()
+    row = StudyResource(author_user_id=user.id, **payload.model_dump()); db.add(row); db.commit()
     return {"id": str(row.id)}
 
 
