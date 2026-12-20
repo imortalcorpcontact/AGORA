@@ -35,20 +35,28 @@ export function WorkspaceHub({ token }: Props) {
   const [weekday,setWeekday]=useState("0");
   const [location,setLocation]=useState("");
   const [capacity,setCapacity]=useState("30");
+  const [classroomId,setClassroomId]=useState("");
   const [quizJson,setQuizJson]=useState('[{"question":"Quelle est la capitale de la France ?","options":["Paris","Lyon","Marseille"],"answer":"Paris"}]');
   const headers = { Authorization: "Bearer " + token, "Content-Type":"application/json" };
+
+  useEffect(()=>{
+    let active=true;
+    fetch(API+"/api/v1/features/classes/me",{headers:{Authorization:"Bearer "+token}}).then(r=>r.ok?r.json():null).then(d=>{if(active&&d?.classroom?.id)setClassroomId(d.classroom.id);}).catch(()=>{});
+    return()=>{active=false;};
+  },[token]);
 
   async function load(next=tab) {
     setError("");
     try {
       const paths:Record<string,string>={calendar:"calendar",timetable:"timetable",resources:"resources",quizzes:"quizzes",groups:"groups",events:"events",badges:"badges/me"};
-      const response=await fetch(API + "/api/v1/workspace/" + paths[next],{headers});
+      const scoped=["calendar","resources","quizzes"].includes(next)&&classroomId?"?classroom_id="+classroomId:"";
+      const response=await fetch(API + "/api/v1/workspace/" + paths[next]+scoped,{headers});
       const data=await response.json();
       if(!response.ok) throw new Error(typeof data.detail==="string"?data.detail:"Chargement impossible.");
       setRows(Array.isArray(data)?data:[]);
     } catch(e) { setError(e instanceof Error?e.message:"Erreur réseau."); }
   }
-  useEffect(()=>{void load();},[tab,token]);
+  useEffect(()=>{void load();},[tab,token,classroomId]);
 
   async function create(path:string,payload:unknown) {
     setBusy(true);setError("");setNotice("");
@@ -95,7 +103,7 @@ export function WorkspaceHub({ token }: Props) {
           <label>Titre<input value={title} onChange={e=>setTitle(e.target.value)} placeholder="Contrôle de maths"/></label>
           <label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)}/></label>
           <label>Date et heure<input type="datetime-local" value={date} onChange={e=>setDate(e.target.value)}/></label>
-          <button disabled={busy||!title.trim()||!date} onClick={()=>void create("calendar",{title,description,starts_at:new Date(date).toISOString(),kind:"event"})}>Ajouter</button>
+          <button disabled={busy||!title.trim()||!date} onClick={()=>void create("calendar",{title,description,starts_at:new Date(date).toISOString(),kind:"event",classroom_id:classroomId||null})}>Ajouter</button>
         </>}
         {tab==="timetable"&&<>
           <label>Matière<input value={subject} onChange={e=>setSubject(e.target.value)}/></label>
@@ -111,7 +119,7 @@ export function WorkspaceHub({ token }: Props) {
           <label>Niveau<input value={grade} onChange={e=>setGrade(e.target.value)}/></label>
           <label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)}/></label>
           <label>URL<input value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://…"/></label>
-          <button disabled={busy||!title.trim()||!subject.trim()||!url.startsWith("http")} onClick={()=>void create("resources",{title,subject,grade,description,resource_url:url})}>Partager</button>
+          <button disabled={busy||!title.trim()||!subject.trim()||!url.startsWith("http")} onClick={()=>void create("resources",{title,subject,grade,description,resource_url:url,classroom_id:classroomId||null})}>Partager</button>
         </>}
         {tab==="quizzes"&&<>
           <label>Titre<input value={title} onChange={e=>setTitle(e.target.value)}/></label>
@@ -123,7 +131,7 @@ export function WorkspaceHub({ token }: Props) {
           <label>Nom du groupe<input value={title} onChange={e=>setTitle(e.target.value)}/></label>
           <label>Matière<input value={subject} onChange={e=>setSubject(e.target.value)}/></label>
           <label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)}/></label>
-          <button disabled={busy||!title.trim()||!subject.trim()} onClick={()=>void create("groups",{name:title,subject,description})}>Créer le groupe</button>
+          <button disabled={busy||!title.trim()||!subject.trim()} onClick={()=>void create("groups",{name:title,subject,description,classroom_id:classroomId||null})}>Créer le groupe</button>
         </>}
         {tab==="events"&&<>
           <label>Nom<input value={title} onChange={e=>setTitle(e.target.value)}/></label>
