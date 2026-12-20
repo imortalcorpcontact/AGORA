@@ -540,8 +540,9 @@ async def upload_file(file: UploadFile = File(...),  # noqa: B008
     if message_id:
         message = db.get(Message, message_id)
         if (message is None or message.author_user_id != user.id or message.server_id != server_id
-                or not can(server_id, user.id, "view_channels", db)
-                or not can(server_id, user.id, "send_messages", db)):
+                or not can(server_id, user.id, "view_channels", db, message.channel_id, "text")
+                or not can(server_id, user.id, "send_messages", db, message.channel_id, "text")
+                or not can(server_id, user.id, "upload_files", db, message.channel_id, "text")):
             raise HTTPException(status_code=403, detail="Association au message refusée.")
     if direct_message_id:
         direct_message = db.get(DirectMessage, direct_message_id)
@@ -599,12 +600,14 @@ def download_file(file_id: UUID, user: User = VERIFIED, db: Session = DB):
     if item.server_id:
         if not can(item.server_id, user.id, "view_channels", db):
             raise HTTPException(status_code=403, detail="Accès au fichier refusé.")
-        if item.message_id and not can(item.server_id, user.id, "read_messages", db):
-            raise HTTPException(status_code=403, detail="Permission de lecture manquante.")
         if item.message_id:
             message = db.get(Message, item.message_id)
             if message is None or message.deleted_at is not None or message.server_id != item.server_id:
                 raise HTTPException(status_code=404, detail="Message ou fichier indisponible.")
+            if not can(item.server_id, user.id, "view_channels", db, message.channel_id, "text") or not can(item.server_id, user.id, "read_messages", db, message.channel_id, "text"):
+                raise HTTPException(status_code=403, detail="Permission de lecture manquante.")
+        elif not can(item.server_id, user.id, "view_channels", db):
+            raise HTTPException(status_code=403, detail="Accès au fichier refusé.")
     if item.direct_message_id:
         dm = db.get(DirectMessage, item.direct_message_id)
         conversation = db.get(DirectConversation, dm.conversation_id) if dm else None
