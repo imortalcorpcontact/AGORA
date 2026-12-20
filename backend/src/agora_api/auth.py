@@ -16,6 +16,7 @@ from agora_api.database import get_db
 from agora_api.file_validation import FileValidationError, validate_image
 from agora_api.models import (
     DeletedAccountRecord,
+    UserCharterAcceptance,
     EmailAction,
     LoginChallenge,
     PlatformRole,
@@ -62,6 +63,13 @@ class RegisterInput(BaseModel):
 class LoginInput(BaseModel):
     email: str = Field(min_length=5, max_length=320)
     password: str = Field(min_length=1, max_length=128)
+
+
+CHARTER_VERSION = "2026-12-20"
+
+
+class CharterAcceptanceInput(BaseModel):
+    version: str = Field(min_length=1, max_length=32)
 
 
 def current_user(request: Request, authorization: str | None = Header(default=None), db: Session = DB) -> User:
@@ -263,10 +271,6 @@ async def upload_school_card(
         validate_image(data, mime_type)
     except FileValidationError as exc:
         raise HTTPException(status_code=415, detail="Image invalide.") from exc
-    try:
-        validate_image(data, mime_type)
-    except FileValidationError as exc:
-        raise HTTPException(status_code=415, detail="Image invalide.") from exc
     if mime_type is None:
         raise HTTPException(status_code=415, detail="Format refusé : utilise une image JPEG, PNG ou WebP.")
     root = settings.school_card_dir.resolve()
@@ -345,6 +349,34 @@ def me(user: User = CURRENT_USER_DEPENDENCY, db: Session = DB) -> dict[str, obje
     return {"id": str(user.id), "email": user.email, "username": user.username, "handle": user.handle,
             "account_type": user.account_type, "verification_status": user.verification_status,
             "platform_roles": sorted(platform_roles(user.id, db))}
+
+
+@router.get("/charter/status")
+def charter_status(user: User = CURRENT_USER_DEPENDENCY, db: Session = DB) -> dict[str, object]:
+    acceptance = db.get(UserCharterAcceptance, user.id)
+    return {
+        "accepted": acceptance is not None and acceptance.version == CHARTER_VERSION,
+        "version": CHARTER_VERSION,
+    }
+
+
+@router.post("/charter/accept")
+def accept_charter(
+    payload: CharterAcceptanceInput,
+    user: User = CURRENT_USER_DEPENDENCY,
+    db: Session = DB,
+) -> dict[str, object]:
+    if payload.version != CHARTER_VERSION:
+        raise HTTPException(status_code=409, detail="La charte a changé. Recharge la page pour lire la version actuelle.")
+    acceptance = db.get(UserCharterAcceptance, user.id)
+    if acceptance is None:
+        acceptance = UserCharterAcceptance(user_id=user.id, version=CHARTER_VERSION, accepted_at=datetime.now(UTC))
+        db.add(acceptance)
+    else:
+        acceptance.version = CHARTER_VERSION
+        acceptance.accepted_at = datetime.now(UTC)
+    db.commit()
+    return {"accepted": True, "version": CHARTER_VERSION}
 
 
 @router.post("/logout")
