@@ -652,6 +652,10 @@ export default function App() {
     </section></main>;
   }
 
+  if (charterAccepted === null) {
+    return <main className="auth-shell"><section className="auth-panel"><div className="brand-mark">A</div><h1>Préparation de ton espace</h1><p className="muted">Vérification de la charte AGORA…</p></section></main>;
+  }
+
   const directMessageParts = window.location.pathname.split("/").filter(Boolean);
   if (directMessageParts.length === 2 && (directMessageParts[0] === "friends" || directMessageParts[0] === "messages")) {
     const directMessageMode = directMessageParts[0] as "friends" | "messages";
