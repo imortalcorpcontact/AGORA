@@ -16,7 +16,6 @@ from agora_api.models import (
     PlatformRole,
     SchoolCardEvidence,
     Server,
-    Suggestion,
     User,
     UserProfile,
     UserSanction,
