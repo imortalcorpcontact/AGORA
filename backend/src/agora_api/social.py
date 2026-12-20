@@ -179,12 +179,17 @@ async def upload_profile_asset(kind: str, file: UploadFile = File(...),  # noqa:
         profile = UserProfile(user_id=user.id)
         db.add(profile)
     db.add(item)
-    db.flush()
-    if kind == "avatar":
-        profile.avatar_key = str(item.id)
-    else:
-        profile.banner_key = str(item.id)
-    db.commit()
+    try:
+        db.flush()
+        if kind == "avatar":
+            profile.avatar_key = str(item.id)
+        else:
+            profile.banner_key = str(item.id)
+        db.commit()
+    except Exception:
+        db.rollback()
+        (settings.attachment_dir / key).unlink(missing_ok=True)
+        raise
     return {"id": str(item.id), "url": f"/api/v1/files/{item.id}"}
 
 @router.post("/friends/requests", status_code=201)
@@ -462,6 +467,8 @@ async def upload_file(file: UploadFile = File(...),  # noqa: B008
                       user: User = VERIFIED, db: Session = DB):
     if direct_message_id and (server_id or message_id):
         raise HTTPException(status_code=422, detail="Association de fichier invalide.")
+    if server_id is None and direct_message_id is None:
+        raise HTTPException(status_code=422, detail="Un fichier doit être associé à un serveur ou à une conversation privée.")
     if server_id and not can(server_id, user.id, "upload_files", db):
         raise HTTPException(status_code=403, detail="Permission d’envoi de fichiers manquante.")
     if message_id:
@@ -506,7 +513,12 @@ async def upload_file(file: UploadFile = File(...),  # noqa: B008
                       storage_key=key, mime_type=mime, byte_size=len(data),
                       sha256=hashlib.sha256(data).hexdigest())
     db.add(item)
-    db.commit()
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        (folder / key).unlink(missing_ok=True)
+        raise
     return {"id": str(item.id), "filename": filename, "mime_type": mime, "byte_size": len(data),
             "url": f"/api/v1/files/{item.id}"}
 
