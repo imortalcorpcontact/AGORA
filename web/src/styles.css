@@ -829,3 +829,6 @@ body{background:var(--agora-bg)!important;color:var(--agora-text);background-ima
 .discord-channel-permissions>div{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:11px}
 .discord-channel-permissions select{width:120px;padding:6px 8px;font-size:10px}
 @media(max-width:700px){.discord-settings-grid,.discord-channel-columns{grid-template-columns:minmax(0,1fr)}.discord-settings-list{max-height:210px;overflow:auto}.discord-settings-editor{padding:10px}.discord-role-basic{grid-template-columns:minmax(0,1fr) 82px}.discord-category-create{flex-wrap:wrap}.discord-category-create input{flex:1 1 100%}}
+
+.discord-channel-actions{display:flex;flex-wrap:wrap;gap:8px}.discord-channel-actions button{padding:7px 10px;border:1px solid var(--agora-border);border-radius:6px;background:var(--agora-surface-raised);color:var(--agora-text);font-size:10px}
+.discord-category-create select{padding:8px;border:1px solid var(--agora-border);border-radius:6px;background:var(--agora-bg);color:var(--agora-text)}
