@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { ServerSettingsDiscord } from "./ServerSettingsDiscord";
 
 const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 async function downloadProtectedFile(token:string,url:string,filename:string) {
@@ -199,57 +200,7 @@ export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseC
 }
 
 export function ServerFeatures({ token, serverId }: { token: string; serverId: string }) {
-  const [invite, setInvite] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-  const [rooms, setRooms] = useState<{id:string;name:string}[]>([]);
-  const [members, setMembers] = useState<{id:string;username:string;handle:string;role:string;server_roles?:string[];can_manage_roles?:boolean}[]>([]);
-  const [memberRoles, setMemberRoles] = useState<Record<string,string>>({});
-  const [roomName, setRoomName] = useState("Salon vocal");
-  const [permission, setPermission] = useState("send_messages");
-  const [role, setRole] = useState("member");
-  const [allowed, setAllowed] = useState(true);
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
-  async function loadRooms() { try { setRooms(await api(`/servers/${serverId}/voice-rooms`, token)); } catch (cause) { setError(cause instanceof Error ? cause.message : "Salons vocaux indisponibles."); } }
-  async function loadMembers() { try { setMembers(await api(`/servers/${serverId}/members`,token)); } catch { /* Membership list may be unavailable to a guest. */ } }
-  async function saveMemberRole(id:string) { try { await api(`/servers/${serverId}/members/${id}/role?role=${memberRoles[id]??"member"}`,token,{method:"PUT"}); await loadMembers(); setNotice("Rôle du membre mis à jour."); } catch(cause) { setError(cause instanceof Error?cause.message:"Modification du rôle refusée."); } }
-  useEffect(()=>{ void loadRooms(); void loadMembers(); },[serverId,token]);
-  async function makeInvite() {
-    try { const r=await api<{url:string}> (`/servers/${serverId}/invites`,token,{method:"POST",body:JSON.stringify({max_uses:20,expires_hours:168})}); setInvite(r.url); }
-    catch(cause){setError(cause instanceof Error?cause.message:"Invitation impossible.");}
-  }
-  async function upload() {
-    if(!file)return; const form=new FormData(); form.append("file",file);
-    try { const r=await api<{filename:string}> (`/files?server_id=${serverId}`,token,{method:"POST",body:form}); setNotice(`Fichier envoyé : ${r.filename}`); setFile(null); }
-    catch(cause){setError(cause instanceof Error?cause.message:"Envoi impossible.");}
-  }
-  async function savePermission() {
-    try { await api(`/servers/${serverId}/permissions`,token,{method:"PUT",body:JSON.stringify({role,permission,allowed})}); setNotice("Permission enregistrée."); }
-    catch(cause){setError(cause instanceof Error?cause.message:"Permission refusée.");}
-  }
-  async function createRoom(event:FormEvent){event.preventDefault();try{await api(`/servers/${serverId}/voice-rooms`,token,{method:"POST",body:JSON.stringify({name:roomName})});await loadRooms();}catch(cause){setError(cause instanceof Error?cause.message:"Création impossible.");}}
-  return <section className="server-extra agora-server-settings">
-    {error&&<p className="form-error" role="alert">{error}</p>}{notice&&<p className="success-note" role="status">{notice}</p>}
-    <header className="server-settings-heading"><div><span>PARAMÈTRES DU SERVEUR</span><h2>Gestion de la communauté</h2><p>Configure les membres, les rôles, les accès et les salons.</p></div></header>
-    <div className="server-quick-actions">
-      <article className="server-management-card invite-management"><div className="server-card-icon">↗</div><div><h3>Invitations</h3><p>Fais venir de nouveaux membres dans ce serveur.</p></div><button type="button" onClick={()=>void makeInvite()}>Créer une invitation</button>{invite&&<a className="invite-url" href={invite}>{invite}</a>}</article>
-      <article className="server-management-card file-management"><div className="server-card-icon">＋</div><div><h3>Fichiers du serveur</h3><p>Partage un document avec la communauté · 25 Mo maximum.</p></div><input type="file" onChange={e=>setFile(e.target.files?.[0]??null)}/><button type="button" disabled={!file} onClick={()=>void upload()}>Envoyer le fichier</button></article>
-    </div>
-    <div className="server-admin-layout">
-      <article className="server-management-card server-members-card"><div className="server-card-heading"><div><span>COMMUNAUTÉ</span><h3>Membres et rôles</h3></div><b>{members.length}</b></div>
-        <p className="server-card-description">Attribue un rôle à chaque membre selon ses responsabilités.</p>
-        <div className="server-member-list">{members.map(m=><div className="server-member-row" key={m.id}><div className="server-member-avatar">{m.username.trim().slice(0,1).toUpperCase()}</div><div className="server-member-identity"><strong>{m.username}</strong><small>@{m.handle}</small></div><span className={`server-role-pill role-${m.role}`}>{m.role==="owner"?"Propriétaire":m.role==="admin"?"Administrateur":m.role==="moderator"?"Modérateur":m.role==="guest"?"Invité":"Membre"}{m.server_roles?.includes("Booster")?" · ✨":""}</span>{m.role!=="owner"&&m.can_manage_roles&&<div className="server-member-edit"><select aria-label={`Rôle de ${m.username}`} value={memberRoles[m.id]??m.role} onChange={e=>setMemberRoles(current=>({...current,[m.id]:e.target.value}))}><option value="member">Membre</option><option value="moderator">Modérateur</option><option value="guest">Invité</option><option value="admin">Admin serveur</option></select><button type="button" onClick={()=>void saveMemberRole(m.id)}>Appliquer</button></div>}</div>)}</div>
-      </article>
-      <article className="server-management-card server-permissions-card"><div className="server-card-heading"><div><span>ACCÈS ET SÉCURITÉ</span><h3>Permissions des rôles</h3></div><span className="server-card-icon">⚙</span></div>
-        <p className="server-card-description">Choisis un rôle, puis règle précisément ce qu'il peut faire.</p>
-        <label>Rôle concerné<select value={role} onChange={e=>setRole(e.target.value)}><option value="member">Membre</option><option value="moderator">Modérateur</option><option value="guest">Invité</option></select></label>
-        <label>Permission<select value={permission} onChange={e=>setPermission(e.target.value)}>{[["view_channels","Voir les salons"],["read_messages","Lire les messages"],["send_messages","Envoyer des messages"],["upload_files","Joindre des fichiers"],["manage_messages","Gérer les messages"],["manage_channels","Gérer les salons"],["manage_roles","Gérer les rôles"],["invite_members","Créer des invitations"],["kick_members","Expulser des membres"],["join_voice","Rejoindre les salons vocaux"],["manage_voice","Gérer les salons vocaux"]].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
-        <label className="server-permission-toggle"><input type="checkbox" checked={allowed} onChange={e=>setAllowed(e.target.checked)}/><span><strong>{allowed?"Permission autorisée":"Permission refusée"}</strong><small>Appliquer cette règle à tous les membres de ce rôle.</small></span></label>
-        <button className="server-primary-action" type="button" onClick={()=>void savePermission()}>Enregistrer les permissions</button>
-      </article>
-    </div>
-    <article className="server-management-card server-voice-card"><div className="server-card-heading"><div><span>ORGANISATION</span><h3>Salons vocaux</h3></div></div><p className="server-card-description">Crée des espaces pour discuter à l'oral.</p><form className="server-create-room" onSubmit={createRoom}><span>◖</span><input aria-label="Nom du salon vocal" value={roomName} onChange={e=>setRoomName(e.target.value)} maxLength={80} placeholder="Ex. Discussion générale"/><button type="submit">＋ Créer un salon vocal</button></form><div className="voice-list">{rooms.map(r=><VoiceRoom key={r.id} token={token} room={r}/>)}</div></article>
-  </section>;
+  return <ServerSettingsDiscord token={token} serverId={serverId} />;
 }
 
 function VoiceRoom({token,room}:{token:string;room:{id:string;name:string}}){
