@@ -25,7 +25,7 @@ from agora_api.models import (
     UserSanction,
 )
 from agora_api.settings import settings
-from agora_api.workspace import expel_user, _audit
+from agora_api.workspace import _audit, expel_user
 
 router = APIRouter(tags=["reports", "moderation"])
 DB = Depends(get_db)
