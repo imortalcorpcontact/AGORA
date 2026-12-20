@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from agora_api.auth import current_user, require_staff
 from agora_api.database import get_db
 from agora_api.features import ServerBoost, Subscription
-from agora_api.models import PlatformRole, SchoolCardEvidence, Server, User
+from agora_api.models import PlatformRole, SchoolCardEvidence, Server, Suggestion, User, UserSanction, UserSession
 from agora_api.settings import settings
 
 router = APIRouter(prefix="/admin", tags=["administration"])
@@ -218,3 +218,96 @@ def grant_user_boost(payload: AdminBoostChange, actor: User = CURRENT_USER_DEPEN
         row.quantity = payload.quantity
     db.commit()
     return {"user_id": str(target.id), "server_id": payload.server_id, "quantity": row.quantity}
+
+
+@router.get("/accounts")
+def managed_accounts(q: str = "", actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
+    _require_admin(actor, db)
+    query = select(User).order_by(User.created_at.desc()).limit(500)
+    if q.strip():
+        needle = f"%{q.strip().lower()}%"
+        query = query.where(User.username.ilike(needle) | User.handle.ilike(needle) | User.email.ilike(needle))
+    rows = db.scalars(query).all()
+    now = datetime.now(UTC)
+    return [{
+        "id": str(item.id), "username": item.username, "handle": item.handle,
+        "email": item.email, "verification_status": item.verification_status,
+        "roles": sorted(db.scalars(select(PlatformRole.role).where(PlatformRole.user_id == item.id)).all()),
+        "suspended": db.scalar(select(UserSanction.id).where(
+            UserSanction.target_user_id == item.id,
+            UserSanction.sanction_type.in_({"temporary_ban", "permanent_ban"}),
+            UserSanction.revoked_at.is_(None),
+            (UserSanction.expires_at.is_(None) | (UserSanction.expires_at > now)),
+        ).limit(1)) is not None,
+    } for item in rows]
+
+
+@router.post("/accounts/{user_id}/suspend")
+def suspend_account(user_id: str, actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
+    _require_admin(actor, db)
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Compte introuvable.")
+    target_roles = set(db.scalars(select(PlatformRole.role).where(PlatformRole.user_id == target.id)).all())
+    if "founder" in target_roles:
+        raise HTTPException(status_code=403, detail="Un compte fondateur ne peut pas être suspendu ici.")
+    if target.id == actor.id:
+        raise HTTPException(status_code=409, detail="Tu ne peux pas suspendre ton propre compte.")
+    existing = db.scalar(select(UserSanction.id).where(
+        UserSanction.target_user_id == target.id, UserSanction.sanction_type == "permanent_ban",
+        UserSanction.revoked_at.is_(None),
+    ))
+    if existing is None:
+        db.add(UserSanction(target_user_id=target.id, moderator_user_id=actor.id,
+            sanction_type="permanent_ban", reason="Suspension administrative du compte."))
+    now = datetime.now(UTC)
+    for session in db.scalars(select(UserSession).where(
+        UserSession.user_id == target.id, UserSession.revoked_at.is_(None)
+    )).all():
+        session.revoked_at = now
+    db.commit()
+    return {"user_id": str(target.id), "suspended": True}
+
+
+@router.post("/accounts/{user_id}/restore")
+def restore_account(user_id: str, actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
+    _require_admin(actor, db)
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Compte introuvable.")
+    now = datetime.now(UTC)
+    sanctions = db.scalars(select(UserSanction).where(
+        UserSanction.target_user_id == target.id, UserSanction.sanction_type == "permanent_ban",
+        UserSanction.revoked_at.is_(None),
+    )).all()
+    for sanction in sanctions:
+        sanction.revoked_at = now
+    db.commit()
+    return {"user_id": str(target.id), "suspended": False}
+
+
+@router.get("/servers")
+def managed_servers(q: str = "", actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
+    _require_admin(actor, db)
+    query = select(Server, User).join(User, User.id == Server.owner_user_id).order_by(Server.created_at.desc()).limit(500)
+    if q.strip():
+        needle = f"%{q.strip().lower()}%"
+        query = query.where(Server.name.ilike(needle) | User.handle.ilike(needle))
+    return [{
+        "id": str(server.id), "name": server.name, "description": server.description,
+        "visibility": server.visibility, "category": server.category,
+        "owner": owner.username, "owner_handle": owner.handle,
+    } for server, owner in db.execute(query).all()]
+
+
+@router.delete("/servers/{server_id}")
+def delete_managed_server(server_id: str, actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
+    _require_admin(actor, db)
+    server = db.get(Server, server_id)
+    if server is None:
+        raise HTTPException(status_code=404, detail="Serveur introuvable.")
+    if server.category == "Classes" and "founder" not in require_staff(actor, db):
+        raise HTTPException(status_code=403, detail="Seuls les fondateurs peuvent supprimer un serveur de classe.")
+    db.delete(server)
+    db.commit()
+    return {"server_id": server_id, "deleted": True}
