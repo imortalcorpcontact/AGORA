@@ -113,6 +113,7 @@ export default function App() {
   const [selectedServer, setSelectedServer] = useState("");
   const [serverSettingsOpen, setServerSettingsOpen] = useState(false);
   const [channels, setChannels] = useState<Channel[]>([]);
+  const [channelsServerId, setChannelsServerId] = useState("");
   const [serverChannelCategories,setServerChannelCategories]=useState<ServerChannelCategory[]>([]);
   const [serverChannelMeta,setServerChannelMeta]=useState<ServerChannelMeta[]>([]);
   const [serverMembers, setServerMembers] = useState<{id:string;username:string;handle:string;role:string}[]>([]);
@@ -264,27 +265,40 @@ export default function App() {
   }, [token, page, user]);
 
   useEffect(() => {
+    let active = true;
+    setChannelsServerId("");
+    setChannels([]);
+    setServerChannelCategories([]);
+    setServerChannelMeta([]);
+    setSelectedChannel("");
+    setMessages([]);
     if (token && selectedServer && user?.verification_status === "verified") {
       void Promise.all([
         request<Channel[]>(`/servers/${selectedServer}/channels`, token),
         request<{categories:ServerChannelCategory[];channels:ServerChannelMeta[]}>(`/servers/${selectedServer}/channel-categories`,token),
       ]).then(([items,layout]) => {
+          if (!active) return;
           setChannels(items);
           setServerChannelCategories(layout.categories);
           setServerChannelMeta(layout.channels);
           setSelectedChannel(current => items.some(item => item.id === current) ? current : (items.find(item => item.type === "text")?.id ?? ""));
+          setChannelsServerId(selectedServer);
         })
-        .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Chargement des salons impossible."));
-    } else { setChannels([]); setServerChannelCategories([]); setServerChannelMeta([]); setSelectedChannel(""); }
+        .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : "Chargement des salons impossible."); });
+    }
+    return () => { active = false; };
   }, [token, selectedServer, user]);
 
   useEffect(() => {
+    if (channelsServerId !== selectedServer) { setMessages([]); return; }
     const channel = channels.find(item => item.id === selectedChannel);
     if (!token || !selectedServer || !channel || channel.type !== "text") { setMessages([]); return; }
+    let active = true;
     void request<Message[]>(`/servers/${selectedServer}/channels/${selectedChannel}/messages`, token)
-      .then(setMessages)
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Chargement des messages impossible."));
-  }, [token, selectedServer, selectedChannel, channels]);
+      .then(items => { if (active) setMessages(items); })
+      .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : "Chargement des messages impossible."); });
+    return () => { active = false; };
+  }, [token, selectedServer, selectedChannel, channels, channelsServerId]);
 
   useEffect(() => {
     if (token && page === "directory") {
