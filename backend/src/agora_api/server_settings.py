@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from agora_api.auth import require_verified
 from agora_api.database import get_db
 from agora_api.models import (
-    Server, ServerChannel, ServerChannelCategory, ServerChannelConfig,
+    PlatformAuditEvent, Server, ServerChannel, ServerChannelCategory, ServerChannelConfig,
     ServerChannelPermission, ServerMember, ServerMemberRole, ServerRole,
     User, VoiceRoom,
 )
@@ -32,6 +32,15 @@ PERMISSIONS = {
     "speak", "video", "mute_members", "deafen_members", "move_members",
     "manage_voice", "manage_webhooks",
 }
+
+
+def audit_server_action(db: Session, actor: User, server_id: UUID, event: str,
+                        target_user_id: UUID | None = None, details: dict | None = None) -> None:
+    db.add(PlatformAuditEvent(
+        actor_user_id=actor.id, target_user_id=target_user_id, event_type=event,
+        reason="Action de gestion du serveur",
+        details=json.dumps({"server_id": str(server_id), **(details or {})}, ensure_ascii=False)[:3000],
+    ))
 
 
 def require_owner(server_id: UUID, user: User, db: Session, permission: str = "manage_roles") -> None:
@@ -140,6 +149,7 @@ def rename_channel(server_id: UUID, channel_id: UUID, payload: ChannelRenameInpu
     channel.name = re.sub(r"[^a-z0-9-]", "-", payload.name.strip().lower()).strip("-")[:80]
     if len(channel.name) < 2:
         raise HTTPException(status_code=422, detail="Nom de salon invalide.")
+    audit_server_action(db, user, server_id, "server_channel_renamed", details={"channel_id": str(channel_id), "name": channel.name, "type": payload.channel_type})
     db.commit()
     return {"id": str(channel.id), "name": channel.name, "type": payload.channel_type}
 
@@ -159,6 +169,7 @@ def delete_channel(server_id: UUID, channel_id: UUID, channel_type: str, user: U
     )).all():
         db.delete(override)
     db.delete(channel)
+    audit_server_action(db, user, server_id, "server_channel_deleted", details={"channel_id": str(channel_id), "type": channel_type})
     db.commit()
     return {"deleted": True}
 
@@ -186,6 +197,7 @@ def create_role(server_id: UUID, payload: RoleInput, user: User = VERIFIED, db: 
                       permissions=json.dumps(sorted(set(payload.permissions))),
                       mentionable=payload.mentionable, hoist=payload.hoist)
     db.add(role)
+    audit_server_action(db, user, server_id, "server_role_created", details={"role_id": str(role.id), "role_name": role.name})
     db.commit()
     return serialize_role(role)
 
@@ -207,6 +219,7 @@ def update_role(server_id: UUID, role_id: UUID, payload: RoleInput, user: User =
     role.name, role.color, role.position = payload.name.strip(), payload.color.lower(), payload.position
     role.permissions = json.dumps(sorted(set(payload.permissions)))
     role.mentionable, role.hoist = payload.mentionable, payload.hoist
+    audit_server_action(db, user, server_id, "server_role_updated", details={"role_id": str(role.id), "role_name": role.name})
     db.commit()
     return serialize_role(role)
 
@@ -225,6 +238,7 @@ def delete_role(server_id: UUID, role_id: UUID, user: User = VERIFIED, db: Sessi
     )).all():
         db.delete(override)
     db.delete(role)
+    audit_server_action(db, user, server_id, "server_role_deleted", details={"role_id": str(role_id), "role_name": role.name})
     db.commit()
     return {"deleted": True}
 
@@ -248,6 +262,7 @@ def assign_roles(server_id: UUID, member_id: UUID, payload: AssignmentInput, use
     db.query(ServerMemberRole).filter_by(server_id=server_id, user_id=member_id).delete(synchronize_session=False)
     for role in roles:
         db.add(ServerMemberRole(server_id=server_id, user_id=member_id, role_id=role.id))
+    audit_server_action(db, user, server_id, "server_member_roles_changed", target_user_id=member_id, details={"role_ids": [str(r.id) for r in roles]})
     db.commit()
     return {"user_id": str(member_id), "role_ids": [str(r.id) for r in roles]}
 
