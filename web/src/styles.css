@@ -996,3 +996,8 @@ body{background:var(--agora-bg)!important;color:var(--agora-text);background-ima
  .chat-panel.server-detail-page{min-height:58dvh}
  .charter-panel{max-height:94dvh;padding:20px 16px}
 }
+
+
+.notification-quiet-toggle{display:flex;align-items:center;gap:7px;white-space:nowrap;color:var(--agora-muted);font-size:11px}
+.notification-quiet-toggle input{width:15px;height:15px;accent-color:var(--agora-accent-strong)}
+@media(max-width:700px){.topbar-actions{gap:6px}.sidebar-toggle,.topbar-profile{min-height:34px;padding:6px 9px}.topbar-profile span:last-child{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
