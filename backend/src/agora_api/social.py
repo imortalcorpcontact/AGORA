@@ -72,7 +72,14 @@ def can(server_id: UUID, user_id: UUID, permission: str, db: Session,
             granted.update(json.loads(custom_role.permissions))
         except (TypeError, ValueError):
             continue
-    base_allowed = base_allowed or "administrator" in granted or permission in granted
+    aliases = {
+        "read_messages": "read_history",
+        "upload_files": "attach_files",
+        "invite_members": "create_invite",
+        "join_voice": "connect",
+    }
+    granted_internal = granted | {internal for internal, public in aliases.items() if public in granted}
+    base_allowed = base_allowed or "administrator" in granted or permission in granted_internal
 
     if channel_id is None:
         return base_allowed
