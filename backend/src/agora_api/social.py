@@ -81,6 +81,8 @@ def can(server_id: UUID, user_id: UUID, permission: str, db: Session,
     granted_internal = granted | {internal for internal, public in aliases.items() if public in granted}
     base_allowed = base_allowed or "administrator" in granted or permission in granted_internal
 
+    if "administrator" in granted:
+        return True
     if channel_id is None:
         return base_allowed
 
@@ -106,14 +108,15 @@ def can(server_id: UUID, user_id: UUID, permission: str, db: Session,
             member_denied.update(deny_set)
             member_allowed.update(allow_set)
     # Discord-style resolution: role denies, role allows, then member-specific overrides.
+    permission_alias = aliases.get(permission, permission)
     allowed = base_allowed
-    if permission in role_denied:
+    if permission in role_denied or permission_alias in role_denied:
         allowed = False
-    if permission in role_allowed:
+    if permission in role_allowed or permission_alias in role_allowed:
         allowed = True
-    if permission in member_denied:
+    if permission in member_denied or permission_alias in member_denied:
         allowed = False
-    if permission in member_allowed:
+    if permission in member_allowed or permission_alias in member_allowed:
         allowed = True
     return allowed
 
