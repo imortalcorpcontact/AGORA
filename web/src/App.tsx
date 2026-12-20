@@ -45,13 +45,6 @@ async function prepareSchoolCardUpload(file: File): Promise<File> {
   }
 }
 
-async function downloadProtectedFile(token:string,url:string,filename:string) {
-  const response=await fetch(`${API}${url}`,{headers:{Authorization:`Bearer ${token}`}});
-  if(!response.ok) throw new Error("Téléchargement refusé.");
-  const objectUrl=URL.createObjectURL(await response.blob());
-  const anchor=document.createElement("a");anchor.href=objectUrl;anchor.download=filename;anchor.click();setTimeout(()=>URL.revokeObjectURL(objectUrl),1000);
-}
-
 async function request<T>(path: string, token?: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API}/api/v1${path}`, {
     ...init,
