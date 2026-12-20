@@ -394,3 +394,60 @@ class LoginChallenge(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class ServerRole(Base):
+    __tablename__ = "server_roles"
+    __table_args__ = (UniqueConstraint("server_id", "name", name="uq_server_role_name"),)
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    server_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    color: Mapped[str] = mapped_column(String(7), default="#99aab5", nullable=False)
+    position: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    permissions: Mapped[str] = mapped_column(String(4000), default="[]", nullable=False)
+    mentionable: Mapped[bool] = mapped_column(default=False, nullable=False)
+    hoist: Mapped[bool] = mapped_column(default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class ServerMemberRole(Base):
+    __tablename__ = "server_member_roles"
+    __table_args__ = (UniqueConstraint("server_id", "user_id", "role_id", name="uq_server_member_role"),)
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    server_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    role_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("server_roles.id", ondelete="CASCADE"), nullable=False, index=True)
+
+
+class ServerChannelCategory(Base):
+    __tablename__ = "server_channel_categories"
+    __table_args__ = (UniqueConstraint("server_id", "name", name="uq_server_channel_category_name"),)
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    server_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
+class ServerChannelConfig(Base):
+    __tablename__ = "server_channel_configs"
+    __table_args__ = (UniqueConstraint("server_id", "channel_id", "channel_type", name="uq_server_channel_config"),)
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    server_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), nullable=False, index=True)
+    channel_id: Mapped[UUID] = mapped_column(UUIDType(), nullable=False, index=True)
+    channel_type: Mapped[str] = mapped_column(String(8), nullable=False)
+    category_id: Mapped[UUID | None] = mapped_column(UUIDType(), ForeignKey("server_channel_categories.id", ondelete="SET NULL"), nullable=True)
+    position: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    topic: Mapped[str] = mapped_column(String(1024), default="", nullable=False)
+
+
+class ServerChannelPermission(Base):
+    __tablename__ = "server_channel_permissions"
+    __table_args__ = (UniqueConstraint("server_id", "channel_id", "channel_type", "target_type", "target_id", name="uq_server_channel_permission_target"),)
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    server_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), nullable=False, index=True)
+    channel_id: Mapped[UUID] = mapped_column(UUIDType(), nullable=False, index=True)
+    channel_type: Mapped[str] = mapped_column(String(8), nullable=False)
+    target_type: Mapped[str] = mapped_column(String(8), nullable=False)
+    target_id: Mapped[UUID] = mapped_column(UUIDType(), nullable=False)
+    allow_permissions: Mapped[str] = mapped_column(String(4000), default="[]", nullable=False)
+    deny_permissions: Mapped[str] = mapped_column(String(4000), default="[]", nullable=False)
