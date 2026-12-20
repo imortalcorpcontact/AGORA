@@ -18,7 +18,7 @@ from agora_api.auth import require_verified
 from agora_api.database import get_db
 from agora_api.models import (
     AppNotification, Attachment, DirectConversation, DirectMessage, FriendRequest, Message,
-    ServerInvite, ServerMember, ServerPermission, ServerMemberRole, ServerRole, User, UserProfile, VoiceRoom,
+    ServerInvite, ServerMember, ServerPermission, ServerMemberRole, ServerRole, ServerChannelPermission, User, UserProfile, VoiceRoom,
 )
 from agora_api.settings import settings
 
@@ -45,34 +45,70 @@ def member_role(server_id: UUID, user_id: UUID, db: Session) -> str:
     return member.role
 
 
-def can(server_id: UUID, user_id: UUID, permission: str, db: Session) -> bool:
+def can(server_id: UUID, user_id: UUID, permission: str, db: Session,
+        channel_id: UUID | None = None, channel_type: str = "text") -> bool:
     legacy_role = member_role(server_id, user_id, db)
     if legacy_role in {"owner", "admin"}:
         return True
-    override = db.scalar(select(ServerPermission.allowed).where(
+
+    legacy_override = db.scalar(select(ServerPermission.allowed).where(
         ServerPermission.server_id == server_id, ServerPermission.role == legacy_role,
         ServerPermission.permission == permission,
     ))
-    if override is not None:
-        return bool(override)
+    base_allowed = bool(legacy_override) if legacy_override is not None else (
+        permission in {"view_channels", "read_messages", "send_messages", "upload_files", "join_voice"}
+        and legacy_role in {"member", "moderator"}
+    )
+
     assigned_ids = db.scalars(select(ServerMemberRole.role_id).where(
         ServerMemberRole.server_id == server_id, ServerMemberRole.user_id == user_id,
     )).all()
-    if assigned_ids:
-        roles = db.scalars(select(ServerRole).where(
-            ServerRole.server_id == server_id, ServerRole.id.in_(assigned_ids),
-        )).all()
-        import json
-        granted = set()
-        for custom_role in roles:
-            try:
-                granted.update(json.loads(custom_role.permissions))
-            except (TypeError, ValueError):
-                continue
-        if "administrator" in granted or permission in granted:
-            return True
-    defaults = {"view_channels", "read_messages", "send_messages", "upload_files", "join_voice"}
-    return permission in defaults and legacy_role in {"member", "moderator"}
+    assigned_roles = db.scalars(select(ServerRole).where(
+        ServerRole.server_id == server_id, ServerRole.id.in_(assigned_ids),
+    )).all() if assigned_ids else []
+    granted = set()
+    for custom_role in assigned_roles:
+        try:
+            granted.update(json.loads(custom_role.permissions))
+        except (TypeError, ValueError):
+            continue
+    base_allowed = base_allowed or "administrator" in granted or permission in granted
+
+    if channel_id is None:
+        return base_allowed
+
+    overrides = db.scalars(select(ServerChannelPermission).where(
+        ServerChannelPermission.server_id == server_id,
+        ServerChannelPermission.channel_id == channel_id,
+        ServerChannelPermission.channel_type == channel_type,
+    )).all()
+    role_ids = {str(role.id) for role in assigned_roles}
+    role_denied: set[str] = set()
+    role_allowed: set[str] = set()
+    member_denied: set[str] = set()
+    member_allowed: set[str] = set()
+    for row in overrides:
+        try:
+            allow_set, deny_set = set(json.loads(row.allow_permissions)), set(json.loads(row.deny_permissions))
+        except (TypeError, ValueError):
+            continue
+        if row.target_type == "role" and str(row.target_id) in role_ids:
+            role_denied.update(deny_set)
+            role_allowed.update(allow_set)
+        elif row.target_type == "member" and row.target_id == user_id:
+            member_denied.update(deny_set)
+            member_allowed.update(allow_set)
+    # Discord-style resolution: role denies, role allows, then member-specific overrides.
+    allowed = base_allowed
+    if permission in role_denied:
+        allowed = False
+    if permission in role_allowed:
+        allowed = True
+    if permission in member_denied:
+        allowed = False
+    if permission in member_allowed:
+        allowed = True
+    return allowed
 
 
 class ProfileInput(BaseModel):
