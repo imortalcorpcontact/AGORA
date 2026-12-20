@@ -4,7 +4,7 @@
 Cette évolution ajoute les révisions Alembic `0018_platform_workspace` et `0019_message_trash`. Elles doivent être appliquées dans l'ordre après validation CI et sauvegarde de la base.
 
 ## Bannissements IP
-Le blocage IP reste inactif tant que les variables suivantes ne sont pas configurées :
+Le blocage IP reste inactif tant que les paramètres suivants ne sont pas ajoutés au fichier `backend/.env` (ou à l’environnement réel du service backend) :
 - `AGORA_IP_BAN_SECRET` : secret stable d'au moins 32 caractères, conservé dans le fichier d'environnement protégé du backend. Ne pas le committer. Ne pas le changer après création des blocages, sinon les empreintes existantes ne correspondront plus.
 - `AGORA_TRUSTED_PROXY_IPS` : liste séparée par des virgules des adresses exactes des proxys de confiance qui transmettent `X-Real-IP`.
 
