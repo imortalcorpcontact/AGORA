@@ -10,6 +10,7 @@ from agora_api.extras import router as extras_router
 from agora_api.features import router as features_router
 from agora_api.reporting import router as reporting_router
 from agora_api.social import router as social_router
+from agora_api.server_settings import router as server_settings_router
 from agora_api.account_security import router as security_router
 from agora_api.realtime import router as realtime_router
 from agora_api.routes import router
@@ -43,6 +44,7 @@ app.include_router(extras_router, prefix=settings.api_prefix)
 app.include_router(features_router, prefix=settings.api_prefix)
 app.include_router(reporting_router, prefix=settings.api_prefix)
 app.include_router(social_router, prefix=settings.api_prefix)
+app.include_router(server_settings_router, prefix=settings.api_prefix)
 app.include_router(security_router, prefix=settings.api_prefix)
 app.include_router(realtime_router, prefix=settings.api_prefix)
 
