@@ -380,7 +380,7 @@ def restore_message(trash_id: UUID, actor: User = CURRENT, db: Session = DB):
     return {"restored": True}
 
 
-@router.get("/appeals")
+@admin_router.get("/appeals")
 def staff_appeals(actor: User = CURRENT, db: Session = DB):
     _staff(actor, db)
     rows = db.scalars(select(ModerationAppeal).order_by(ModerationAppeal.created_at.asc()).limit(200)).all()
@@ -445,7 +445,7 @@ def submit_appeal(payload: AppealInput, user: User = CURRENT, db: Session = DB):
     return {"id": str(row.id), "status": row.status}
 
 
-@router.get("/staff-audit")
+@admin_router.get("/staff-audit")
 def staff_audit(actor: User = CURRENT, db: Session = DB):
     _staff(actor, db)
     platform_rows = db.scalars(select(PlatformAuditEvent).order_by(PlatformAuditEvent.created_at.desc()).limit(300)).all()
