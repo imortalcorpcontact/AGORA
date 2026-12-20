@@ -667,3 +667,13 @@ class MessageTrash(Base):
     reason: Mapped[str] = mapped_column(String(1000), nullable=False)
     deleted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     purge_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class StudyGroupMembershipSnapshot(Base):
+    __tablename__ = "study_group_membership_snapshots"
+    __table_args__ = (UniqueConstraint("sanction_id", "group_id", "user_id", name="uq_study_group_membership_snapshot"),)
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    sanction_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("user_sanctions.id", ondelete="CASCADE"), nullable=False, index=True)
+    group_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("study_groups.id", ondelete="CASCADE"), nullable=False)
+    user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
