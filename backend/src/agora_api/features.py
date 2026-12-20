@@ -30,6 +30,7 @@ from agora_api.models import (
     Base,
     Server,
     ServerMember,
+    PlatformRole,
     User,
     UUIDType,
     utc_now,
@@ -253,33 +254,72 @@ def class_payload(item: Classroom, server_id: UUID | None = None) -> dict:
 
 def ensure_class_server(classroom: Classroom, owner: User, db: Session) -> Server:
     marker = f"classroom:{classroom.id}"
+
+    def verified_platform_owner(candidate: User | None) -> User | None:
+        if candidate is None or candidate.verification_status != "verified":
+            return None
+        roles = set(db.scalars(
+            select(PlatformRole.role).where(PlatformRole.user_id == candidate.id)
+        ).all())
+        return candidate if roles.intersection({"admin", "founder"}) else None
+
+    def find_platform_owner() -> User | None:
+        return db.scalar(
+            select(User)
+            .join(PlatformRole, PlatformRole.user_id == User.id)
+            .where(
+                PlatformRole.role.in_({"admin", "founder"}),
+                User.verification_status == "verified",
+            )
+            .order_by(PlatformRole.created_at.asc())
+        )
+
     server = db.scalar(select(Server).where(Server.category == "Classes", Server.tags == marker))
     if server is None:
+        server_owner = verified_platform_owner(owner) or find_platform_owner()
+        if server_owner is None:
+            raise HTTPException(
+                status_code=503,
+                detail="Impossible de créer le serveur de classe : aucun responsable AGORA vérifié n'est disponible.",
+            )
         server = Server(
-            id=uuid4(), owner_user_id=owner.id,
+            id=uuid4(), owner_user_id=server_owner.id,
             name=f"{classroom.grade} {classroom.section} · {classroom.school_year}",
             description=f"Serveur privé de la classe {classroom.grade} {classroom.section}.",
             visibility="private", category="Classes", subcategory=classroom.grade, tags=marker,
         )
         db.add(server)
         db.flush()
+    else:
+        current_owner = db.get(User, server.owner_user_id)
+        if verified_platform_owner(current_owner) is None:
+            replacement_owner = find_platform_owner()
+            if replacement_owner is not None:
+                server.owner_user_id = replacement_owner.id
 
-    # Track pending additions too: db.get() does not reliably find objects
-    # that are only pending in this session, which could create duplicate PKs.
-    member_ids = set(db.scalars(
-        select(ServerMember.user_id).where(ServerMember.server_id == server.id)
-    ).all())
+    members = db.scalars(
+        select(ServerMember).where(ServerMember.server_id == server.id)
+    ).all()
+    member_ids = set()
+    for member in members:
+        member_ids.add(member.user_id)
+        if member.user_id == server.owner_user_id:
+            member.role = "owner"
+        elif member.role == "owner":
+            # A class enrollee must never become owner merely by joining.
+            member.role = "member"
+
     enrollments = db.scalars(
         select(ClassEnrollment).where(ClassEnrollment.classroom_id == classroom.id)
     ).all()
     for enrollment in enrollments:
         if enrollment.user_id not in member_ids:
-            role = "owner" if enrollment.user_id == owner.id else "member"
+            role = "owner" if enrollment.user_id == server.owner_user_id else "member"
             db.add(ServerMember(server_id=server.id, user_id=enrollment.user_id, role=role))
             member_ids.add(enrollment.user_id)
 
-    if owner.id not in member_ids:
-        db.add(ServerMember(server_id=server.id, user_id=owner.id, role="owner"))
+    if server.owner_user_id not in member_ids:
+        db.add(ServerMember(server_id=server.id, user_id=server.owner_user_id, role="owner"))
     return server
 
 @router.get("/public/classes")
