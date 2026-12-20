@@ -196,8 +196,13 @@ def list_channel_messages(server_id: UUID, channel_id: UUID, user: User = VERIFI
         channel_message_filter,
         Message.deleted_at.is_(None),
     ).order_by(Message.created_at.asc()).limit(200)).all()
-    return [{"id": str(m.id), "author_id": str(m.author_user_id), "content": m.content,
-             "created_at": m.created_at.isoformat(), "attachments": []} for m in messages]
+    return [{
+        "id": str(m.id), "author_id": str(m.author_user_id), "content": m.content,
+        "created_at": m.created_at.isoformat(),
+        "attachments": [{
+            "id": str(a.id), "filename": a.filename, "url": f"/api/v1/files/{a.id}"
+        } for a in db.scalars(select(Attachment).where(Attachment.message_id == m.id)).all()],
+    } for m in messages]
 
 
 @router.post("/servers/{server_id}/channels/{channel_id}/messages", status_code=201)
