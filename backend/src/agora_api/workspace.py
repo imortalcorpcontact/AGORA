@@ -68,6 +68,8 @@ def ip_digest(value: str) -> str:
 
 
 def assert_ip_allowed(request: Request, db: Session) -> None:
+    if len(os.getenv("AGORA_IP_BAN_SECRET", "")) < 32:
+        return
     address = client_ip(request)
     if not address:
         return
