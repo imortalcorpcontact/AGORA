@@ -156,10 +156,44 @@ def require_staff(user: User, db: Session) -> set[str]:
 
 
 @router.post("/register", status_code=201)
-def register(payload: RegisterInput, db: Session = DB) -> dict[str, str]:
+def register(payload: RegisterInput, request: Request, db: Session = DB) -> dict[str, str]:
     if payload.account_type != "student":
         raise HTTPException(status_code=422, detail="AGORA est réservée aux élèves et étudiants.")
     email = payload.email.strip().lower()
+    peer_ip = request.client.host if request.client else "unknown"
+    registration_fingerprint = hashlib.sha256(
+        f"register\\0{email}\\0{peer_ip}".encode()
+    ).hexdigest()
+    now = datetime.now(UTC)
+    registration_window = now - timedelta(hours=1)
+    registration_attempts = db.scalar(
+        select(func.count(LoginAttempt.id)).where(
+            LoginAttempt.fingerprint == registration_fingerprint,
+            LoginAttempt.attempted_at >= registration_window,
+        )
+    ) or 0
+    if registration_attempts >= 5:
+        oldest = db.scalar(
+            select(LoginAttempt.attempted_at)
+            .where(
+                LoginAttempt.fingerprint == registration_fingerprint,
+                LoginAttempt.attempted_at >= registration_window,
+            )
+            .order_by(LoginAttempt.attempted_at.asc())
+            .limit(1)
+        )
+        if oldest is not None and oldest.tzinfo is None:
+            oldest = oldest.replace(tzinfo=UTC)
+        retry_after = max(1, int((oldest + timedelta(hours=1) - now).total_seconds())) if oldest else 60
+        raise HTTPException(
+            status_code=429,
+            detail="Trop de demandes de création de compte pour cette adresse. Réessaie plus tard.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    if registration_attempts == 0:
+        db.execute(delete(LoginAttempt).where(LoginAttempt.attempted_at < now - timedelta(days=1)))
+    db.add(LoginAttempt(fingerprint=registration_fingerprint, attempted_at=now))
+    db.commit()
     email_fingerprint = "sha256:" + hashlib.sha256(email.encode()).hexdigest()
     if db.scalar(select(DeletedAccountRecord.id).where(DeletedAccountRecord.former_email == email_fingerprint)) is not None:
         raise HTTPException(status_code=409, detail="Cette adresse est associée à un compte supprimé et ne peut pas être réutilisée.")
