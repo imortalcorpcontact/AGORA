@@ -470,8 +470,18 @@ export default function App() {
     catch(cause){setError(cause instanceof Error?cause.message:"Réaction impossible.");}
   }
   async function pinMessage(messageId:string){
-    try{await request(`/workspace/messages/${messageId}/pin`,token,{method:"POST"});setNotice("Message épinglé.");}
+    try{await request(`/workspace/messages/${messageId}/pin`,token,{method:"POST"});setNotice("Message épinglé.");await loadPins();}
     catch(cause){setError(cause instanceof Error?cause.message:"Épinglage impossible.");}
+  }
+  async function deleteMessage(message:Message){
+    if(!window.confirm("Supprimer définitivement ce message ?"))return;
+    try{await request(`/messages/${message.id}`,token,{method:"DELETE"});setMessages(current=>current.filter(item=>item.id!==message.id));setMessageContextMenu(null);setNotice("Message supprimé.");}
+    catch(cause){setError(cause instanceof Error?cause.message:"Suppression impossible.");}
+  }
+  async function forwardMessageToChannel(){
+    if(!forwardMessage||!forwardChannelId)return;
+    try{await request(`/servers/${selectedServer}/channels/${forwardChannelId}/messages`,token,{method:"POST",body:JSON.stringify({content:"↪ Message transféré :\\n"+forwardMessage.content})});setForwardMessage(null);setForwardChannelId("");setMessageContextMenu(null);setNotice("Message transféré.");}
+    catch(cause){setError(cause instanceof Error?cause.message:"Transfert impossible.");}
   }
   async function searchMessages(){
     if(messageSearch.trim().length<2)return;
