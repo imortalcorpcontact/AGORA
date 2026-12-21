@@ -20,7 +20,7 @@ Dernière mise à jour : décembre 2026.
 | Messages privés | Conversations entre amis et pièces jointes implémentées |
 | Salons vocaux | WebRTC pair-à-pair ; petits groupes uniquement, TURN à configurer |
 | Pièces jointes et invitations | Implémentées avec contrôles d'accès ; analyse antivirus à ajouter |
-| Permissions par serveur | Rôles et permissions implémentés ; audit des scénarios à faire |
+| Permissions par serveur | Rôles personnalisés et remplacements par salon présents ; couverture d’application incomplète à auditer et compléter avant ouverture |
 | Notifications temps réel | Notifications persistées et WebSocket ; infrastructure mono-worker actuellement |
 | Récupération et 2FA | Flux e-mail et TOTP ; défis de connexion 2FA à usage unique et stockés en base ; codes de secours et limitation de débit à ajouter |
 | Client Web | PWA ; build automatisé |
