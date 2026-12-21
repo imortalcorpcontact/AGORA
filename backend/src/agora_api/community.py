@@ -102,7 +102,7 @@ def list_servers(user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
 @router.get("/directory/servers")
 def search_public_servers(q: str = Query(default="", max_length=100), category: str = Query(default="", max_length=80), subcategory: str = Query(default="", max_length=100), user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
     enforce_not_banned(user, db)
-    statement = select(Server, User).join(User, User.id == Server.owner_user_id).where(Server.visibility == "public")
+    statement = select(Server, User).join(User, User.id == Server.owner_user_id).where(Server.visibility.in_(["public", "request"]))
     if category:
         statement = statement.where(Server.category == category)
     if subcategory:
