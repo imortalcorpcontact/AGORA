@@ -79,7 +79,13 @@ def role_manager_top(server_id: UUID, user: User, db: Session) -> int:
 
 def ensure_assignable_permissions(server_id: UUID, user: User, db: Session, requested: list[str]) -> None:
     membership = db.get(ServerMember, (server_id, user.id))
-    if membership and membership.role == "owner":
+    if membership is None:
+        raise HTTPException(status_code=403, detail="Accès réservé aux membres du serveur.")
+    # The full administrator capability bypasses all channel overrides and role
+    # hierarchy checks. It must therefore remain exclusive to the server owner.
+    if "administrator" in requested and membership.role != "owner":
+        raise HTTPException(status_code=403, detail="Seul le propriétaire peut attribuer la permission Administrateur.")
+    if membership.role == "owner":
         return
     assigned_ids = db.scalars(select(ServerMemberRole.role_id).where(
         ServerMemberRole.server_id == server_id, ServerMemberRole.user_id == user.id,
@@ -88,10 +94,12 @@ def ensure_assignable_permissions(server_id: UUID, user: User, db: Session, requ
     own = set()
     for row in rows:
         try:
-            own.update(json.loads(row.permissions))
+            permissions = json.loads(row.permissions)
+            if isinstance(permissions, list):
+                own.update(permission for permission in permissions if isinstance(permission, str))
         except (TypeError, ValueError):
             continue
-    if "administrator" not in own and not set(requested).issubset(own):
+    if not set(requested).issubset(own):
         raise HTTPException(status_code=403, detail="Tu ne peux pas attribuer des permissions supérieures aux tiennes.")
 
 
