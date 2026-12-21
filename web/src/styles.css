@@ -1392,3 +1392,11 @@ body{background:var(--agora-bg)!important;color:var(--agora-text);background-ima
   .discord-join-request > div:last-child { width: 100%; }
   .discord-join-request button { flex: 1; }
 }
+
+.server-visibility-help {
+  display: block;
+  margin: -4px 0 10px;
+  color: var(--muted, #929baa);
+  font-size: .82rem;
+  line-height: 1.45;
+}
