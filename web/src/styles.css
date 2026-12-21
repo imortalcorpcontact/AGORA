@@ -1331,3 +1331,64 @@ body{background:var(--agora-bg)!important;color:var(--agora-text);background-ima
 .discord-permission-empty{padding:18px;text-align:center;color:var(--muted,#9299a5)}
 .discord-settings button:focus-visible,.discord-settings input:focus-visible,.discord-settings select:focus-visible{outline:2px solid #9a8cff;outline-offset:2px}
 @media(max-width:640px){.discord-permission-heading{align-items:stretch;flex-direction:column}.discord-permission-heading>input{width:100%;box-sizing:border-box}}
+
+
+/* Staff role presets and moderated server access */
+.discord-role-template {
+  display: grid;
+  gap: 8px;
+  margin: 18px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border, #343b48);
+  border-radius: 12px;
+  background: var(--surface-soft, rgba(127, 139, 158, .07));
+  color: var(--text, inherit);
+  font-weight: 650;
+}
+.discord-role-template select {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--border, #414957);
+  border-radius: 8px;
+  background: var(--surface, #202631);
+  color: inherit;
+}
+.discord-role-template small {
+  color: var(--muted, #929baa);
+  font-weight: 400;
+  line-height: 1.45;
+}
+.discord-join-requests {
+  max-width: 860px;
+  margin: 0 auto;
+}
+.discord-join-request {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border, #343b48);
+  border-radius: 12px;
+  background: var(--surface-soft, rgba(127, 139, 158, .06));
+}
+.discord-join-request > div:first-child {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.discord-join-request small {
+  color: var(--muted, #929baa);
+}
+.discord-join-request > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 620px) {
+  .discord-join-request { align-items: stretch; flex-direction: column; }
+  .discord-join-request > div:last-child { width: 100%; }
+  .discord-join-request button { flex: 1; }
+}
