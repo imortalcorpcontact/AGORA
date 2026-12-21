@@ -454,6 +454,42 @@ def test_profiles_friends_dms_permissions_invites_uploads_and_voice(test_client)
     assigned = client.put(f"/api/v1/servers/{server_id}/members/{member_id}/role?role=moderator", headers=owner)
     assert assigned.status_code == 200 and assigned.json()["role"] == "moderator"
 
+    # Custom role permissions must affect real API actions, not only be stored in the UI.
+    created_role = client.post(f"/api/v1/servers/{server_id}/roles", headers=owner, json={
+        "name": "Rédacteur", "color": "#6688cc", "position": 1,
+        "permissions": ["view_channels", "read_history", "send_messages", "attach_files"],
+        "mentionable": True, "hoist": False,
+    })
+    assert created_role.status_code == 201
+    role_id = created_role.json()["id"]
+    assigned_custom = client.put(
+        f"/api/v1/servers/{server_id}/members/{member_id}/roles",
+        headers=owner, json={"role_ids": [role_id]},
+    )
+    assert assigned_custom.status_code == 200
+    # A custom grant can restore a capability denied by the legacy member default.
+    client.put(f"/api/v1/servers/{server_id}/permissions", headers=owner, json={
+        "role": "member", "permission": "send_messages", "allowed": False,
+    })
+    assert client.post(
+        f"/api/v1/servers/{server_id}/channels/{text_channel['id']}/messages",
+        headers=friend, json={"content": "Autorisé par le rôle personnalisé"},
+    ).status_code == 201
+
+    # Channel-specific deny must override a role-level grant.
+    override = client.put(
+        f"/api/v1/servers/{server_id}/channels/{text_channel['id']}/overrides",
+        headers=owner, json={
+            "channel_type": "text", "target_type": "role", "target_id": role_id,
+            "allow_permissions": [], "deny_permissions": ["send_messages"],
+        },
+    )
+    assert override.status_code == 200
+    assert client.post(
+        f"/api/v1/servers/{server_id}/channels/{text_channel['id']}/messages",
+        headers=friend, json={"content": "Ce message doit être refusé"},
+    ).status_code == 403
+
     invite = client.post(f"/api/v1/servers/{server_id}/invites", headers=owner, json={
         "max_uses": 2, "expires_hours": 24,
     })
