@@ -43,6 +43,17 @@ def notify(db: Session, recipient: UUID, kind: str, title: str, body: str = "", 
                            body=body[:500], payload=json.dumps(payload or {})[:2000]))
 
 
+def decode_permission_set(raw: str | None) -> set[str]:
+    """Decode only the list format written by the permission editor."""
+    try:
+        decoded = json.loads(raw or "[]")
+    except (TypeError, ValueError):
+        return set()
+    if not isinstance(decoded, list):
+        return set()
+    return {value for value in decoded if isinstance(value, str)}
+
+
 def member_role(server_id: UUID, user_id: UUID, db: Session) -> str:
     member = db.get(ServerMember, (server_id, user_id))
     if member is None:
@@ -108,10 +119,8 @@ def can(server_id: UUID, user_id: UUID, permission: str, db: Session,
     member_denied: set[str] = set()
     member_allowed: set[str] = set()
     for row in overrides:
-        try:
-            allow_set, deny_set = set(json.loads(row.allow_permissions)), set(json.loads(row.deny_permissions))
-        except (TypeError, ValueError):
-            continue
+        allow_set = decode_permission_set(row.allow_permissions)
+        deny_set = decode_permission_set(row.deny_permissions)
         if row.target_type == "everyone":
             everyone_denied.update(deny_set)
             everyone_allowed.update(allow_set)
