@@ -964,3 +964,50 @@ def test_password_reset_requests_are_rate_limited_without_email_enumeration(test
     })
     assert unknown.status_code == 200
     assert unknown.json()["sent"] is True
+
+
+def test_two_factor_login_locks_challenge_after_five_wrong_codes(test_client, monkeypatch) -> None:
+    import base64
+    import secrets
+
+    client, factory = test_client
+    token_key = Fernet.generate_key()
+    monkeypatch.setattr(settings, "two_factor_encryption_key", token_key.decode())
+    create_account(client, factory, "twofactor-limit@example.test", "twofactor_limit")
+    secret = secrets.token_bytes(20)
+    encoded_secret = base64.b32encode(secret).decode().rstrip("=")
+    encrypted_secret = Fernet(token_key).encrypt(encoded_secret.encode()).decode()
+
+    with factory() as db:
+        user = db.scalar(select(User).where(User.email == "twofactor-limit@example.test"))
+        assert user is not None
+        from agora_api.models import TwoFactorSecret
+        db.add(TwoFactorSecret(
+            user_id=user.id,
+            secret_encrypted=encrypted_secret,
+            enabled=True,
+        ))
+        db.commit()
+
+    challenge = client.post("/api/v1/auth/login", json={
+        "email": "twofactor-limit@example.test",
+        "password": "Strong-Test-Password-123",
+    })
+    assert challenge.status_code == 200
+    challenge_token = challenge.json()["challenge_token"]
+    current_code = account_security._totp(secret)
+    wrong_code = f"{(int(current_code) + 1) % 1_000_000:06d}"
+
+    for _ in range(5):
+        response = client.post("/api/v1/auth/2fa/login", json={
+            "challenge_token": challenge_token,
+            "code": wrong_code,
+        })
+        assert response.status_code == 401
+
+    blocked = client.post("/api/v1/auth/2fa/login", json={
+        "challenge_token": challenge_token,
+        "code": wrong_code,
+    })
+    assert blocked.status_code == 429
+    assert int(blocked.headers["retry-after"]) > 0
