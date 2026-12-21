@@ -941,3 +941,25 @@ def test_registration_rate_limit_blocks_repeated_account_creation_requests(test_
     })
     assert blocked.status_code == 429
     assert int(blocked.headers["retry-after"]) > 0
+
+
+def test_password_reset_requests_are_rate_limited_without_email_enumeration(test_client) -> None:
+    client, factory = test_client
+    create_account(client, factory, "reset-limit@example.test", "reset_limit")
+    payload = {"email": "reset-limit@example.test"}
+
+    for _ in range(3):
+        response = client.post("/api/v1/auth/password-reset/request", json=payload)
+        assert response.status_code == 200
+        assert response.json()["sent"] is True
+
+    blocked = client.post("/api/v1/auth/password-reset/request", json=payload)
+    assert blocked.status_code == 429
+    assert int(blocked.headers["retry-after"]) > 0
+
+    # Unknown addresses still receive the same generic response before a limit is reached.
+    unknown = client.post("/api/v1/auth/password-reset/request", json={
+        "email": "unknown-reset@example.test",
+    })
+    assert unknown.status_code == 200
+    assert unknown.json()["sent"] is True
