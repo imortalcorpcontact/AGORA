@@ -100,6 +100,34 @@ def _totp(secret: bytes, timestamp: int | None = None) -> str:
 def _verify_totp(secret: bytes, code: str) -> bool:
     return any(hmac.compare_digest(_totp(secret, int(time.time()) + shift * 30), code) for shift in (-1, 0, 1))
 
+def _totp_attempt_fingerprint(user_id, action: str) -> str:
+    return hashlib.sha256(f"totp-{action}\\0{user_id}".encode()).hexdigest()
+
+
+def _check_totp_attempt_limit(db: Session, user_id, action: str) -> tuple[str, datetime]:
+    now = datetime.now(UTC)
+    fingerprint = _totp_attempt_fingerprint(user_id, action)
+    window_start = now - timedelta(minutes=5)
+    attempts = db.scalar(
+        select(func.count(LoginAttempt.id)).where(
+            LoginAttempt.fingerprint == fingerprint,
+            LoginAttempt.attempted_at >= window_start,
+        )
+    ) or 0
+    if attempts >= 5:
+        raise HTTPException(
+            status_code=429,
+            detail="Trop de codes incorrects. Réessaie dans cinq minutes.",
+            headers={"Retry-After": "300"},
+        )
+    return fingerprint, now
+
+
+def _record_bad_totp_attempt(db: Session, fingerprint: str, now: datetime) -> None:
+    db.add(LoginAttempt(fingerprint=fingerprint, attempted_at=now))
+    db.commit()
+
+
 
 
 class EmailInput(BaseModel):
@@ -236,13 +264,16 @@ def enable_2fa(payload: CodeInput, user: User = CURRENT, db: Session = DB):
     item = db.get(TwoFactorSecret, user.id)
     if item is None:
         raise HTTPException(status_code=404, detail="Commence par configurer la double authentification.")
+    fingerprint, now = _check_totp_attempt_limit(db, user.id, "enable")
     try:
         encoded = _fernet().decrypt(item.secret_encrypted.encode()).decode()
         secret = base64.b32decode(encoded + "=" * (-len(encoded) % 8))
     except (InvalidToken, ValueError):
         raise HTTPException(status_code=500, detail="Secret 2FA illisible.") from None
     if not _verify_totp(secret, payload.code):
+        _record_bad_totp_attempt(db, fingerprint, now)
         raise HTTPException(status_code=400, detail="Code incorrect.")
+    db.execute(delete(LoginAttempt).where(LoginAttempt.fingerprint == fingerprint))
     item.enabled = True
     db.commit()
     return {"enabled": True}
@@ -253,13 +284,16 @@ def disable_2fa(payload: dict, user: User = CURRENT, db: Session = DB):
     item = db.get(TwoFactorSecret, user.id)
     if item is None or not item.enabled or not _verify_password(str(payload.get("password", "")), user.password_hash):
         raise HTTPException(status_code=400, detail="Mot de passe incorrect ou 2FA inactive.")
+    fingerprint, now = _check_totp_attempt_limit(db, user.id, "disable")
     try:
         encoded = _fernet().decrypt(item.secret_encrypted.encode()).decode()
         secret = base64.b32decode(encoded + "=" * (-len(encoded) % 8))
     except (InvalidToken, ValueError):
         raise HTTPException(status_code=500, detail="Secret 2FA illisible.") from None
     if not _verify_totp(secret, str(payload.get("code", ""))):
+        _record_bad_totp_attempt(db, fingerprint, now)
         raise HTTPException(status_code=400, detail="Code 2FA incorrect.")
+    db.execute(delete(LoginAttempt).where(LoginAttempt.fingerprint == fingerprint))
     db.delete(item)
     db.commit()
     return {"enabled": False}
