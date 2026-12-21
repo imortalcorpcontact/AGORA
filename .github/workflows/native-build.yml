@@ -126,14 +126,14 @@ jobs:
           """
           s = s.replace(marker, marker + signing, 1)
           import re
-          m = re.search(r"buildTypes\\s*\\{", s)
+          m = re.search(r"buildTypes\s*\{", s)
           if not m:
               raise SystemExit("Could not find Android buildTypes block.")
-          release = re.search(r"release\\s*\\{", s[m.end():])
+          release = re.search(r"release\s*\{", s[m.end():])
           if not release:
               raise SystemExit("Could not find release build type.")
           pos = m.end() + release.end()
-          s = s[:pos] + "\\n                signingConfig signingConfigs.release" + s[pos:]
+          s = s[:pos] + "\n                signingConfig signingConfigs.release" + s[pos:]
           p.write_text(s)
           PY
       - name: Build signed Android release APK
