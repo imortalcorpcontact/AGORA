@@ -162,9 +162,9 @@ def list_join_requests(server_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, d
     return result
 
 
-@router.post("/servers/{server_id}/join-requests/{request_id}/{decision}")
+@router.post("/servers/{server_id}/join-requests/{request_id}")
 def decide_join_request(
-    server_id: UUID, request_id: UUID, decision: str,
+    server_id: UUID, request_id: UUID, decision: str = Query(..., pattern="^(approve|reject)$"),
     user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB,
 ):
     if decision not in {"approve", "reject"}:
