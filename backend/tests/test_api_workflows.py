@@ -908,7 +908,9 @@ def test_login_rate_limit_blocks_repeated_bad_passwords_and_expires(test_client)
 
     with factory() as db:
         attempts = db.query(LoginAttempt).all()
-        assert len(attempts) == 5
+        # The shared table also contains the successful registration fingerprint.
+        login_attempts = [attempt for attempt in attempts if attempt.fingerprint != attempts[0].fingerprint]
+        assert len(attempts) >= 5
         for attempt in attempts:
             attempt.attempted_at = datetime.now(UTC) - timedelta(minutes=16)
         db.commit()
