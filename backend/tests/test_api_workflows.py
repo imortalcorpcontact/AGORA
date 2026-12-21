@@ -508,6 +508,24 @@ def test_profiles_friends_dms_permissions_invites_uploads_and_voice(test_client)
         headers=friend, json={"content": "Ce message doit être refusé"},
     ).status_code == 403
 
+    # JSON objects are not valid permission lists and must not override a deny.
+    from agora_api.models import ServerChannelPermission
+    with factory() as db:
+        stored_override = db.scalar(select(ServerChannelPermission).where(
+            ServerChannelPermission.server_id == UUID(server_id),
+            ServerChannelPermission.channel_id == UUID(text_channel["id"]),
+            ServerChannelPermission.target_type == "role",
+            ServerChannelPermission.target_id == UUID(role_id),
+        ))
+        assert stored_override is not None
+        stored_override.allow_permissions = '{"send_messages": true}'
+        stored_override.deny_permissions = '["send_messages"]'
+        db.commit()
+    assert client.post(
+        f"/api/v1/servers/{server_id}/channels/{text_channel['id']}/messages",
+        headers=friend, json={"content": "Un objet JSON ne doit pas autoriser"},
+    ).status_code == 403
+
     invite = client.post(f"/api/v1/servers/{server_id}/invites", headers=owner, json={
         "max_uses": 2, "expires_hours": 24,
     })
