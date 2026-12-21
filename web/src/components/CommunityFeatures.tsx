@@ -61,6 +61,9 @@ export function ChatAttachmentView({token,attachment,onError}:{token:string;atta
 export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseConversation }: { token: string; user: Person; mode: "profile" | "friends" | "messages"; onOpenConversation?: (personId:string)=>void; onCloseConversation?: () => void }) {
   const [profile, setProfile] = useState({ username: user.username, bio: "", status: "online", theme: "system", pronouns: "" });
   const [avatarUrl,setAvatarUrl]=useState("");const [bannerUrl,setBannerUrl]=useState("");const [animatedAvatarUrl,setAnimatedAvatarUrl]=useState("");const [animatedBannerUrl,setAnimatedBannerUrl]=useState("");
+  const [appearance,setAppearance]=useState({accent_color:"#8275d8",background_color:"#17171c",text_color:"#ececf0"});
+  const [appearancePremium,setAppearancePremium]=useState(false);
+  const [appearanceSaving,setAppearanceSaving]=useState(false);
   const animatedAvatarSrc=useAuthenticatedImage(animatedAvatarUrl,token);
   const animatedBannerSrc=useAuthenticatedImage(animatedBannerUrl,token);
   const [friends, setFriends] = useState<Person[]>([]);
@@ -86,7 +89,7 @@ export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseC
     void Promise.all([
       api<Record<string, string>>(`/profiles/${user.handle}`, token),
       refreshFriends(),
-    ]).then(([p]) => { setProfile({ username: p.username ?? user.username, bio: p.bio ?? "", status: p.status ?? "online", theme: p.theme ?? "system", pronouns: p.pronouns ?? "" }); setAvatarUrl(p.avatar_url ?? ""); setBannerUrl(p.banner_url ?? ""); setAnimatedAvatarUrl(p.animated_avatar_url ?? ""); setAnimatedBannerUrl(p.animated_banner_url ?? ""); })
+    ]).then(([p]) => { setProfile({ username: p.username ?? user.username, bio: p.bio ?? "", status: p.status ?? "online", theme: p.theme ?? "system", pronouns: p.pronouns ?? "" }); setAvatarUrl(p.avatar_url ?? ""); setBannerUrl(p.banner_url ?? ""); setAnimatedAvatarUrl(p.animated_avatar_url ?? ""); setAnimatedBannerUrl(p.animated_banner_url ?? ""); setAppearance({accent_color:p.accent_color ?? "#8275d8",background_color:p.background_color ?? "#17171c",text_color:p.text_color ?? "#ececf0"}); })
       .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Chargement impossible."));
   }, [token, user.handle]);
 
@@ -108,6 +111,20 @@ export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseC
     const form=new FormData();form.append("file",file);
     try { const r=await api<{url:string}>(`/profiles/me/assets?kind=${kind}`,token,{method:"POST",body:form});if(kind==="avatar")setAvatarUrl(r.url);else setBannerUrl(r.url);setMessage(kind==="avatar"?"Photo de profil mise à jour.":"Bannière mise à jour."); }
     catch(cause){setError(cause instanceof Error?cause.message:"Image impossible à envoyer.");}
+  }
+  async function uploadAnimatedAsset(kind:"avatar"|"banner",file:File) {
+    setError("");setMessage("");
+    if(file.type!=="image/gif"){setError("Choisis un fichier GIF animé.");return;}
+    if(file.size>8*1024*1024){setError("Le GIF doit peser au maximum 8 Mo.");return;}
+    const form=new FormData();form.append("file",file);
+    try{const result=await api<{url:string}>(`/features/profile/animated-assets/${kind}`,token,{method:"POST",body:form});const refreshed=`${result.url}?v=${Date.now()}`;if(kind==="avatar")setAnimatedAvatarUrl(refreshed);else setAnimatedBannerUrl(refreshed);setMessage(kind==="avatar"?"Avatar animé mis à jour.":"Bannière animée mise à jour.");}
+    catch(cause){setError(cause instanceof Error?cause.message:"Envoi du GIF impossible.");}
+  }
+  async function saveAppearance(event:FormEvent){
+    event.preventDefault();setError("");setMessage("");setAppearanceSaving(true);
+    try{const result=await api<{accent_color:string;background_color:string;text_color:string}>("/features/profile/appearance",token,{method:"PUT",body:JSON.stringify(appearance)});setAppearance(result);setMessage("Couleurs du profil enregistrées.");}
+    catch(cause){setError(cause instanceof Error?cause.message:"Enregistrement des couleurs impossible.");}
+    finally{setAppearanceSaving(false);}
   }
   async function saveProfile(event: FormEvent) {
     event.preventDefault(); setError(""); setMessage("");
@@ -169,12 +186,24 @@ export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseC
       {avatarUrl && <img className="profile-avatar-preview" src={`${API}${avatarUrl}`} alt="Avatar du profil"/>}{animatedAvatarSrc && <img className="profile-avatar-preview" src={animatedAvatarSrc} alt="Avatar animé du profil"/>}{animatedBannerSrc && <img className="profile-banner-preview" src={animatedBannerSrc} alt="Bannière animée du profil"/>}
       <label>Nom affiché</label><input value={profile.username} onChange={e => setProfile({...profile, username:e.target.value})} minLength={2} maxLength={40} required/>
       <label>Photo de profil</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const file=e.target.files?.[0];if(file)void uploadProfileAsset("avatar",file);}}/>
+      <label>Avatar animé (GIF · 8 Mo max · AGORA Plus)</label><input type="file" accept="image/gif,.gif" onChange={e=>{const file=e.target.files?.[0];if(file)void uploadAnimatedAsset("avatar",file);}}/>
       <label>Bannière</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const file=e.target.files?.[0];if(file)void uploadProfileAsset("banner",file);}}/>
+      <label>Bannière animée (GIF · 8 Mo max · AGORA Plus)</label><input type="file" accept="image/gif,.gif" onChange={e=>{const file=e.target.files?.[0];if(file)void uploadAnimatedAsset("banner",file);}}/>
       <label>À propos</label><textarea value={profile.bio} onChange={e => setProfile({...profile, bio:e.target.value})} maxLength={500}/>
       <label>Pronoms (facultatif)</label><input value={profile.pronouns} onChange={e => setProfile({...profile, pronouns:e.target.value})} maxLength={40}/>
       <label>Statut</label><select value={profile.status} onChange={e => setProfile({...profile,status:e.target.value})}><option value="online">En ligne</option><option value="away">Absent</option><option value="dnd">Ne pas déranger</option><option value="invisible">Invisible</option></select>
       <label>Thème du profil</label><select value={profile.theme} onChange={e => setProfile({...profile,theme:e.target.value})}><option value="system">Système</option><option value="dark">Sombre</option><option value="light">Clair</option></select>
       <button type="submit">Enregistrer le profil</button>
+    </form>
+    {mode==="profile"&&<form className="feature-panel profile-appearance-editor" onSubmit={saveAppearance}>
+      <h2>Couleurs de profil</h2><p>{appearancePremium?"Personnalise les couleurs de ton profil.":"La personnalisation des couleurs est réservée à AGORA Plus."}</p>
+      <div className="profile-color-fields">
+        <label>Couleur principale<input type="color" value={appearance.accent_color} onChange={e=>setAppearance({...appearance,accent_color:e.target.value})}/></label>
+        <label>Fond<input type="color" value={appearance.background_color} onChange={e=>setAppearance({...appearance,background_color:e.target.value})}/></label>
+        <label>Texte<input type="color" value={appearance.text_color} onChange={e=>setAppearance({...appearance,text_color:e.target.value})}/></label>
+      </div>
+      <div className="profile-color-preview" style={{background:appearance.background_color,color:appearance.text_color,borderColor:appearance.accent_color}}><strong>Aperçu de ton profil</strong><span>Un lycée. Une communauté.</span><button type="button" style={{background:appearance.accent_color,color:appearance.text_color}}>Bouton exemple</button></div>
+      <button type="submit" disabled={!appearancePremium||appearanceSaving}>{appearanceSaving?"Enregistrement…":"Enregistrer les couleurs"}</button>
     </form>}
     {mode === "messages" && <div className="messages-page-grid">
       {!selected && <section className="feature-panel"><h2>Conversations</h2>
