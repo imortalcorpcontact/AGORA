@@ -22,6 +22,7 @@ from agora_api.database import get_db
 from agora_api.models import (
     EmailAction,
     LoginAttempt,
+    LoginAttempt,
     LoginChallenge,
     TwoFactorSecret,
     User,
