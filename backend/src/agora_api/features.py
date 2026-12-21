@@ -51,10 +51,6 @@ def sanitize_animated_gif(data: bytes) -> bytes:
     except FileValidationError as exc:
         raise HTTPException(status_code=415, detail="GIF invalide.") from exc
     try:
-        validate_image(data, "image/gif", allow_animation=True)
-    except FileValidationError as exc:
-        raise HTTPException(status_code=415, detail="GIF invalide.") from exc
-    try:
         with Image.open(BytesIO(data)) as source:
             if source.format != "GIF" or source.n_frames < 2:
                 raise ValueError("GIF animé requis.")
