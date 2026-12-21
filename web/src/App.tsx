@@ -722,6 +722,14 @@ export default function App() {
             <div className="server-icon-rail">
             <div className="server-list-heading"><span>ESPACES</span><button type="button" title="Découvrir les serveurs" onClick={()=>setPage("directory")}>⌕</button></div>
             <div className="channel-server-picker"><small>MES SERVEURS</small>{servers.map((server) => <button className={selectedServer === server.id ? "selected" : ""} key={server.id} title={server.name} onClick={() => void openServer(server)}><span className="server-guild-avatar">{server.name.trim().slice(0, 2).toUpperCase()}</span><span className="server-guild-name">{server.name}</span></button>)}</div>
+              <div className="guild-user-panel">
+                <button type="button" className="guild-user-profile" onClick={()=>setPage("profile")} title="Ouvrir mon profil">
+                  <span className="guild-user-avatar">{user.username.trim().slice(0,1).toUpperCase()}</span>
+                  <span className="guild-user-identity"><strong>{user.username}</strong><small>En ligne</small></span>
+                </button>
+                <button type="button" className="guild-user-settings" onClick={()=>setPage("settings")} title="Paramètres">⚙</button>
+                <button type="button" className="guild-user-logout" onClick={logout} title="Se déconnecter">↪</button>
+              </div>
             </div>
             <div className="channel-sidebar">
             {selectedServer&&<>
