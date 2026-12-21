@@ -175,6 +175,13 @@ export default function App() {
   const [suggestionResponses, setSuggestionResponses] = useState<Record<string, string>>({});
 
   useEffect(() => {
+    const closeMenu=(event:MouseEvent)=>{if(!(event.target as HTMLElement|null)?.closest(".message-context-menu"))setMessageContextMenu(null);};
+    const closeOnEscape=(event:KeyboardEvent)=>{if(event.key==="Escape"){setMessageContextMenu(null);setForwardMessage(null);}};
+    document.addEventListener("pointerdown",closeMenu);document.addEventListener("keydown",closeOnEscape);
+    return()=>{document.removeEventListener("pointerdown",closeMenu);document.removeEventListener("keydown",closeOnEscape);};
+  },[]);
+
+  useEffect(() => {
     if (!token || !selectedServer) { setServerMembers([]); return; }
     let active=true;
     void request<{id:string;username:string;handle:string;role:string}[]>(`/servers/${selectedServer}/members`,token)
