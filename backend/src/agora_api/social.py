@@ -74,9 +74,11 @@ def can(server_id: UUID, user_id: UUID, permission: str, db: Session,
     granted = set()
     for custom_role in assigned_roles:
         try:
-            granted.update(json.loads(custom_role.permissions))
+            decoded = json.loads(custom_role.permissions or "[]")
         except (TypeError, ValueError):
             continue
+        if isinstance(decoded, list):
+            granted.update(value for value in decoded if isinstance(value, str))
     aliases = {
         "read_messages": "read_history",
         "upload_files": "attach_files",
