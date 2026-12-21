@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from agora_api.database import get_db
@@ -17,6 +17,7 @@ from agora_api.file_validation import FileValidationError, validate_image
 from agora_api.models import (
     DeletedAccountRecord,
     EmailAction,
+    LoginAttempt,
     LoginChallenge,
     PlatformRole,
     PlatformSetting,
@@ -313,13 +314,49 @@ async def upload_school_card(
     }
 
 
+def _login_attempt_key(email: str, request: Request) -> str:
+    # Store only a one-way fingerprint of the normalized email and direct peer IP.
+    peer_ip = request.client.host if request.client else "unknown"
+    material = f"{email.strip().lower()}\\0{peer_ip}".encode()
+    return hashlib.sha256(material).hexdigest()
+
+
 @router.post("/login")
 def login(payload: LoginInput, request: Request, db: Session = DB) -> dict[str, str]:
     from agora_api.workspace import assert_ip_allowed
     assert_ip_allowed(request, db)
-    user = db.scalar(select(User).where(User.email == payload.email.strip().lower()))
+    now = datetime.now(UTC)
+    email = payload.email.strip().lower()
+    attempt_key = _login_attempt_key(email, request)
+    window_start = now - timedelta(minutes=15)
+    attempts = db.scalar(
+        select(func.count(LoginAttempt.id)).where(
+            LoginAttempt.fingerprint == attempt_key,
+            LoginAttempt.attempted_at >= window_start,
+        )
+    ) or 0
+    if attempts >= 5:
+        oldest = db.scalar(
+            select(LoginAttempt.attempted_at)
+            .where(LoginAttempt.fingerprint == attempt_key, LoginAttempt.attempted_at >= window_start)
+            .order_by(LoginAttempt.attempted_at.asc())
+            .limit(1)
+        )
+        retry_after = max(1, int((oldest + timedelta(minutes=15) - now).total_seconds())) if oldest else 60
+        raise HTTPException(
+            status_code=429,
+            detail="Trop de tentatives de connexion. Réessaie dans quelques minutes.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    user = db.scalar(select(User).where(User.email == email))
     if user is None or not _verify_password(payload.password, user.password_hash):
+        if attempts == 0:
+            db.execute(delete(LoginAttempt).where(LoginAttempt.attempted_at < now - timedelta(days=1)))
+        db.add(LoginAttempt(fingerprint=attempt_key, attempted_at=now))
+        db.commit()
         raise HTTPException(status_code=401, detail="Identifiants incorrects.")
+    db.execute(delete(LoginAttempt).where(LoginAttempt.fingerprint == attempt_key))
     if user.account_type != "student":
         raise HTTPException(status_code=403, detail="AGORA est réservée aux élèves et étudiants.")
     if user.verification_status == "rejected":
