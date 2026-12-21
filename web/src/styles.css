@@ -1430,3 +1430,271 @@ body{background:var(--agora-bg)!important;color:var(--agora-text);background-ima
  .shell:has(.server-workspace) .server-list{grid-template-columns:58px minmax(0,1fr)}
  .shell:has(.server-workspace) .guild-user-panel{left:58px;padding-left:7px;padding-right:7px}
 }
+
+
+/* AGORA left navigation redesign — compact, balanced and readable */
+@media (min-width: 701px) {
+  .shell:has(.server-workspace) .server-workspace,
+  .shell:has(.server-workspace) .server-workspace:has(.member-sidebar) {
+    grid-template-columns: 326px minmax(0,1fr) 232px !important;
+  }
+  .shell:has(.server-workspace) .server-list {
+    position: relative;
+    display: grid !important;
+    grid-template-columns: 72px 254px !important;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #20232b;
+    border-right: 1px solid #17191f;
+  }
+  .shell:has(.server-workspace) .server-icon-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px 8px 84px;
+    overflow-y: auto;
+    background: #17191f;
+    border-right: 1px solid #292d37;
+  }
+  .shell:has(.server-workspace) .server-list-heading {
+    width: 100%;
+    padding: 0 0 12px;
+    border-bottom: 1px solid #292d37;
+  }
+  .shell:has(.server-workspace) .server-list-heading button {
+    width: 42px;
+    height: 42px;
+    border: 1px solid #343946;
+    border-radius: 14px;
+    background: #252a35;
+    color: #b8aaff;
+    transition: background .18s ease, transform .18s ease;
+  }
+  .shell:has(.server-workspace) .server-list-heading button:hover {
+    background: #343b4b;
+    transform: translateY(-2px);
+  }
+  .shell:has(.server-workspace) .channel-server-picker {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    padding: 2px 0 14px;
+  }
+  .shell:has(.server-workspace) .channel-server-picker > button {
+    width: 46px;
+    height: 46px;
+    border: 2px solid transparent;
+    border-radius: 16px;
+    background: #292f3b;
+    box-shadow: 0 2px 5px #0002;
+    transition: border-radius .18s ease, background .18s ease, transform .18s ease;
+  }
+  .shell:has(.server-workspace) .channel-server-picker > button:hover {
+    border-radius: 12px;
+    background: #3a4252;
+    transform: translateY(-2px);
+  }
+  .shell:has(.server-workspace) .channel-server-picker > button.selected {
+    border-color: #9c8dff;
+    border-radius: 13px;
+    background: linear-gradient(145deg,#7868d8,#5949ae);
+    box-shadow: 0 4px 14px #7868d844;
+  }
+  .shell:has(.server-workspace) .channel-server-picker > button.selected::before {
+    left: -9px;
+    top: 10px;
+    width: 4px;
+    height: 26px;
+    background: #b8aaff;
+  }
+  .shell:has(.server-workspace) .server-guild-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    font-size: 11px;
+  }
+  .shell:has(.server-workspace) .channel-sidebar {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 12px 88px;
+    background: #20232b;
+    scrollbar-width: thin;
+    scrollbar-color: #3b414e transparent;
+  }
+  .shell:has(.server-workspace) .channel-server-title {
+    min-height: 60px;
+    margin: 0 -12px 12px;
+    padding: 0 17px;
+    background: #20232b;
+    border-bottom: 1px solid #303541;
+  }
+  .shell:has(.server-workspace) .channel-server-title strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 720;
+    letter-spacing: -.02em;
+  }
+  .shell:has(.server-workspace) .channel-server-title button {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: #2b303b;
+  }
+  .shell:has(.server-workspace) .server-channel-category {
+    margin: 7px 0 13px;
+  }
+  .shell:has(.server-workspace) .channel-group-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 8px 6px;
+    color: #858e9f;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .095em;
+  }
+  .shell:has(.server-workspace) .server-channel-category > button {
+    width: 100%;
+    min-height: 37px;
+    margin: 2px 0;
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: #aab2c1;
+    font-size: 12px;
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
+  }
+  .shell:has(.server-workspace) .server-channel-category > button:hover {
+    background: #2b303b;
+    color: #f3f4f8;
+  }
+  .shell:has(.server-workspace) .server-channel-category > button.selected {
+    border-color: #46415f;
+    background: linear-gradient(90deg,#39334f,#302e3c);
+    color: #fff;
+    box-shadow: inset 3px 0 #9c8dff;
+  }
+  .shell:has(.server-workspace) .server-channel-category > button .channel-kind {
+    width: 18px;
+    color: #8993a5;
+    font-size: 15px;
+  }
+  .shell:has(.server-workspace) .channel-create-form {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) 62px 30px;
+    gap: 5px;
+    margin: 15px 0 12px;
+    padding: 8px;
+    border: 1px solid #343a47;
+    border-radius: 11px;
+    background: #191c24;
+  }
+  .shell:has(.server-workspace) .channel-create-form input,
+  .shell:has(.server-workspace) .channel-create-form select {
+    min-width: 0;
+    height: 34px;
+    padding: 0 7px;
+    border: 0;
+    border-radius: 6px;
+    background: #252a35;
+    color: #e9ebf2;
+    font-size: 10px;
+  }
+  .shell:has(.server-workspace) .channel-create-form button {
+    width: 30px;
+    height: 34px;
+    border: 0;
+    border-radius: 7px;
+    background: #7668c7;
+    color: white;
+  }
+  .shell:has(.server-workspace) .guild-user-panel {
+    position: absolute;
+    left: 72px;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 72px;
+    padding: 10px 12px;
+    border-top: 1px solid #343a47;
+    background: #252a34;
+    box-shadow: 0 -8px 24px #0002;
+  }
+  .shell:has(.server-workspace) .guild-user-profile {
+    gap: 10px;
+    padding: 5px;
+    border-radius: 9px;
+  }
+  .shell:has(.server-workspace) .guild-user-profile:hover {
+    background: #343b48;
+  }
+  .shell:has(.server-workspace) .guild-user-avatar {
+    position: relative;
+    width: 38px;
+    height: 38px;
+    flex-basis: 38px;
+    border: 2px solid #414b60;
+    background: linear-gradient(145deg,#8274df,#4d5fb4);
+  }
+  .shell:has(.server-workspace) .guild-user-identity strong { font-size: 12px; }
+  .shell:has(.server-workspace) .guild-user-identity small { font-size: 10px; }
+  .shell:has(.server-workspace) .guild-user-settings,
+  .shell:has(.server-workspace) .guild-user-logout {
+    width: 32px;
+    height: 34px;
+    border-radius: 8px;
+    font-size: 15px;
+  }
+}
+@media (min-width: 701px) and (max-width: 1100px) {
+  .shell:has(.server-workspace) .server-workspace,
+  .shell:has(.server-workspace) .server-workspace:has(.member-sidebar) {
+    grid-template-columns: 286px minmax(0,1fr) 190px !important;
+  }
+  .shell:has(.server-workspace) .server-list { grid-template-columns: 62px 224px !important; }
+  .shell:has(.server-workspace) .guild-user-panel { left: 62px; padding-left: 8px; padding-right: 8px; }
+}
+@media (max-width: 700px) {
+  .shell:has(.server-workspace) .server-list {
+    display: flex !important;
+    flex-direction: column !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #20232b;
+  }
+  .shell:has(.server-workspace) .server-icon-rail {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: #17191f;
+    border-bottom: 1px solid #303541;
+  }
+  .shell:has(.server-workspace) .channel-sidebar {
+    padding: 9px 12px 12px;
+    background: #20232b;
+  }
+  .shell:has(.server-workspace) .channel-server-title {
+    min-height: 42px;
+    margin: 0 0 8px;
+    padding: 0 5px 8px;
+    background: transparent;
+  }
+  .shell:has(.server-workspace) .channel-server-picker > button {
+    width: 39px;
+    height: 39px;
+    flex-basis: 39px;
+  }
+  .shell:has(.server-workspace) .guild-user-panel { display: none; }
+}
