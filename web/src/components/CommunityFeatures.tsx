@@ -89,7 +89,8 @@ export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseC
     void Promise.all([
       api<Record<string, string>>(`/profiles/${user.handle}`, token),
       refreshFriends(),
-    ]).then(([p]) => { setProfile({ username: p.username ?? user.username, bio: p.bio ?? "", status: p.status ?? "online", theme: p.theme ?? "system", pronouns: p.pronouns ?? "" }); setAvatarUrl(p.avatar_url ?? ""); setBannerUrl(p.banner_url ?? ""); setAnimatedAvatarUrl(p.animated_avatar_url ?? ""); setAnimatedBannerUrl(p.animated_banner_url ?? ""); setAppearance({accent_color:p.accent_color ?? "#8275d8",background_color:p.background_color ?? "#17171c",text_color:p.text_color ?? "#ececf0"}); })
+      api<{premium:boolean;accent_color:string;background_color:string;text_color:string}>("/features/profile/appearance",token),
+    ]).then(([p,,appearanceResult]) => { setProfile({ username: p.username ?? user.username, bio: p.bio ?? "", status: p.status ?? "online", theme: p.theme ?? "system", pronouns: p.pronouns ?? "" }); setAvatarUrl(p.avatar_url ?? ""); setBannerUrl(p.banner_url ?? ""); setAnimatedAvatarUrl(p.animated_avatar_url ?? ""); setAnimatedBannerUrl(p.animated_banner_url ?? ""); setAppearance({accent_color:appearanceResult.accent_color ?? p.accent_color ?? "#8275d8",background_color:appearanceResult.background_color ?? p.background_color ?? "#17171c",text_color:appearanceResult.text_color ?? p.text_color ?? "#ececf0"});setAppearancePremium(appearanceResult.premium); })
       .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Chargement impossible."));
   }, [token, user.handle]);
 
