@@ -467,6 +467,24 @@ def test_profiles_friends_dms_permissions_invites_uploads_and_voice(test_client)
         headers=owner, json={"role_ids": [role_id]},
     )
     assert assigned_custom.status_code == 200
+
+    # Even a role manager must not delegate the full administrator bypass.
+    manager_role = client.post(f"/api/v1/servers/{server_id}/roles", headers=owner, json={
+        "name": "Gestionnaire", "color": "#aa8844", "position": 2,
+        "permissions": ["manage_roles"], "mentionable": False, "hoist": False,
+    })
+    assert manager_role.status_code == 201
+    assigned_manager = client.put(
+        f"/api/v1/servers/{server_id}/members/{member_id}/roles",
+        headers=owner, json={"role_ids": [role_id, manager_role.json()["id"]]},
+    )
+    assert assigned_manager.status_code == 200
+    delegated_admin = client.post(f"/api/v1/servers/{server_id}/roles", headers=friend, json={
+        "name": "Admin délégué", "color": "#cc4444", "position": 1,
+        "permissions": ["administrator"], "mentionable": False, "hoist": False,
+    })
+    assert delegated_admin.status_code == 403
+
     # A custom grant can restore a capability denied by the legacy member default.
     client.put(f"/api/v1/servers/{server_id}/permissions", headers=owner, json={
         "role": "member", "permission": "send_messages", "allowed": False,
