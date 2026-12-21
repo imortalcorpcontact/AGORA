@@ -123,17 +123,69 @@ def join_server(server_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, db: Sess
     if db.get(ServerMember, (server_id, user.id)) is not None:
         return {"server_id": str(server_id), "joined": True}
     if server.visibility == "request":
-        pending = db.scalar(select(ServerJoinRequest).where(
+        existing = db.scalar(select(ServerJoinRequest).where(
             ServerJoinRequest.server_id == server_id, ServerJoinRequest.user_id == user.id,
-            ServerJoinRequest.status == "pending",
         ))
-        if pending is None:
+        if existing is None:
             db.add(ServerJoinRequest(server_id=server_id, user_id=user.id, status="pending"))
-            db.commit()
+        elif existing.status != "pending":
+            existing.status = "pending"
+            existing.created_at = datetime.now(UTC)
+        db.commit()
         return {"server_id": str(server_id), "joined": False, "request_pending": True}
     db.add(ServerMember(server_id=server_id, user_id=user.id, role="member"))
     db.commit()
     return {"server_id": str(server_id), "joined": True}
+
+
+@router.get("/servers/{server_id}/join-requests")
+def list_join_requests(server_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
+    if not can(server_id, user.id, "manage_server", db):
+        raise HTTPException(status_code=403, detail="Permission de gestion du serveur manquante.")
+    requests = db.scalars(
+        select(ServerJoinRequest).where(
+            ServerJoinRequest.server_id == server_id,
+            ServerJoinRequest.status == "pending",
+        ).order_by(ServerJoinRequest.created_at.asc()).limit(200)
+    ).all()
+    result = []
+    for item in requests:
+        applicant = db.get(User, item.user_id)
+        if applicant is not None:
+            result.append({
+                "id": str(item.id),
+                "user_id": str(applicant.id),
+                "username": applicant.username,
+                "handle": applicant.handle,
+                "created_at": item.created_at.isoformat(),
+            })
+    return result
+
+
+@router.post("/servers/{server_id}/join-requests/{request_id}/{decision}")
+def decide_join_request(
+    server_id: UUID, request_id: UUID, decision: str,
+    user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB,
+):
+    if decision not in {"approve", "reject"}:
+        raise HTTPException(status_code=422, detail="Décision invalide.")
+    if not can(server_id, user.id, "manage_server", db):
+        raise HTTPException(status_code=403, detail="Permission de gestion du serveur manquante.")
+    item = db.get(ServerJoinRequest, request_id)
+    if item is None or item.server_id != server_id or item.status != "pending":
+        raise HTTPException(status_code=404, detail="Demande introuvable ou déjà traitée.")
+    if decision == "approve":
+        if db.get(ServerMember, (server_id, item.user_id)) is None:
+            db.add(ServerMember(server_id=server_id, user_id=item.user_id, role="member"))
+        item.status = "approved"
+        notify(db, item.user_id, "server_join_approved", "Demande acceptée",
+               "Ta demande pour rejoindre le serveur a été acceptée.", {"server_id": str(server_id)})
+    else:
+        item.status = "rejected"
+        notify(db, item.user_id, "server_join_rejected", "Demande refusée",
+               "Ta demande pour rejoindre le serveur a été refusée.", {"server_id": str(server_id)})
+    db.commit()
+    return {"id": str(item.id), "status": item.status}
 
 
 @router.get("/servers/{server_id}/channels")
