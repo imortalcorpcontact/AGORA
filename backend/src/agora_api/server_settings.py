@@ -28,9 +28,13 @@ PERMISSIONS = {
     "manage_server", "create_invite", "kick_members", "ban_members",
     "manage_messages", "view_audit_log", "send_messages", "send_tts",
     "manage_messages_threads", "embed_links", "attach_files", "read_history",
-    "mention_everyone", "use_external_emoji", "add_reactions", "connect",
-    "speak", "video", "mute_members", "deafen_members", "move_members",
-    "manage_voice", "manage_webhooks",
+    "mention_everyone", "mention_roles", "use_external_emoji", "use_external_stickers",
+    "add_reactions", "connect", "speak", "video", "stream", "mute_members",
+    "deafen_members", "move_members", "manage_voice", "manage_webhooks",
+    "view_members", "change_nickname", "manage_nicknames", "manage_member_roles",
+    "create_public_threads", "create_private_threads", "send_messages_in_threads",
+    "use_application_commands", "view_events", "create_events", "manage_events",
+    "manage_emojis_and_stickers", "create_expressions",
 }
 
 
