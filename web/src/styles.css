@@ -2609,3 +2609,57 @@ body{background:var(--agora-bg)!important;color:var(--agora-text);background-ima
   .discord-channel-permission-heading input { width:100%; }
   .discord-permission-targets { grid-template-columns:minmax(0,1fr); }
 }
+
+
+/* Profile appearance and account security panels. */
+.profile-appearance-editor { display:flex; flex-direction:column; gap:14px; }
+.profile-appearance-editor h2 { margin:0; }
+.profile-appearance-editor > p { margin:0; opacity:.72; font-size:13px; }
+.profile-color-fields {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px;
+}
+.profile-color-fields label {
+  display:flex; flex-direction:column; gap:8px; min-width:0;
+  font-size:12px; font-weight:650;
+}
+.profile-color-fields input[type="color"] {
+  width:100%; min-height:44px; padding:4px;
+  border:1px solid var(--ag-line); border-radius:9px; background:var(--agora-surface);
+}
+.profile-color-preview {
+  display:flex; flex-direction:column; align-items:flex-start; gap:10px;
+  padding:18px; border:2px solid; border-radius:12px;
+}
+.profile-color-preview span { opacity:.76; font-size:12px; }
+.profile-color-preview button { min-height:34px; padding:0 12px; border:0; border-radius:8px; font-weight:700; }
+.profile-appearance-editor > button[type="submit"] { align-self:flex-start; }
+.security-card { display:flex; flex-direction:column; gap:16px; }
+.security-card-heading {
+  display:flex; align-items:flex-start; justify-content:space-between; gap:16px;
+}
+.security-card-heading h2 { margin:5px 0 7px; }
+.security-card-heading p { max-width:60ch; margin:0; opacity:.72; font-size:13px; line-height:1.55; }
+.security-state {
+  flex:0 0 auto; padding:6px 10px; border:1px solid var(--ag-line);
+  border-radius:999px; font-size:11px; font-weight:700; opacity:.75;
+}
+.security-state.is-enabled { border-color:var(--ag-accent); opacity:1; }
+.security-setup-form, .security-disable-form {
+  display:flex; flex-direction:column; align-items:flex-start; gap:10px;
+  max-width:520px; width:100%;
+}
+.security-setup-form p, .security-disable-form p {
+  margin:0 0 5px; font-size:13px; line-height:1.55; opacity:.75;
+}
+.security-setup-form label, .security-disable-form label { font-size:12px; font-weight:650; }
+.security-setup-form input, .security-disable-form input {
+  width:100%; min-height:42px; padding:0 12px;
+  border:1px solid var(--ag-line); border-radius:9px;
+  background:var(--agora-bg); color:inherit;
+}
+.security-setup-form input[readonly] { font-family:ui-monospace,monospace; letter-spacing:.06em; }
+.security-setup-form button, .security-disable-form button { min-height:38px; padding:0 14px; border-radius:8px; }
+@media (max-width:700px) {
+  .profile-color-fields { grid-template-columns:minmax(0,1fr); }
+  .security-card-heading { flex-direction:column; }
+}
