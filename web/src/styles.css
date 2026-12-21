@@ -2310,3 +2310,92 @@ body{background:var(--agora-bg)!important;color:var(--agora-text);background-ima
   .directory-search { margin-left:12px!important; margin-right:12px!important; }
   .directory-server-grid { grid-template-columns:minmax(0,1fr); }
 }
+
+
+/* AGORA full-app workspace refinement — palette intentionally inherited. */
+.shell > .content { display:flex; flex-direction:column; min-height:100dvh; }
+.shell > .content > .topbar {
+  min-height:58px; border-bottom:1px solid var(--ag-line);
+}
+.shell > .content > .intro {
+  max-width:1100px; width:calc(100% - 60px); margin:0 auto;
+}
+.shell > .content > .directory-search,
+.shell > .content > .education-quick-filters,
+.shell > .content > .directory-back,
+.shell > .content > .directory-server-grid,
+.shell > .content > .section-heading,
+.shell > .content > .server-create,
+.shell > .content > .grid {
+  width:calc(100% - 60px); max-width:1100px; margin-left:auto; margin-right:auto;
+}
+.shell > .content > .directory-search { min-height:48px; }
+.shell > .content > .grid {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+  gap:12px; margin-top:18px; margin-bottom:30px;
+}
+.shell > .content > .grid > article {
+  min-width:0; padding:16px; border:1px solid var(--ag-line);
+  border-radius:12px; background:var(--agora-surface);
+}
+.shell > .content > .grid .cathead {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+}
+.shell > .content > .grid .cathead h2 { margin:0; font-size:15px; }
+.shell > .content > .grid ul { list-style:none; padding:8px 0 0; margin:0; }
+.shell > .content > .grid li + li { margin-top:3px; }
+.shell > .content > .grid .category-link {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  width:100%; min-height:35px; padding:6px 9px; border:0;
+  border-radius:7px; background:transparent; color:inherit; text-align:left;
+}
+.shell > .content > .grid .category-link:hover { background:var(--agora-surface-raised); }
+.directory-server-card { min-height:190px; }
+.directory-server-card > div:first-child > small { line-height:1.5; }
+.directory-server-card footer { margin-top:auto; }
+.server-create {
+  max-width:1100px; width:calc(100% - 60px); margin:24px auto 36px;
+  padding:15px 17px; border:1px solid var(--ag-line); border-radius:12px;
+  background:var(--agora-surface);
+}
+.server-create summary { cursor:pointer; font-weight:700; }
+.server-create form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding-top:16px; }
+.server-create form > label,
+.server-create form > small,
+.server-create form > button { grid-column:1 / -1; }
+.server-create form > input,
+.server-create form > select { min-width:0; width:100%; }
+.server-create form > button { justify-self:start; }
+.messages-page-grid, .community-columns, .settings-grid {
+  gap:12px !important; align-items:stretch;
+}
+.messages-page-grid > *, .community-columns > *, .settings-grid > *,
+.feature-panel, .dm-panel, .messages-conversation, .community-hub {
+  min-width:0; border-radius:12px;
+}
+.messages-conversation, .dm-panel, .feature-panel {
+  border:1px solid var(--ag-line); background:var(--agora-surface);
+}
+.dm-history { min-height:280px; }
+.friend-row, .category-link, .directory-server-card, .voice-room {
+  transition:background .16s ease,border-color .16s ease,transform .16s ease;
+}
+.shell > .content > footer { margin-top:auto; }
+@media (max-width:700px) {
+  .shell > .content > .intro { width:calc(100% - 24px); padding:22px 0 14px; }
+  .shell > .content > .directory-search,
+  .shell > .content > .education-quick-filters,
+  .shell > .content > .directory-back,
+  .shell > .content > .directory-server-grid,
+  .shell > .content > .section-heading,
+  .shell > .content > .server-create,
+  .shell > .content > .grid { width:calc(100% - 24px); }
+  .shell > .content > .grid { grid-template-columns:minmax(0,1fr); }
+  .server-create form { grid-template-columns:minmax(0,1fr); }
+  .server-create form > label,
+  .server-create form > small,
+  .server-create form > button { grid-column:auto; }
+  .messages-page-grid, .community-columns, .settings-grid {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+}
