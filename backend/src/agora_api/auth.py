@@ -160,7 +160,8 @@ def register(payload: RegisterInput, request: Request, db: Session = DB) -> dict
     if payload.account_type != "student":
         raise HTTPException(status_code=422, detail="AGORA est réservée aux élèves et étudiants.")
     email = payload.email.strip().lower()
-    peer_ip = request.client.host if request.client else "unknown"
+    from agora_api.workspace import client_ip
+    peer_ip = client_ip(request) or "unknown"
     registration_fingerprint = hashlib.sha256(
         f"register\\0{email}\\0{peer_ip}".encode()
     ).hexdigest()
@@ -350,7 +351,8 @@ async def upload_school_card(
 
 def _login_attempt_key(email: str, request: Request) -> str:
     # Store only a one-way fingerprint of the normalized email and direct peer IP.
-    peer_ip = request.client.host if request.client else "unknown"
+    from agora_api.workspace import client_ip
+    peer_ip = client_ip(request) or "unknown"
     material = f"{email.strip().lower()}\\0{peer_ip}".encode()
     return hashlib.sha256(material).hexdigest()
 
