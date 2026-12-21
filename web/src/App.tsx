@@ -487,7 +487,7 @@ export default function App() {
   }
   async function forwardMessageToChannel(){
     if(!forwardMessage||!forwardChannelId)return;
-    try{await request(`/servers/${selectedServer}/channels/${forwardChannelId}/messages`,token,{method:"POST",body:JSON.stringify({content:"↪ Message transféré :\\n"+forwardMessage.content})});setForwardMessage(null);setForwardChannelId("");setMessageContextMenu(null);setNotice("Message transféré.");}
+    try{await request(`/servers/${selectedServer}/channels/${forwardChannelId}/messages`,token,{method:"POST",body:JSON.stringify({content:"↪ Message transféré :\n"+forwardMessage.content})});setForwardMessage(null);setForwardChannelId("");setMessageContextMenu(null);setNotice("Message transféré.");}
     catch(cause){setError(cause instanceof Error?cause.message:"Transfert impossible.");}
   }
   async function searchMessages(){
