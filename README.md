@@ -4,7 +4,7 @@
 
 AGORA est une plateforme communautaire conçue pour permettre aux élèves de travailler ensemble, de partager leurs centres d'intérêt et de créer des communautés autour de leur établissement, de leurs études et de leurs projets.
 
-AGORA est réservée aux élèves : aucun professeur ne peut rejoindre ou utiliser la communauté.
+AGORA est destinée en priorité aux élèves de l’établissement. L’accès des personnels (par exemple les professeurs) doit être explicitement activé et soumis à une vérification adaptée ; aucun compte non vérifié ne doit accéder aux espaces communautaires.
 
 > AGORA n'est pas affiliée à la Croix-Rouge de Brest et ne représente pas cet organisme.
 
@@ -30,7 +30,7 @@ Les projets Windows et Android disposent d'un workflow de compilation, mais les 
 
 Le dépôt contient un **MVP technique en développement**, pas encore un service public prêt à accueillir des utilisateurs réels.
 
-La branche `feature/agora-functional-core` rassemble les fonctionnalités sociales, les comptes et les clients. Les tests automatisés du backend, le lint et le build Web ont été mis en place. Les validations CI ne remplacent pas des tests sur appareils réels ni un audit de sécurité.
+La branche de travail actuelle `feature/agora-discord-layout` rassemble l’interface communautaire et les fonctionnalités sociales. Les tests automatisés du backend, le lint et le build Web sont exécutés en CI. Les validations CI ne remplacent pas des tests sur appareils réels ni un audit de sécurité.
 
 ### Avant une bêta privée
 
