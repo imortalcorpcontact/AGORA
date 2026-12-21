@@ -93,23 +93,24 @@ def ensure_assignable_permissions(server_id: UUID, user: User, db: Session, requ
     rows = db.scalars(select(ServerRole).where(ServerRole.server_id == server_id, ServerRole.id.in_(assigned_ids))).all() if assigned_ids else []
     own = set()
     for row in rows:
-        try:
-            permissions = json.loads(row.permissions)
-            if isinstance(permissions, list):
-                own.update(permission for permission in permissions if isinstance(permission, str))
-        except (TypeError, ValueError):
-            continue
+        own.update(parse_permission_list(row.permissions))
     if not set(requested).issubset(own):
         raise HTTPException(status_code=403, detail="Tu ne peux pas attribuer des permissions supérieures aux tiennes.")
 
 
-def serialize_role(role: ServerRole) -> dict:
+def parse_permission_list(raw: str | None) -> list[str]:
     try:
-        permissions = json.loads(role.permissions)
+        value = json.loads(raw or "[]")
     except (TypeError, ValueError):
-        permissions = []
+        return []
+    if not isinstance(value, list):
+        return []
+    return [permission for permission in value if isinstance(permission, str) and permission in PERMISSIONS]
+
+
+def serialize_role(role: ServerRole) -> dict:
     return {"id": str(role.id), "name": role.name, "color": role.color,
-            "position": role.position, "permissions": permissions,
+            "position": role.position, "permissions": parse_permission_list(role.permissions),
             "mentionable": role.mentionable, "hoist": role.hoist}
 
 
@@ -270,7 +271,12 @@ def assign_roles(server_id: UUID, member_id: UUID, payload: AssignmentInput, use
         raise HTTPException(status_code=422, detail="Un ou plusieurs rôles ne sont pas dans ce serveur.")
     if any(role.position >= top for role in roles):
         raise HTTPException(status_code=403, detail="Tu ne peux attribuer que des rôles situés sous le tien.")
-    ensure_assignable_permissions(server_id, user, db, [p for role in roles for p in json.loads(role.permissions)])
+    # Treat malformed or legacy permission JSON as an empty permission set;
+    # never let corrupted database content crash role assignment or grant rights.
+    ensure_assignable_permissions(
+        server_id, user, db,
+        [permission for role in roles for permission in parse_permission_list(role.permissions)],
+    )
     db.query(ServerMemberRole).filter_by(server_id=server_id, user_id=member_id).delete(synchronize_session=False)
     for role in roles:
         db.add(ServerMemberRole(server_id=server_id, user_id=member_id, role_id=role.id))
@@ -348,7 +354,8 @@ def list_overrides(server_id: UUID, channel_id: UUID, channel_type: str, user: U
     require_owner(server_id, user, db, "manage_channels")
     rows = db.scalars(select(ServerChannelPermission).where(ServerChannelPermission.server_id == server_id, ServerChannelPermission.channel_id == channel_id, ServerChannelPermission.channel_type == channel_type)).all()
     return [{"id": str(r.id), "target_type": r.target_type, "target_id": str(r.target_id),
-             "allow_permissions": json.loads(r.allow_permissions), "deny_permissions": json.loads(r.deny_permissions)} for r in rows]
+             "allow_permissions": parse_permission_list(r.allow_permissions),
+             "deny_permissions": parse_permission_list(r.deny_permissions)} for r in rows]
 
 
 @router.put("/servers/{server_id}/channels/{channel_id}/overrides")
