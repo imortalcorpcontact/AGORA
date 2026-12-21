@@ -1400,3 +1400,33 @@ body{background:var(--agora-bg)!important;color:var(--agora-text);background-ima
   font-size: .82rem;
   line-height: 1.45;
 }
+
+
+/* Discord-like message actions and sidebar account dock */
+.message-context-menu{position:fixed;z-index:10000;display:grid;min-width:205px;padding:6px;border:1px solid #41434b;border-radius:9px;background:#232428;box-shadow:0 12px 36px rgba(0,0,0,.42)}
+.message-context-menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:7px 10px;border:0;border-radius:5px;background:transparent;color:#e5e7eb;text-align:left;font-size:12px;cursor:pointer}
+.message-context-menu button:hover{background:#3b3d44}
+.message-context-menu button.danger{color:#f27676}
+.message-context-menu button.danger:hover{background:rgba(218,65,65,.16)}
+.message-forward-backdrop{position:fixed;inset:0;z-index:10001;display:grid;place-items:center;padding:18px;background:rgba(0,0,0,.58)}
+.message-forward-dialog{display:grid;gap:12px;width:min(100%,420px);padding:22px;border:1px solid #41434b;border-radius:14px;background:#232428;color:#f2f3f5;box-shadow:0 20px 60px #0008}
+.message-forward-dialog h3,.message-forward-dialog p{margin:0}
+.message-forward-dialog p{padding:10px;border-radius:8px;background:#191a1e;color:#b9bdc5;font-size:12px;overflow-wrap:anywhere}
+.message-forward-dialog label{font-size:12px;color:#b9bdc5}
+.message-forward-dialog select{width:100%;min-height:40px;padding:8px;border:1px solid #41434b;border-radius:7px;background:#18191c;color:#f2f3f5}
+.message-forward-dialog>div{display:flex;justify-content:flex-end;gap:8px}
+.message-forward-dialog button{min-height:36px;padding:7px 13px;border:0;border-radius:7px;background:#3b3d44;color:#fff;cursor:pointer}
+.message-forward-dialog button:last-child{background:#5865f2}
+.message-forward-dialog button:disabled{opacity:.5;cursor:not-allowed}
+@media(min-width:701px){
+ .shell:has(.server-workspace) .server-list{position:relative;grid-template-columns:72px minmax(0,1fr);padding-bottom:0}
+ .shell:has(.server-workspace) .server-icon-rail{padding-bottom:12px}
+ .shell:has(.server-workspace) .channel-sidebar{padding-bottom:86px}
+ .shell:has(.server-workspace) .guild-user-panel{position:absolute;left:72px;right:0;bottom:0;top:auto;z-index:4;min-height:66px;padding:8px 10px;background:#232428;border-top:1px solid #1e1f22}
+ .shell:has(.server-workspace) .guild-user-profile{gap:9px}
+ .shell:has(.server-workspace) .guild-user-avatar{width:36px;height:36px;flex-basis:36px}
+}
+@media(min-width:701px) and (max-width:1100px){
+ .shell:has(.server-workspace) .server-list{grid-template-columns:58px minmax(0,1fr)}
+ .shell:has(.server-workspace) .guild-user-panel{left:58px;padding-left:7px;padding-right:7px}
+}
