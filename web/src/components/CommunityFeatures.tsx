@@ -123,7 +123,7 @@ export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseC
   }
   async function saveAppearance(event:FormEvent){
     event.preventDefault();setError("");setMessage("");setAppearanceSaving(true);
-    try{const result=await api<{accent_color:string;background_color:string;text_color:string}>("/features/profile/appearance",token,{method:"PUT",body:JSON.stringify(appearance)});setAppearance(result);setMessage("Couleurs du profil enregistrées.");}
+    try{const result=await api<{accent_color:string;background_color:string;text_color:string}>("/features/profile/appearance",token,{method:"PUT",body:JSON.stringify(appearance)});setAppearance(result);document.documentElement.style.setProperty("--agora-profile-accent",result.accent_color);document.documentElement.style.setProperty("--agora-profile-background",result.background_color);document.documentElement.style.setProperty("--agora-profile-text",result.text_color);setMessage("Couleurs du profil enregistrées.");}
     catch(cause){setError(cause instanceof Error?cause.message:"Enregistrement des couleurs impossible.");}
     finally{setAppearanceSaving(false);}
   }
