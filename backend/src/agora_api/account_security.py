@@ -270,8 +270,28 @@ def complete_2fa_login(payload: Login2FAInput, db: Session = DB):
         secret = base64.b32decode(encoded + "=" * (-len(encoded) % 8))
     except (InvalidToken, ValueError):
         raise HTTPException(status_code=500, detail="Secret 2FA illisible.") from None
+    attempt_fingerprint = hashlib.sha256(f"2fa\\0{challenge_hash}".encode()).hexdigest()
+    window_start = now - timedelta(minutes=5)
+    attempts = db.scalar(
+        select(func.count(LoginAttempt.id)).where(
+            LoginAttempt.fingerprint == attempt_fingerprint,
+            LoginAttempt.attempted_at >= window_start,
+        )
+    ) or 0
+    if attempts >= 5:
+        retry_after = max(1, int((challenge.expires_at - now).total_seconds()))
+        raise HTTPException(
+            status_code=429,
+            detail="Trop de codes incorrects. Cette tentative de connexion est bloquée.",
+            headers={"Retry-After": str(retry_after)},
+        )
     if not _verify_totp(secret, payload.code):
+        if attempts == 0:
+            db.execute(delete(LoginAttempt).where(LoginAttempt.attempted_at < now - timedelta(days=1)))
+        db.add(LoginAttempt(fingerprint=attempt_fingerprint, attempted_at=now))
+        db.commit()
         raise HTTPException(status_code=401, detail="Code incorrect.")
+    db.execute(delete(LoginAttempt).where(LoginAttempt.fingerprint == attempt_fingerprint))
     # Consume atomically so concurrent requests cannot redeem the same challenge twice.
     consumed = db.execute(
         update(LoginChallenge)
