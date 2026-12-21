@@ -12,14 +12,14 @@ from urllib.parse import quote
 from uuid import uuid4
 
 from cryptography.fernet import Fernet, InvalidToken
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from agora_api.auth import _password_hash, _verify_password, current_user
 from agora_api.database import get_db
-from agora_api.models import EmailAction, LoginChallenge, TwoFactorSecret, User, UserSession
+from agora_api.models import EmailAction, LoginAttempt, LoginChallenge, TwoFactorSecret, User, UserSession
 from agora_api.settings import settings
 
 router = APIRouter(tags=["account-security"])
@@ -131,8 +131,40 @@ def verify_email(payload: TokenInput, db: Session = DB):
 
 
 @router.post("/auth/password-reset/request")
-def request_password_reset(payload: EmailInput, db: Session = DB):
+def request_password_reset(payload: EmailInput, request: Request, db: Session = DB):
+    from agora_api.workspace import client_ip
+
     email = payload.email.strip().lower()
+    peer_ip = client_ip(request) or "unknown"
+    fingerprint = hashlib.sha256(f"password-reset\\0{email}\\0{peer_ip}".encode()).hexdigest()
+    now = datetime.now(UTC)
+    window_start = now - timedelta(hours=1)
+    attempts = db.scalar(
+        select(func.count(LoginAttempt.id)).where(
+            LoginAttempt.fingerprint == fingerprint,
+            LoginAttempt.attempted_at >= window_start,
+        )
+    ) or 0
+    if attempts >= 3:
+        oldest = db.scalar(
+            select(LoginAttempt.attempted_at)
+            .where(LoginAttempt.fingerprint == fingerprint, LoginAttempt.attempted_at >= window_start)
+            .order_by(LoginAttempt.attempted_at.asc())
+            .limit(1)
+        )
+        if oldest is not None and oldest.tzinfo is None:
+            oldest = oldest.replace(tzinfo=UTC)
+        retry_after = max(1, int((oldest + timedelta(hours=1) - now).total_seconds())) if oldest else 60
+        raise HTTPException(
+            status_code=429,
+            detail="Trop de demandes de réinitialisation. Réessaie plus tard.",
+            headers={"Retry-After": str(retry_after)},
+        )
+    if attempts == 0:
+        db.execute(delete(LoginAttempt).where(LoginAttempt.attempted_at < now - timedelta(days=1)))
+    db.add(LoginAttempt(fingerprint=fingerprint, attempted_at=now))
+    db.commit()
+
     user = db.scalar(select(User).where(User.email == email))
     if user is not None:
         send_action(db, user, "reset")
