@@ -881,3 +881,40 @@ def test_rejected_applicant_can_reapply_with_existing_password(test_client) -> N
     assert pending.status_code == 200
     assert any(item["id"] == applicant_id for item in pending.json())
 
+
+
+
+def test_login_rate_limit_blocks_repeated_bad_passwords_and_expires(test_client) -> None:
+    client, factory = test_client
+    create_account(client, factory, "login-limit@example.test", "login_limit")
+    bad_payload = {
+        "email": "login-limit@example.test",
+        "password": "Definitely-Wrong-Password-123",
+    }
+
+    for _ in range(5):
+        response = client.post("/api/v1/auth/login", json=bad_payload)
+        assert response.status_code == 401
+
+    blocked = client.post("/api/v1/auth/login", json={
+        "email": "login-limit@example.test",
+        "password": "Strong-Test-Password-123",
+    })
+    assert blocked.status_code == 429
+    assert int(blocked.headers["retry-after"]) > 0
+
+    from datetime import timedelta
+    from agora_api.models import LoginAttempt
+
+    with factory() as db:
+        attempts = db.query(LoginAttempt).all()
+        assert len(attempts) == 5
+        for attempt in attempts:
+            attempt.attempted_at = datetime.now(UTC) - timedelta(minutes=16)
+        db.commit()
+
+    allowed_again = client.post("/api/v1/auth/login", json={
+        "email": "login-limit@example.test",
+        "password": "Strong-Test-Password-123",
+    })
+    assert allowed_again.status_code == 200
