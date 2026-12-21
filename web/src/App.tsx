@@ -743,14 +743,7 @@ export default function App() {
             <div className="server-icon-rail">
             <div className="server-list-heading"><span>ESPACES</span><button type="button" title="Découvrir les serveurs" onClick={()=>setPage("directory")}>⌕</button></div>
             <div className="channel-server-picker"><small>MES SERVEURS</small>{servers.map((server) => <button className={selectedServer === server.id ? "selected" : ""} key={server.id} title={server.name} onClick={() => void openServer(server)}><span className="server-guild-avatar">{server.name.trim().slice(0, 2).toUpperCase()}</span><span className="server-guild-name">{server.name}</span></button>)}</div>
-              <div className="guild-user-panel">
-                <button type="button" className="guild-user-profile" onClick={()=>setPage("profile")} title="Ouvrir mon profil">
-                  <span className="guild-user-avatar">{user.username.trim().slice(0,1).toUpperCase()}</span>
-                  <span className="guild-user-identity"><strong>{user.username}</strong><small>En ligne</small></span>
-                </button>
-                <button type="button" className="guild-user-settings" onClick={()=>setPage("settings")} title="Paramètres">⚙</button>
-                <button type="button" className="guild-user-logout" onClick={logout} title="Se déconnecter">↪</button>
-              </div>
+
             </div>
             <div className="channel-sidebar">
             {selectedServer&&<>
@@ -765,6 +758,14 @@ export default function App() {
               </div>}
               <form className="channel-create-form" onSubmit={async event=>{event.preventDefault();try{await request(`/servers/${selectedServer}/channels`,token,{method:"POST",body:JSON.stringify({name:newChannelName,channel_type:newChannelType})});setNewChannelName("");setChannels(await request<Channel[]>(`/servers/${selectedServer}/channels`,token));}catch(cause){setError(cause instanceof Error?cause.message:"Création du salon impossible.");}}}><input id="channel-create-name" value={newChannelName} onChange={e=>setNewChannelName(e.target.value)} placeholder="Créer un salon…" minLength={2} maxLength={80} required/><select aria-label="Type de salon" value={newChannelType} onChange={e=>setNewChannelType(e.target.value as "text"|"voice")}><option value="text">Texte</option><option value="voice">Vocal</option></select><button type="submit" title="Ajouter">＋</button></form>
             </>}
+            </div>
+            <div className="guild-user-panel">
+              <button type="button" className="guild-user-profile" onClick={()=>setPage("profile")} title="Ouvrir mon profil">
+                <span className="guild-user-avatar">{user.username.trim().slice(0,1).toUpperCase()}</span>
+                <span className="guild-user-identity"><strong>{user.username}</strong><small>En ligne</small></span>
+              </button>
+              <button type="button" className="guild-user-settings" onClick={()=>setPage("settings")} title="Paramètres">⚙</button>
+              <button type="button" className="guild-user-logout" onClick={logout} title="Se déconnecter">↪</button>
             </div>
           </aside>
           <section className={`chat-panel server-detail-page${serverSettingsOpen ? " server-settings-page-open" : ""}`}>
