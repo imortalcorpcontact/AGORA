@@ -342,6 +342,8 @@ def login(payload: LoginInput, request: Request, db: Session = DB) -> dict[str, 
             .order_by(LoginAttempt.attempted_at.asc())
             .limit(1)
         )
+        if oldest is not None and oldest.tzinfo is None:
+            oldest = oldest.replace(tzinfo=UTC)
         retry_after = max(1, int((oldest + timedelta(minutes=15) - now).total_seconds())) if oldest else 60
         raise HTTPException(
             status_code=429,
