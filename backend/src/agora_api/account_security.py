@@ -36,12 +36,23 @@ CURRENT = Depends(current_user)
 
 def _fernet() -> Fernet:
     key = settings.two_factor_encryption_key
-    if not key:
-        raise HTTPException(status_code=503, detail="AGORA_TWO_FACTOR_ENCRYPTION_KEY doit être configurée.")
-    try:
-        return Fernet(key.encode())
-    except (ValueError, TypeError):
-        raise HTTPException(status_code=503, detail="Clé de chiffrement 2FA invalide.") from None
+    if key:
+        try:
+            return Fernet(key.encode())
+        except (ValueError, TypeError):
+            raise HTTPException(status_code=503, detail="Clé de chiffrement 2FA invalide.") from None
+
+    # Keep installations working without a second secret to provision. The setup
+    # secret must remain stable: changing it would make existing TOTP secrets unreadable.
+    if len(settings.setup_secret) < 32:
+        raise HTTPException(
+            status_code=503,
+            detail="Configure AGORA_TWO_FACTOR_ENCRYPTION_KEY ou un AGORA_SETUP_SECRET d'au moins 32 caractères.",
+        )
+    derived_key = base64.urlsafe_b64encode(
+        hashlib.sha256(b"agora/totp-encryption/v1\\0" + settings.setup_secret.encode()).digest()
+    )
+    return Fernet(derived_key)
 
 
 def _send_email(recipient: str, subject: str, body: str) -> None:
