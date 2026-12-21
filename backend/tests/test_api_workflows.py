@@ -918,3 +918,26 @@ def test_login_rate_limit_blocks_repeated_bad_passwords_and_expires(test_client)
         "password": "Strong-Test-Password-123",
     })
     assert allowed_again.status_code == 200
+
+
+def test_registration_rate_limit_blocks_repeated_account_creation_requests(test_client) -> None:
+    client, factory = test_client
+    create_account(client, factory, "register-limit@example.test", "register_limit")
+    payload = {
+        "email": "register-limit@example.test",
+        "username": "Another attempt",
+        "handle": "another_attempt",
+        "account_type": "student",
+        "password": "Strong-Test-Password-123",
+    }
+
+    for _ in range(4):
+        response = client.post("/api/v1/auth/register", json=payload)
+        assert response.status_code == 409
+
+    blocked = client.post("/api/v1/auth/register", json={
+        **payload,
+        "handle": "last_attempt",
+    })
+    assert blocked.status_code == 429
+    assert int(blocked.headers["retry-after"]) > 0
