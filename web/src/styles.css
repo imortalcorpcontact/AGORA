@@ -1318,3 +1318,16 @@ body{background:var(--agora-bg)!important;color:var(--agora-text);background-ima
 @media (max-width: 700px) {
   .guild-user-panel { display: none; }
 }
+
+
+/* Permission editor: clearer hierarchy, search and keyboard focus */
+.discord-permission-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:8px 0 14px}
+.discord-permission-heading h3{margin:0}
+.discord-permission-heading p{margin:5px 0 0;color:var(--muted,#9299a5);font-size:12px}
+.discord-permission-heading>input{width:min(280px,48%);min-height:38px;padding:8px 11px;border:1px solid var(--agora-border,#343b49);border-radius:9px;background:var(--panel,#202938);color:inherit}
+.discord-permission-warning{padding:10px 12px;border:1px solid rgba(220,165,70,.3);border-radius:9px;background:rgba(220,165,70,.08);color:var(--text,#e8eaf0);font-size:12px}
+.discord-permission-groups section>label.permission-disabled{opacity:.62;cursor:not-allowed}
+.discord-permission-groups section>label small{display:block;margin-top:3px;color:var(--muted,#9299a5);font-size:10px}
+.discord-permission-empty{padding:18px;text-align:center;color:var(--muted,#9299a5)}
+.discord-settings button:focus-visible,.discord-settings input:focus-visible,.discord-settings select:focus-visible{outline:2px solid #9a8cff;outline-offset:2px}
+@media(max-width:640px){.discord-permission-heading{align-items:stretch;flex-direction:column}.discord-permission-heading>input{width:100%;box-sizing:border-box}}
