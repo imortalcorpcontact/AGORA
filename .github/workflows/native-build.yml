@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feature/agora-functional-core
+      - feature/agora-discord-layout
     paths:
       - "web/**"
       - "apps/android/**"
@@ -86,12 +87,66 @@ jobs:
       - name: Sync Web assets and Android permissions
         working-directory: apps/android
         run: npm run sync
-      - name: Build Android APK
+      - name: Configure Android release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        working-directory: apps/android
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          export AGORA_KEYSTORE_PATH="$RUNNER_TEMP/agora-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$AGORA_KEYSTORE_PATH"
+          chmod 600 "$AGORA_KEYSTORE_PATH"
+          export AGORA_KEYSTORE_PATH
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          p = Path("android/app/build.gradle")
+          s = p.read_text()
+          if "signingConfigs { release" in s:
+              raise SystemExit("Release signing configuration already exists; refusing to duplicate it.")
+          marker = "android {"
+          if s.count(marker) != 1:
+              raise SystemExit("Unexpected Android Gradle structure: android block not found uniquely.")
+          signing = """
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("AGORA_KEYSTORE_PATH"))
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+          """
+          s = s.replace(marker, marker + signing, 1)
+          import re
+          m = re.search(r"buildTypes\\s*\\{", s)
+          if not m:
+              raise SystemExit("Could not find Android buildTypes block.")
+          release = re.search(r"release\\s*\\{", s[m.end():])
+          if not release:
+              raise SystemExit("Could not find release build type.")
+          pos = m.end() + release.end()
+          s = s[:pos] + "\\n                signingConfig signingConfigs.release" + s[pos:]
+          p.write_text(s)
+          PY
+      - name: Build signed Android release APK
         working-directory: apps/android/android
-        run: ./gradlew assembleDebug
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          AGORA_KEYSTORE_PATH: ${{ runner.temp }}/agora-release.jks
+        run: ./gradlew assembleRelease
       - uses: actions/upload-artifact@v4
         with:
-          name: AGORA-Android-APK
-          path: apps/android/android/app/build/outputs/apk/debug/app-debug.apk
+          name: AGORA-Android-Signed-Release-APK
+          path: apps/android/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
