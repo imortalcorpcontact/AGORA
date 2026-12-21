@@ -86,10 +86,12 @@ def can(server_id: UUID, user_id: UUID, permission: str, db: Session,
         "join_voice": "connect",
     }
     granted_internal = granted | {internal for internal, public in aliases.items() if public in granted}
-    base_allowed = base_allowed or "administrator" in granted or permission in granted_internal
-
-    if "administrator" in granted:
+    # Legacy data may contain an administrator grant created before this
+    # capability was restricted to owners. Never let a custom role bypass
+    # channel overrides or permission checks for a non-owner.
+    if "administrator" in granted and legacy_role == "owner":
         return True
+    base_allowed = base_allowed or permission in granted_internal
     if channel_id is None:
         return base_allowed
 
