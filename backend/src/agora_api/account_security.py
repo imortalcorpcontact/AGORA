@@ -279,7 +279,10 @@ def complete_2fa_login(payload: Login2FAInput, db: Session = DB):
         )
     ) or 0
     if attempts >= 5:
-        retry_after = max(1, int((challenge.expires_at - now).total_seconds()))
+        expiry = challenge.expires_at
+        if expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=UTC)
+        retry_after = max(1, int((expiry - now).total_seconds()))
         raise HTTPException(
             status_code=429,
             detail="Trop de codes incorrects. Cette tentative de connexion est bloquée.",
