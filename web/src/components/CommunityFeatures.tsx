@@ -195,7 +195,7 @@ export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseC
       <label>Statut</label><select value={profile.status} onChange={e => setProfile({...profile,status:e.target.value})}><option value="online">En ligne</option><option value="away">Absent</option><option value="dnd">Ne pas déranger</option><option value="invisible">Invisible</option></select>
       <label>Thème du profil</label><select value={profile.theme} onChange={e => setProfile({...profile,theme:e.target.value})}><option value="system">Système</option><option value="dark">Sombre</option><option value="light">Clair</option></select>
       <button type="submit">Enregistrer le profil</button>
-    </form>
+    </form>}
     {mode==="profile"&&<form className="feature-panel profile-appearance-editor" onSubmit={saveAppearance}>
       <h2>Couleurs de profil</h2><p>{appearancePremium?"Personnalise les couleurs de ton profil.":"La personnalisation des couleurs est réservée à AGORA Plus."}</p>
       <div className="profile-color-fields">
