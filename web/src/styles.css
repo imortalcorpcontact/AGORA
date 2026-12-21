@@ -1947,3 +1947,257 @@ body{background:var(--agora-bg)!important;color:var(--agora-text);background-ima
   .shell:has(.server-workspace) .message-composer input[type="text"] { flex: 1 1 auto; width: 1%; min-width: 0; }
   .shell:has(.server-workspace) .member-sidebar { display: none !important; }
 }
+
+
+/* Discord-inspired workspace refinement: clearer hierarchy, denser chat, calmer surfaces */
+:root {
+  --ag-discord-bg: #313338;
+  --ag-discord-panel: #2b2d31;
+  --ag-discord-deep: #1e1f22;
+  --ag-discord-hover: #35373c;
+  --ag-discord-active: #404249;
+  --ag-discord-line: #3f4147;
+  --ag-discord-text: #f2f3f5;
+  --ag-discord-muted: #949ba4;
+  --ag-discord-accent: #5865f2;
+}
+.shell:has(.server-workspace) {
+  background: var(--ag-discord-bg);
+  color: var(--ag-discord-text);
+}
+.shell:has(.server-workspace) > .rail {
+  background: var(--ag-discord-deep);
+  border-right: 1px solid #17181a;
+  box-shadow: none;
+}
+.shell:has(.server-workspace) > .content {
+  max-width: none;
+  padding: 0;
+  background: var(--ag-discord-bg);
+}
+.shell:has(.server-workspace) > .content > .topbar {
+  min-height: 48px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--ag-discord-line);
+  background: var(--ag-discord-bg);
+}
+.shell:has(.server-workspace) .topbar-kicker { color: #b5bac1; }
+.shell:has(.server-workspace) .topbar-greeting { font-size: 13px; font-weight: 600; }
+.shell:has(.server-workspace) .server-workspace {
+  min-height: calc(100dvh - 48px);
+  gap: 0;
+  grid-template-columns: 326px minmax(0,1fr) 232px;
+  background: var(--ag-discord-bg);
+}
+.shell:has(.server-workspace) .server-list {
+  border-right: 1px solid #1f2023;
+  background: var(--ag-discord-panel);
+}
+.shell:has(.server-workspace) .server-icon-rail { background: var(--ag-discord-deep); }
+.shell:has(.server-workspace) .channel-sidebar { background: var(--ag-discord-panel); }
+.shell:has(.server-workspace) .channel-server-title {
+  border-bottom-color: #202126;
+  background: var(--ag-discord-panel);
+}
+.shell:has(.server-workspace) .channel-server-title strong {
+  color: var(--ag-discord-text);
+  font-size: 14px;
+}
+.shell:has(.server-workspace) .channel-group-title {
+  color: var(--ag-discord-muted);
+  font-size: 10px;
+  letter-spacing: .07em;
+}
+.shell:has(.server-workspace) .server-channel-category > button {
+  min-height: 34px;
+  padding: 0 9px;
+  border-radius: 5px;
+  color: #b5bac1;
+  font-size: 13px;
+}
+.shell:has(.server-workspace) .server-channel-category > button:hover {
+  background: #35373c;
+  color: #dbdee1;
+}
+.shell:has(.server-workspace) .server-channel-category > button.selected {
+  border-color: transparent;
+  background: #404249;
+  color: #fff;
+  box-shadow: none;
+}
+.shell:has(.server-workspace) .server-channel-category > button .channel-kind {
+  color: #949ba4;
+}
+.shell:has(.server-workspace) .chat-panel.server-detail-page {
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--ag-discord-bg);
+  box-shadow: none;
+}
+.shell:has(.server-workspace) .channel-heading {
+  min-height: 48px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--ag-discord-line);
+  background: var(--ag-discord-bg);
+}
+.shell:has(.server-workspace) .channel-heading-hash { color: #949ba4; }
+.shell:has(.server-workspace) .channel-title-group strong {
+  color: var(--ag-discord-text);
+  font-size: 15px;
+  font-weight: 700;
+}
+.shell:has(.server-workspace) .channel-title-group small {
+  color: var(--ag-discord-muted);
+  font-size: 11px;
+}
+.shell:has(.server-workspace) .channel-toolbar button {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #b5bac1;
+}
+.shell:has(.server-workspace) .channel-toolbar button:hover {
+  background: var(--ag-discord-hover);
+  color: #fff;
+}
+.shell:has(.server-workspace) .message-list {
+  padding: 18px 22px 24px;
+  gap: 0;
+  background: var(--ag-discord-bg);
+}
+.shell:has(.server-workspace) .message-list article {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0,1fr);
+  column-gap: 14px;
+  padding: 7px 8px;
+  margin: 0 -8px;
+  border: 0;
+  border-radius: 5px;
+}
+.shell:has(.server-workspace) .message-list article:hover { background: #2e3035; }
+.shell:has(.server-workspace) .message-list article.message-grouped {
+  grid-template-columns: 40px minmax(0,1fr);
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+.shell:has(.server-workspace) .message-avatar {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #5865f2;
+  color: #fff;
+  font-weight: 700;
+}
+.shell:has(.server-workspace) .message-body {
+  grid-column: 2;
+  min-width: 0;
+}
+.shell:has(.server-workspace) .message-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 21px;
+}
+.shell:has(.server-workspace) .message-meta strong {
+  color: #f2f3f5;
+  font-size: 14px;
+  font-weight: 650;
+}
+.shell:has(.server-workspace) .message-meta small {
+  color: #949ba4;
+  font-size: 10px;
+}
+.shell:has(.server-workspace) .message-body > p {
+  margin: 2px 0 4px;
+  color: #dbdee1;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.shell:has(.server-workspace) .message-hover-actions {
+  top: -13px;
+  right: 8px;
+  padding: 3px;
+  border: 1px solid #1f2023;
+  border-radius: 8px;
+  background: #232428;
+  box-shadow: 0 3px 12px #0005;
+}
+.shell:has(.server-workspace) .message-hover-actions button {
+  width: 30px;
+  height: 29px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #dbdee1;
+}
+.shell:has(.server-workspace) .message-hover-actions button:hover {
+  background: #404249;
+  color: #fff;
+}
+.shell:has(.server-workspace) .message-composer {
+  margin: 10px 18px 18px;
+  padding: 5px 8px;
+  border: 1px solid #232428;
+  border-radius: 9px;
+  background: #383a40;
+  box-shadow: none;
+}
+.shell:has(.server-workspace) .message-composer input[type="text"] {
+  min-height: 42px;
+  border: 0;
+  background: transparent;
+  color: #f2f3f5;
+}
+.shell:has(.server-workspace) .message-composer button {
+  min-width: 38px;
+  min-height: 36px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--ag-discord-accent);
+  box-shadow: none;
+}
+.shell:has(.server-workspace) .member-sidebar {
+  border-left: 1px solid #1f2023;
+  background: var(--ag-discord-panel);
+}
+.shell:has(.server-workspace) .guild-user-panel {
+  background: #232428;
+  border-top-color: #1e1f22;
+  box-shadow: none;
+}
+.shell:has(.server-workspace) .guild-user-profile:hover,
+.shell:has(.server-workspace) .guild-user-settings:hover,
+.shell:has(.server-workspace) .guild-user-logout:hover {
+  background: #35373c;
+}
+@media (max-width: 1100px) and (min-width: 701px) {
+  .shell:has(.server-workspace) .server-workspace { grid-template-columns: 286px minmax(0,1fr) 190px; }
+}
+@media (max-width: 700px) {
+  .shell:has(.server-workspace) > .content { background: var(--ag-discord-bg); }
+  .shell:has(.server-workspace) .server-workspace {
+    border-color: var(--ag-discord-line);
+    background: var(--ag-discord-bg);
+  }
+  .shell:has(.server-workspace) .server-icon-rail { background: var(--ag-discord-deep); }
+  .shell:has(.server-workspace) .channel-sidebar { background: var(--ag-discord-panel); }
+  .shell:has(.server-workspace) .chat-panel.server-detail-page { background: var(--ag-discord-bg); }
+  .shell:has(.server-workspace) .message-list { padding: 10px 8px 18px !important; }
+  .shell:has(.server-workspace) .message-list article {
+    grid-template-columns: 34px minmax(0,1fr);
+    column-gap: 9px;
+    margin: 0 -3px;
+    padding: 7px 3px;
+  }
+  .shell:has(.server-workspace) .message-avatar { width: 34px; height: 34px; }
+  .shell:has(.server-workspace) .message-composer {
+    margin: 8px 7px calc(9px + env(safe-area-inset-bottom)) !important;
+    background: #383a40;
+  }
+}
