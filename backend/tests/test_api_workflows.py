@@ -549,6 +549,23 @@ def test_profiles_friends_dms_permissions_invites_uploads_and_voice(test_client)
     )
     assert safe_assignment.status_code == 200
 
+    # A historical non-owner administrator grant must not retain its old bypass.
+    historical_admin = client.post(f"/api/v1/servers/{server_id}/roles", headers=owner, json={
+        "name": "Ancien administrateur", "color": "#aa3333", "position": 4,
+        "permissions": ["administrator"], "mentionable": False, "hoist": False,
+    })
+    assert historical_admin.status_code == 201
+    assigned_historical_admin = client.put(
+        f"/api/v1/servers/{server_id}/members/{member_id}/roles",
+        headers=owner, json={"role_ids": [historical_admin.json()["id"]]},
+    )
+    assert assigned_historical_admin.status_code == 200
+    forbidden_invite = client.post(
+        f"/api/v1/servers/{server_id}/invites", headers=friend,
+        json={"max_uses": 1, "expires_hours": 24},
+    )
+    assert forbidden_invite.status_code == 403
+
 
 def test_totp_two_factor_login(test_client, monkeypatch) -> None:
     client, factory = test_client
