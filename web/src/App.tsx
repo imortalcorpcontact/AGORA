@@ -137,6 +137,9 @@ export default function App() {
   const [messageSearchResults,setMessageSearchResults]=useState<{id:string;content:string;created_at:string}[]>([]);
   const [pinnedMessageIds,setPinnedMessageIds]=useState<{message_id:string;content:string}[]>([]);
   const [reactionCounts,setReactionCounts]=useState<Record<string,{emoji:string;count:number}[]>>({});
+  const [messageContextMenu,setMessageContextMenu]=useState<{message:Message;x:number;y:number}|null>(null);
+  const [forwardMessage,setForwardMessage]=useState<Message|null>(null);
+  const [forwardChannelId,setForwardChannelId]=useState("");
 
   const [messageFile, setMessageFile] = useState<File | null>(null);
   const [newServerName, setNewServerName] = useState("");
