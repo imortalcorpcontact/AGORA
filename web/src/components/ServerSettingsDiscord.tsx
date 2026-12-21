@@ -8,7 +8,7 @@ async function request<T>(path:string,token:string,init?:RequestInit):Promise<T>
   return body as T;
 }
 type Role={id:string;name:string;color:string;position:number;permissions:string[];mentionable:boolean;hoist:boolean};
-type Member={id:string;username:string;handle:string;role:string;role_ids?:string[]};
+type Member={id:string;username:string;handle:string;role:string;role_ids?:string[];can_manage_roles?:boolean};
 type Channel={id:string;name:string;type:"text"|"voice"};
 type Category={id:string;name:string;position:number};
 type ChannelMeta={id:string;type:"text"|"voice";category_id:string|null;position:number;topic:string};
@@ -32,7 +32,10 @@ export function ServerSettingsDiscord({token,serverId}:{token:string;serverId:st
  const [name,setName]=useState("");const [color,setColor]=useState("#99aab5");const [position,setPosition]=useState(0);const [permissions,setPermissions]=useState<string[]>([]);
  const [mentionable,setMentionable]=useState(false);const [hoist,setHoist]=useState(false);
  const [categoryName,setCategoryName]=useState("");const [selectedCategory,setSelectedCategory]=useState("");const [categoryEditName,setCategoryEditName]=useState("");const [newRole,setNewRole]=useState(false);const [newChannelName,setNewChannelName]=useState("");const [newChannelType,setNewChannelType]=useState<"text"|"voice">("text");const [renameChannelName,setRenameChannelName]=useState("");const [channelTopic,setChannelTopic]=useState("");
+ const [permissionSearch,setPermissionSearch]=useState("");
  const [notice,setNotice]=useState("");const [error,setError]=useState("");const [busy,setBusy]=useState(false);const [inviteUrl,setInviteUrl]=useState("");const [sharedFile,setSharedFile]=useState<File|null>(null);
+ const canManageRoles=members[0]?.can_manage_roles??false;
+ const normalizedPermissionSearch=permissionSearch.trim().toLocaleLowerCase("fr");
  const activeRole=roles.find(r=>r.id===selectedRole);
  const selectedChannelInfo=channels.find(c=>c.id===selectedChannel);
  const selectedCategoryInfo=categories.find(c=>c.id===selectedCategory);
@@ -88,7 +91,7 @@ export function ServerSettingsDiscord({token,serverId}:{token:string;serverId:st
    <div className="discord-settings-editor"><div className="discord-editor-title"><div><small>RÔLE</small><h3>{newRole?"Créer un rôle":activeRole?.name??"Sélectionne un rôle"}</h3></div>{activeRole&&<button className="discord-danger" disabled={busy} onClick={()=>void run(()=>request(`/servers/${serverId}/roles/${activeRole.id}`,token,{method:"DELETE"}),"Rôle supprimé.")}>Supprimer</button>}</div>
     {(activeRole||newRole)&&<><div className="discord-role-basic"><label>Nom du rôle<input value={name} maxLength={64} onChange={e=>setName(e.target.value)}/></label><label>Couleur du rôle<input type="color" value={color} onChange={e=>setColor(e.target.value)}/></label><label>Position<input type="number" min="0" max="250" value={position} onChange={e=>setPosition(Number(e.target.value))}/></label></div>
     <div className="discord-role-flags"><label><input type="checkbox" checked={hoist} onChange={e=>setHoist(e.target.checked)}/> Afficher séparément dans la liste des membres</label><label><input type="checkbox" checked={mentionable} onChange={e=>setMentionable(e.target.checked)}/> Autoriser les mentions de ce rôle</label></div>
-    <div className="discord-permission-groups"><h3>Permissions du rôle</h3>{permissionGroups.map(group=><section key={group.title}><h4>{group.title}</h4>{group.items.map(([key,label])=><label key={key}><span>{label}</span><input type="checkbox" checked={permissions.includes(key)} onChange={()=>togglePermission(key)}/></label>)}</section>)}</div>
+    <div className="discord-permission-groups"><div className="discord-permission-heading"><div><h3>Permissions du rôle</h3><p>Recherche une permission ou parcours les catégories.</p></div><input aria-label="Rechercher une permission" type="search" value={permissionSearch} onChange={e=>setPermissionSearch(e.target.value)} placeholder="Rechercher une permission…"/></div>{!canManageRoles&&<p className="discord-permission-warning" role="note">La permission Administrateur est réservée au propriétaire du serveur.</p>}{permissionGroups.map(group=>{const visibleItems=group.items.filter(([key,label])=>!normalizedPermissionSearch||key.toLocaleLowerCase("fr").includes(normalizedPermissionSearch)||label.toLocaleLowerCase("fr").includes(normalizedPermissionSearch));return visibleItems.length?<section key={group.title}><h4>{group.title}</h4>{visibleItems.map(([key,label])=><label key={key} className={key==="administrator"&&!canManageRoles?"permission-disabled":""}><span>{label}{key==="administrator"&&!canManageRoles&&<small>Propriétaire uniquement</small>}</span><input type="checkbox" checked={permissions.includes(key)} disabled={key==="administrator"&&!canManageRoles} onChange={()=>togglePermission(key)}/></label>)}</section>:null;})}{permissionGroups.every(group=>group.items.every(([key,label])=>normalizedPermissionSearch&&!key.toLocaleLowerCase("fr").includes(normalizedPermissionSearch)&&!label.toLocaleLowerCase("fr").includes(normalizedPermissionSearch)))&&<p className="discord-permission-empty">Aucune permission ne correspond à cette recherche.</p>}</div>
     <button className="discord-primary" disabled={busy||!name.trim()} onClick={()=>void saveRole()}>{busy?"Enregistrement…":"Enregistrer les modifications"}</button></>}
    </div>
   </div>}
