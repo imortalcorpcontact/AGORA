@@ -526,6 +526,29 @@ def test_profiles_friends_dms_permissions_invites_uploads_and_voice(test_client)
     downloaded = client.get(uploaded.json()["url"], headers=friend)
     assert downloaded.status_code == 200
 
+    # Corrupted legacy permission JSON must degrade to no permissions, not crash.
+    from agora_api.models import ServerRole
+    corrupt_role = client.post(f"/api/v1/servers/{server_id}/roles", headers=owner, json={
+        "name": "Rôle corrompu", "color": "#777777", "position": 3,
+        "permissions": ["view_channels"], "mentionable": False, "hoist": False,
+    })
+    assert corrupt_role.status_code == 201
+    corrupt_role_id = UUID(corrupt_role.json()["id"])
+    with factory() as db:
+        stored_role = db.get(ServerRole, corrupt_role_id)
+        assert stored_role is not None
+        stored_role.permissions = "{invalid-json"
+        db.commit()
+
+    listed_roles = client.get(f"/api/v1/servers/{server_id}/roles", headers=owner)
+    assert listed_roles.status_code == 200
+    assert next(item for item in listed_roles.json() if item["id"] == str(corrupt_role_id))["permissions"] == []
+    safe_assignment = client.put(
+        f"/api/v1/servers/{server_id}/members/{member_id}/roles",
+        headers=owner, json={"role_ids": [str(corrupt_role_id)]},
+    )
+    assert safe_assignment.status_code == 200
+
 
 def test_totp_two_factor_login(test_client, monkeypatch) -> None:
     client, factory = test_client
