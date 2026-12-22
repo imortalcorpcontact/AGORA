@@ -99,7 +99,7 @@ class SchoolCardEvidence(Base):
 class PlatformRole(Base):
     __tablename__ = "platform_roles"
     __table_args__ = (
-        CheckConstraint("role IN ('moderator', 'admin', 'founder')", name="ck_platform_roles_role"),
+        CheckConstraint("role IN ('moderator', 'admin', 'founder', 'teacher', 'cpe', 'school_admin', 'school_staff', 'parent')", name="ck_platform_roles_role"),
         UniqueConstraint("user_id", "role", name="uq_platform_roles_user_role"),
     )
     id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
