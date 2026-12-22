@@ -5,7 +5,7 @@ import { SupportInbox } from "./SupportInbox";
 
 const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 type StaffUser = { id:string; email:string; username:string; handle:string; verification_status:string; created_at:string; roles:string[] };
-type EntitlementUser = {id:string;username:string;handle:string;email:string};
+type BoostMember = {id:string;username:string;handle:string;email:string};
 type ManagedAccount = {id:string;username:string;handle:string;email:string;verification_status:string;roles:string[];suspended:boolean};
 type ManagedServer = {id:string;name:string;description:string;visibility:string;category:string;owner:string;owner_handle:string};
 type ManagedSuggestion = {id:string;title:string;category:string;description:string;status:string;staff_response:string;votes:number};
@@ -54,8 +54,8 @@ export function StaffPanel({token,roles,username}:Props) {
   const [busy,setBusy]=useState("");
   const [query,setQuery]=useState("");
   const [selectedRole,setSelectedRole]=useState("moderator");
-  const [entitlementUsers,setEntitlementUsers]=useState<EntitlementUser[]>([]);
-  const [entitlementQuery,setEntitlementQuery]=useState("");
+  const [boostMembers,setBoostMembers]=useState<BoostMember[]>([]);
+  const [boostMemberQuery,setEntitlementQuery]=useState("");
   const [serverId,setServerId]=useState("");
   const [boostQuantity,setBoostQuantity]=useState("1");
   const [managedAccounts,setManagedAccounts]=useState<ManagedAccount[]>([]);
@@ -92,14 +92,14 @@ export function StaffPanel({token,roles,username}:Props) {
     } catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");} finally{setLoading(false);}
   }
   useEffect(()=>{if(founder)void loadUsers();},[token,founder]);
-  async function loadEntitlementUsers(){
+  async function loadBoostMembers(){
     setLoading(true);setError("");
-    try{const params=new URLSearchParams();if(entitlementQuery.trim())params.set("q",entitlementQuery.trim());
+    try{const params=new URLSearchParams();if(boostMemberQuery.trim())params.set("q",boostMemberQuery.trim());
       const r=await fetch(`${API}/api/v1/admin/entitlements/users?${params}`,{headers:{Authorization:`Bearer ${token}`}});
-      const data=await r.json();if(!r.ok)throw new Error(readableApiError(data.detail,"Chargement des membres impossible."));setEntitlementUsers(data);
+      const data=await r.json();if(!r.ok)throw new Error(readableApiError(data.detail,"Chargement des membres impossible."));setBoostMembers(data);
     }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setLoading(false);}
   }
-  async function setBoost(member:EntitlementUser){
+  async function setBoost(member:BoostMember){
     setBusy(member.id+"boost");setError("");
     try{const r=await fetch(`${API}/api/v1/admin/entitlements/boost`,{method:"PUT",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({user_id:member.id,server_id:serverId,quantity:Number(boostQuantity)})});
       const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(readableApiError(data.detail,"Attribution des boosts refusée."));setNotice("Boosts attribués à @"+member.handle+".");
@@ -245,7 +245,7 @@ export function StaffPanel({token,roles,username}:Props) {
       {founder&&<button className={tab==="audit"?"active":""} onClick={()=>{setTab("audit");void loadAudit();}}>Journal & suppressions</button>}
       {founder&&<button className={tab==="safety"?"active":""} onClick={()=>{setTab("safety");void loadSafety();}}>Sécurité & sanctions</button>}
       {(admin||founder)&&<button className={tab==="verification"?"active":""} onClick={()=>setTab("verification")}>Comptes</button>}
-      {(admin||founder)&&<button className={tab==="entitlements"?"active":""} onClick={()=>{setTab("entitlements");void loadEntitlementUsers();}}>Premium & boosts</button>}
+      {(admin||founder)&&<button className={tab==="entitlements"?"active":""} onClick={()=>{setTab("entitlements");void loadBoostMembers();}}>Boosts communautaires</button>}
       {(admin||founder)&&<button className={tab==="accounts"?"active":""} onClick={()=>{setTab("accounts");void loadManagement("accounts");}}>Gestion des comptes</button>}
       {(admin||founder)&&<button className={tab==="servers"?"active":""} onClick={()=>{setTab("servers");void loadManagement("servers");}}>Serveurs</button>}
       {(admin||founder)&&<button className={tab==="suggestions"?"active":""} onClick={()=>{setTab("suggestions");void loadManagement("suggestions");}}>Suggestions</button>}
@@ -301,15 +301,15 @@ export function StaffPanel({token,roles,username}:Props) {
       {loading?<p>Chargement…</p>:filtered.map(u=><article className="staff-user" key={u.id}><div><strong>{u.username} <small>@{u.handle}</small></strong><p>{u.email}</p><span>{u.verification_status==="verified"?"Compte vérifié":u.verification_status==="pending"?"En attente":"Refusé"}</span></div><div className="staff-user-actions">{u.roles.filter(r=>r!=="founder").map(r=><button key={r} disabled={!!busy} onClick={()=>void changeRole(u.id,r,false)}>Retirer {({admin:"admin",moderator:"modo",teacher:"professeur",cpe:"CPE",school_admin:"direction",school_staff:"personnel",parent:"parent"} as Record<string,string>)[r]??r}</button>)}<select value={selectedRole} onChange={e=>setSelectedRole(e.target.value)}><option value="moderator">Modérateur AGORA</option><option value="admin">Administrateur AGORA</option><option value="teacher">Professeur</option><option value="cpe">CPE</option><option value="school_admin">Direction</option><option value="school_staff">Personnel scolaire</option><option value="parent">Parent</option></select><button disabled={!!busy||u.roles.includes(selectedRole)||u.roles.includes("founder")} onClick={()=>void changeRole(u.id,selectedRole,true)}>{busy===u.id+selectedRole?"…":"Attribuer"}</button></div></article>)}
       {!loading&&filtered.length===0&&<p>Aucun compte correspondant.</p>}
     </div>}
-    {tab==="entitlements"&&(admin||founder)&&<div className="staff-card entitlement-admin">
-      <div className="staff-card-head"><div><h2>Gestion des boosts</h2><p>Les administrateurs et fondateurs peuvent attribuer des boosts communautaires aux membres.</p></div><button onClick={()=>void loadEntitlementUsers()}>Actualiser</button></div>
-      <input className="staff-search" value={entitlementQuery} onChange={e=>setEntitlementQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void loadEntitlementUsers();}} placeholder="Rechercher par nom, @identifiant ou e-mail…"/>
+    {tab==="entitlements"&&(admin||founder)&&<div className="staff-card boost-admin">
+      <div className="staff-card-head"><div><h2>Gestion des boosts</h2><p>Les administrateurs et fondateurs peuvent attribuer des boosts communautaires aux membres.</p></div><button onClick={()=>void loadBoostMembers()}>Actualiser</button></div>
+      <input className="staff-search" value={boostMemberQuery} onChange={e=>setEntitlementQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void loadBoostMembers();}} placeholder="Rechercher par nom, @identifiant ou e-mail…"/>
       <div className="entitlement-boost-config"><label>Identifiant du serveur pour les boosts</label><input value={serverId} onChange={e=>setServerId(e.target.value)} placeholder="UUID du serveur"/><label>Nombre de boosts à attribuer</label><input type="number" min="1" max="1000000" value={boostQuantity} onChange={e=>setBoostQuantity(e.target.value)}/></div>
-      {loading?<p>Chargement…</p>:entitlementUsers.map(member=><article className="staff-user" key={member.id}>
+      {loading?<p>Chargement…</p>:boostMembers.map(member=><article className="staff-user" key={member.id}>
         <div><strong>{member.username} <small>@{member.handle}</small></strong><p>{member.email}</p><span>Membre AGORA</span></div>
         <div className="staff-user-actions"><button disabled={!!busy||!serverId.trim()||!/^[0-9]+$/.test(boostQuantity)||Number(boostQuantity)<1||Number(boostQuantity)>1000000} onClick={()=>void setBoost(member)}>{busy===member.id+"boost"?"…":"Attribuer les boosts"}</button></div>
       </article>)}
-      {!loading&&entitlementUsers.length===0&&<p>Aucun membre trouvé.</p>}
+      {!loading&&boostMembers.length===0&&<p>Aucun membre trouvé.</p>}
     </div>}
 
     {tab==="accounts"&&(admin||founder)&&<div className="staff-card"><div className="staff-card-head"><div><h2>Gestion des comptes</h2><p>Recherche, consultation et suspension des comptes. Les fondateurs sont protégés.</p></div><button onClick={()=>void loadManagement("accounts")}>Actualiser</button></div><input className="staff-search" value={managementQuery} onChange={e=>setManagementQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void loadManagement("accounts");}} placeholder="Nom, identifiant ou e-mail…"/>{loading?<p>Chargement…</p>:managedAccounts.map(member=><article className="staff-user" key={member.id}><div><strong>{member.username} <small>@{member.handle}</small></strong><p>{member.email}</p><span>{member.roles.join(", ")||"Membre"} · {member.verification_status} · {member.suspended?"Suspendu":"Actif"}</span></div><div className="staff-user-actions"><button disabled={!!busy||member.roles.includes("founder")} onClick={()=>void accountAction(member,member.suspended?"restore":"suspend")}>{busy===member.id?"…":member.suspended?"Réactiver":"Suspendre"}</button><button className="danger-button" disabled={!!busy||member.roles.includes("founder")} onClick={()=>void deleteAccount(member)}>{busy===member.id?"…":"Supprimer"}</button></div></article>)}</div>}
