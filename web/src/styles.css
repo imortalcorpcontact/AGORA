@@ -3134,3 +3134,49 @@ html[data-theme="light"] .community-filter input{color:#29263f!important}
   line-height: 1;
   box-sizing: border-box;
 }
+
+
+/* Layout alignment pass: keep navigation glyphs centered and server avatars on their own grid track. */
+.shell{grid-template-columns:64px minmax(0,1fr);width:100%;max-width:100%;overflow-x:clip}
+.rail{width:64px;min-width:64px;padding:18px 8px 14px;align-items:center;overflow-x:hidden}
+.rail .brand-mark{margin:0 auto 28px;width:38px;height:38px;flex:0 0 38px}
+.rail nav{width:100%;display:flex;flex-direction:column;align-items:center;gap:7px}
+.rail nav button{width:44px;height:44px;min-width:44px;flex:0 0 44px;display:grid;place-items:center;padding:0;margin:0;text-align:center;line-height:1;border-radius:12px}
+.rail nav button .nav-icon{display:grid;place-items:center;width:100%;height:100%;font-size:19px;line-height:1;transform:none}
+.rail nav button .nav-label{display:none}
+.rail>small{width:100%;margin:auto 0 0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:0;font-size:8px}
+.content{width:100%;max-width:none;min-width:0;margin:0;padding:24px clamp(20px,3vw,54px) 32px}
+.content>.intro,.content>.directory-search,.content>.education-quick-filters,.content>.grid,.content>.directory-server-grid,.content>.section-heading,.content>.server-create{width:100%;max-width:1480px;margin-left:auto;margin-right:auto}
+.directory-search{max-width:1480px}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px}
+.server-workspace{grid-template-columns:220px minmax(0,1fr);width:100%;min-width:0;gap:12px}
+.server-list{min-width:0;grid-template-columns:54px minmax(0,1fr);gap:0;overflow:hidden}
+.server-icon-rail{min-width:0;width:54px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.server-list-heading{width:100%;display:flex;align-items:center;justify-content:center;gap:0}
+.server-list-heading>span{display:none}
+.server-list-heading button{width:40px;height:40px;display:grid;place-items:center;padding:0;text-align:center}
+.channel-server-picker{width:100%;min-width:0;display:flex;flex-direction:column;align-items:center;gap:9px}
+.channel-server-picker>small{display:none}
+.channel-server-picker>button{width:42px;height:42px;min-width:42px;display:grid;place-items:center;padding:0;border-radius:13px;overflow:hidden;text-align:center}
+.channel-server-picker .server-guild-avatar{width:100%;height:100%;display:grid;place-items:center;margin:0;line-height:1;font-size:13px;transform:none}
+.channel-server-picker .server-guild-name{display:none}
+.server-list .channel-sidebar{min-width:0;width:100%;overflow:hidden}
+.server-list .guild-user-panel{grid-column:1/-1;min-width:0}
+.server-workspace>.chat-panel{min-width:0;width:100%}
+@media(max-width:900px){
+ .content{padding:20px 18px 28px}
+ .server-workspace{grid-template-columns:minmax(0,1fr)}
+ .server-list{grid-template-columns:1fr;grid-template-rows:auto auto auto}
+ .server-icon-rail{width:100%;flex-direction:row;align-items:center;overflow-x:auto;padding:8px}
+ .server-list-heading{width:auto}
+ .server-list-heading>span{display:inline}
+ .channel-server-picker{width:auto;flex-direction:row;align-items:center}
+ .channel-server-picker>small{display:none}
+ .server-list .channel-sidebar{width:100%}
+}
+@media(max-width:680px){
+ .shell{grid-template-columns:54px minmax(0,1fr)}
+ .rail{width:54px;min-width:54px;padding-inline:5px}
+ .rail nav button{width:40px;height:40px;min-width:40px;flex-basis:40px}
+ .content{padding:16px 12px 24px}
+}
