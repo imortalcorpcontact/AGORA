@@ -60,3 +60,13 @@ Ne pas demander de nouvelles images, ne pas transférer ni reproduire des images
 - Publier des règles compréhensibles par les adolescents et un canal de contact adulte clairement identifié.
 
 **Aucune promesse de modération 24 h/24 ne doit être affichée si une permanence réelle n'existe pas.**
+
+## Contacts en France en cas de danger
+
+AGORA n'est ni un service d'urgence ni un dispositif officiel de protection de l'enfance. L'équipe ne doit jamais se substituer aux services compétents.
+
+- **119 — Enfance en danger** : pour un enfant ou un témoin préoccupé par une situation de maltraitance ou de danger. Service gratuit et confidentiel, disponible 24 h/24 et 7 j/7.
+- **17 ou 112** : en cas de danger immédiat nécessitant une intervention des secours ou de la police.
+- L'équipe doit transmettre rapidement la situation au référent adulte désigné et suivre les procédures adaptées. Elle ne doit pas enquêter elle-même, confronter l'auteur présumé ou diffuser les éléments signalés.
+
+Les coordonnées et procédures doivent être vérifiées par le responsable adulte avant l'ouverture et réexaminées régulièrement.
