@@ -70,9 +70,6 @@ def sanitize_animated_gif(data: bytes) -> bytes:
         raise HTTPException(status_code=415, detail="GIF animé invalide ou trop volumineux.") from exc
 
 
-PLANS = {
-    "plus": {"name": "AGORA Plus", "features": ["Couleur de profil personnalisée", "Bannière et avatar animés", "Limites de fichiers étendues", "Options de personnalisation avancées"], "duration_days": 30},
-}
 
 
 class Classroom(Base):
