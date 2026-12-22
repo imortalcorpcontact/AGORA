@@ -18,7 +18,7 @@ from agora_api.auth import require_verified
 from agora_api.database import get_db
 from agora_api.models import (
     AppNotification, Attachment, DirectConversation, DirectMessage, FriendRequest, Message,
-    ForumReply, ForumTopic, ServerInvite, ServerMember, ServerPermission, ServerMemberRole, ServerRole, ServerChannelPermission, User, UserBadge, UserProfile, VoiceRoom,
+    ForumReply, ForumTopic, ServerInvite, ServerMember, ServerPermission, ServerMemberRole, ServerRole, ServerChannelPermission, PlatformRole, User, UserBadge, UserProfile, VoiceRoom,
 )
 from agora_api.file_validation import (
     FileValidationError,
@@ -205,6 +205,40 @@ def get_public_profile(handle: str, user: User = VERIFIED, db: Session = DB):
     badges = db.scalars(
         select(UserBadge).where(UserBadge.user_id == target.id).order_by(UserBadge.created_at.desc()).limit(20)
     ).all()
+    platform_roles = db.scalars(
+        select(PlatformRole).where(PlatformRole.user_id == target.id).order_by(PlatformRole.created_at.asc())
+    ).all()
+    role_labels = {
+        "founder": "Fondateur AGORA",
+        "admin": "Administrateur AGORA",
+        "moderator": "Modérateur AGORA",
+    }
+    role_badges = [
+        {
+            "key": role.role,
+            "label": role_labels[role.role],
+            "reason": "Rôle officiel de la plateforme",
+            "awarded_at": role.created_at.isoformat() if role.created_at else None,
+            "kind": "platform",
+        }
+        for role in platform_roles
+        if role.role in role_labels
+    ]
+    account_badges = {
+        "student": ("student", "Élève", "Compte élève vérifié"),
+        "teacher": ("teacher", "Professeur", "Compte du personnel éducatif"),
+        "admin": ("school_admin", "Personnel administratif", "Compte administratif"),
+    }
+    account_badge = account_badges.get(target.account_type)
+    if account_badge:
+        key, label, reason = account_badge
+        role_badges.append({
+            "key": key,
+            "label": label,
+            "reason": reason,
+            "awarded_at": target.created_at.isoformat() if target.created_at else None,
+            "kind": "account",
+        })
     message_count = db.scalar(select(func.count()).select_from(Message).where(Message.author_user_id == target.id)) or 0
     topic_count = db.scalar(select(func.count()).select_from(ForumTopic).where(ForumTopic.author_id == target.id)) or 0
     reply_count = db.scalar(select(func.count()).select_from(ForumReply).where(ForumReply.author_id == target.id)) or 0
@@ -217,6 +251,7 @@ def get_public_profile(handle: str, user: User = VERIFIED, db: Session = DB):
         "banner_url": f"/api/v1/profiles/{target.handle}/assets/banner" if profile and profile.banner_key else None,
         "created_at": target.created_at.isoformat() if target.created_at else None,
         "is_self": target.id == user.id,
+        "role_badges": role_badges,
         "badges": [{"key": badge.badge_key, "reason": badge.reason, "awarded_at": badge.created_at.isoformat()} for badge in badges],
         "stats": {"messages": message_count, "forum_topics": topic_count, "forum_replies": reply_count, "servers": server_count},
     }
