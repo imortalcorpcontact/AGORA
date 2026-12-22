@@ -11,14 +11,14 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from agora_api.auth import require_verified
 from agora_api.database import get_db
 from agora_api.models import (
     AppNotification, Attachment, DirectConversation, DirectMessage, FriendRequest, Message,
-    ServerInvite, ServerMember, ServerPermission, ServerMemberRole, ServerRole, ServerChannelPermission, User, UserProfile, VoiceRoom,
+    ServerInvite, ServerMember, ServerPermission, ServerMemberRole, ServerRole, ServerChannelPermission, User, UserBadge, UserProfile, VoiceRoom,
 )
 from agora_api.file_validation import (
     FileValidationError,
@@ -193,6 +193,35 @@ def get_profile(handle: str, user: User = VERIFIED, db: Session = DB):
             "banner_url": f"/api/v1/profiles/{target.handle}/assets/banner" if profile and profile.banner_key else None,
             "status": profile.status if profile else "online", "theme": profile.theme if profile else "system",
             "pronouns": profile.pronouns if profile else "", "animated_avatar_url": f"/api/v1/features/profiles/{target.handle}/animated-assets/avatar" if appearance and appearance.avatar_gif_key else None, "animated_banner_url": f"/api/v1/features/profiles/{target.handle}/animated-assets/banner" if appearance and appearance.banner_gif_key else None, "accent_color": appearance.accent_color if appearance else "#8275d8", "background_color": appearance.background_color if appearance else "#17171c", "text_color": appearance.text_color if appearance else "#ececf0", "is_self": target.id == user.id}
+
+
+
+@router.get("/profiles/{handle}/public")
+def get_public_profile(handle: str, user: User = VERIFIED, db: Session = DB):
+    target = db.scalar(select(User).where(User.handle == handle.lower(), User.verification_status == "verified"))
+    if target is None:
+        raise HTTPException(status_code=404, detail="Profil introuvable.")
+    profile = db.get(UserProfile, target.id)
+    badges = db.scalars(
+        select(UserBadge).where(UserBadge.user_id == target.id).order_by(UserBadge.created_at.desc()).limit(20)
+    ).all()
+    message_count = db.scalar(select(func.count()).select_from(Message).where(Message.author_id == target.id)) or 0
+    topic_count = db.scalar(select(func.count()).select_from(ForumTopic).where(ForumTopic.author_id == target.id)) or 0
+    reply_count = db.scalar(select(func.count()).select_from(ForumReply).where(ForumReply.author_id == target.id)) or 0
+    server_count = db.scalar(select(func.count()).select_from(ServerMember).where(
+        ServerMember.user_id == target.id, ServerMember.status == "accepted"
+    )) or 0
+    return {
+        "id": str(target.id), "username": target.username, "handle": target.handle,
+        "account_type": target.account_type, "bio": profile.bio if profile else "",
+        "pronouns": profile.pronouns if profile else "",
+        "avatar_url": f"/api/v1/profiles/{target.handle}/assets/avatar" if profile and profile.avatar_key else None,
+        "banner_url": f"/api/v1/profiles/{target.handle}/assets/banner" if profile and profile.banner_key else None,
+        "created_at": target.created_at.isoformat() if target.created_at else None,
+        "is_self": target.id == user.id,
+        "badges": [{"key": badge.badge_key, "reason": badge.reason, "awarded_at": badge.created_at.isoformat()} for badge in badges],
+        "stats": {"messages": message_count, "forum_topics": topic_count, "forum_replies": reply_count, "servers": server_count},
+    }
 
 
 @router.put("/profiles/me")
