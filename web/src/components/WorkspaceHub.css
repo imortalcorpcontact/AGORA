@@ -58,3 +58,22 @@ html[data-theme="light"] .workspace-form input,html[data-theme="light"] .workspa
 html[data-theme="light"] .workspace-search input{color:#29263f!important}
 @media(max-width:900px){.workspace-overview{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-search{grid-column:1/-1}.workspace-layout{grid-template-columns:minmax(0,1fr)}.workspace-form{position:static}}
 @media(max-width:560px){.workspace-hub{padding:10px;gap:16px}.workspace-head{padding:22px 18px}.workspace-head:after{right:-130px}.workspace-overview{grid-template-columns:1fr 1fr;gap:8px}.workspace-overview>div{padding:11px}.workspace-overview>div>strong{font-size:16px}.workspace-search{grid-column:1/-1}.workspace-item,.workspace-form{padding:14px}.workspace-tabs button{padding:9px 11px}}
+
+
+/* Interactive school polls and collaborative task cards */
+.workspace-poll{display:grid;gap:8px;margin-top:13px}
+.workspace-poll>small{color:var(--ag-muted);font-size:10px}
+.workspace-poll>button{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;overflow:hidden;width:100%;padding:11px 12px;border:1px solid var(--ag-line);border-radius:10px;background:rgba(149,133,255,.045);color:var(--ag-text);text-align:left;font-size:12px;cursor:pointer}
+.workspace-poll>button i{position:absolute;left:0;bottom:0;height:3px;max-width:100%;border-radius:0 4px 4px 0;background:linear-gradient(90deg,#8271f2,#b5aaff);pointer-events:none}
+.workspace-poll>button b{position:relative;z-index:1;min-width:20px;text-align:right;color:#c7bcff;font-size:11px}
+.workspace-poll>button span{position:relative;z-index:1}
+.workspace-poll>button:hover:not(:disabled),.workspace-poll>button.selected{border-color:rgba(149,133,255,.55);background:rgba(149,133,255,.13)}
+.workspace-poll>button:disabled{cursor:default;opacity:.82}
+.workspace-task-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:13px;padding-top:12px;border-top:1px solid var(--ag-line)}
+.workspace-task-row>button{display:inline-flex;align-items:center;gap:8px;padding:8px 11px;border:1px solid rgba(149,133,255,.3);border-radius:9px;background:rgba(149,133,255,.1);color:#e9e4ff;font-size:11px;font-weight:650;cursor:pointer}
+.workspace-task-row>button>span{display:grid;place-items:center;width:18px;height:18px;border-radius:6px;background:rgba(149,133,255,.18)}
+.workspace-task-row>button.completed{border-color:rgba(100,190,135,.28);background:rgba(70,160,110,.12);color:#9fe0b4}
+.workspace-task-row>small{color:var(--ag-muted);font-size:10px}
+html[data-theme="light"] .workspace-poll>button{background:#f8f7ff;color:#29263f}
+html[data-theme="light"] .workspace-task-row>button{color:#4b408d}
+@media(max-width:560px){.workspace-task-row{align-items:flex-start;flex-direction:column}.workspace-poll>button{padding:10px}}
