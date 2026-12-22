@@ -57,6 +57,7 @@ class RegisterInput(BaseModel):
     username: str = Field(min_length=2, max_length=40)
     handle: str = Field(min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_]+$")
     account_type: str
+    requested_role: str | None = None
     classroom_id: UUID | None = None
     password: str = Field(min_length=12, max_length=128)
 
@@ -91,8 +92,8 @@ def current_user(request: Request, authorization: str | None = Header(default=No
     if row is None:
         raise HTTPException(status_code=401, detail="Session invalide ou expirée.")
     user = row[1]
-    if user.account_type != "student":
-        raise HTTPException(status_code=403, detail="AGORA est réservée aux élèves et étudiants.")
+    if user.account_type not in {"student", "teacher"}:
+        raise HTTPException(status_code=403, detail="Type de compte non autorisé.")
     return user
 
 
@@ -157,8 +158,12 @@ def require_staff(user: User, db: Session) -> set[str]:
 
 @router.post("/register", status_code=201)
 def register(payload: RegisterInput, request: Request, db: Session = DB) -> dict[str, str]:
-    if payload.account_type != "student":
-        raise HTTPException(status_code=422, detail="AGORA est réservée aux élèves et étudiants.")
+    if payload.account_type not in {"student", "teacher"}:
+        raise HTTPException(status_code=422, detail="Type de compte invalide.")
+    if payload.account_type == "teacher" and payload.requested_role not in {"teacher", "cpe", "school_admin", "school_staff", "parent"}:
+        raise HTTPException(status_code=422, detail="Choisis une fonction scolaire valide.")
+    if payload.account_type == "student" and payload.requested_role is not None:
+        raise HTTPException(status_code=422, detail="Un compte élève ne peut pas demander un rôle du personnel.")
     email = payload.email.strip().lower()
     from agora_api.workspace import client_ip
     peer_ip = client_ip(request) or "unknown"
@@ -220,6 +225,8 @@ def register(payload: RegisterInput, request: Request, db: Session = DB) -> dict
         user = existing_email
         user.username = payload.username.strip()
         user.handle = handle
+        user.account_type = payload.account_type
+        user.requested_role = payload.requested_role
         user.verification_status = "pending"
         user.email_verified_at = None
         now = datetime.now(UTC)
@@ -244,7 +251,7 @@ def register(payload: RegisterInput, request: Request, db: Session = DB) -> dict
     else:
         user = User(
             id=uuid4(), email=email, username=payload.username.strip(), handle=handle,
-            account_type=payload.account_type, verification_status="pending",
+            account_type=payload.account_type, requested_role=payload.requested_role, verification_status="pending",
             password_hash=_password_hash(payload.password),
         )
         db.add(user)
@@ -480,8 +487,8 @@ def set_verification(user_id: str, status: str, user: User = CURRENT_USER_DEPEND
     if status == "verified":
         if target.email_verified_at is None and not is_founder:
             raise HTTPException(status_code=409, detail="Adresse e-mail à vérifier avant validation du compte.")
-        if target.account_type != "student" and not is_founder:
-            raise HTTPException(status_code=409, detail="Seuls les comptes élèves peuvent être validés.")
+        if target.account_type not in {"student", "teacher"} and not is_founder:
+            raise HTTPException(status_code=409, detail="Type de compte non autorisé.")
         if target.account_type == "student" and not is_founder:
             evidence = db.scalar(
                 select(SchoolCardEvidence).where(SchoolCardEvidence.user_id == target.id)
@@ -495,6 +502,9 @@ def set_verification(user_id: str, status: str, user: User = CURRENT_USER_DEPEND
     if evidence is not None:
         db.delete(evidence)
     target.verification_status = status
+    if status == "verified" and target.account_type == "teacher" and target.requested_role in {"teacher", "cpe", "school_admin", "school_staff", "parent"}:
+        if target.requested_role not in platform_roles(target.id, db):
+            db.add(PlatformRole(user_id=target.id, role=target.requested_role))
     db.commit()
     if storage_key:
         (settings.school_card_dir.resolve() / storage_key).unlink(missing_ok=True)
