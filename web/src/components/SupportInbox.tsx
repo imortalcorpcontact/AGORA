@@ -1,6 +1,6 @@
 import { useEffect, useState, FormEvent } from "react";
 
-const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
+const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 type Conversation = { user_id: string; last_message_at: string; message_count: number };
 type SupportMessage = { id: string; sender_user_id: string; body: string; created_at: string };
 
