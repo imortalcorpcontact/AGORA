@@ -27,7 +27,7 @@ from agora_api import account_security
 from agora_api.database import get_db
 from agora_api.main import app
 from agora_api.models import Base, MembershipSnapshot, PlatformRole, Server, ServerMember, User, UserBadge, UserProfile
-from agora_api.features import ClassEnrollment, Classroom
+from agora_api.features import ClassEnrollment, Classroom, Subscription
 from agora_api.settings import settings
 
 
@@ -909,6 +909,15 @@ def test_cash_appointment_only_activates_premium_after_staff_confirms_payment(te
     duplicate = client.patch(f"/api/v1/features/admin/premium/appointments/{appointment_id}", headers=admin_headers,
         json={"status": "cancelled", "payment_received": False, "staff_note": ""})
     assert duplicate.status_code == 409
+
+    # An expired Plus subscription must not block a new request.
+    with factory() as db:
+        student = db.scalar(select(User).where(User.email == "premiumstudent@example.test"))
+        subscription = db.scalar(select(Subscription).where(Subscription.user_id == student.id))
+        subscription.expires_at = datetime.now(UTC).replace(year=datetime.now(UTC).year - 1)
+        db.commit()
+    renewal = client.post("/api/v1/features/premium/appointments", headers=headers, json={"plan": "plus"})
+    assert renewal.status_code == 201
 
 
 
