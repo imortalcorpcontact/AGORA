@@ -218,6 +218,24 @@ def mark_notification_read(notification_id: UUID, user: User = CURRENT_USER_DEPE
     return {"id": str(item.id), "status": "read"}
 
 
+@router.post("/moderation/reports/{report_id}/review")
+def take_report_for_review(report_id: UUID, user: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
+    """Move a new report into review and record which staff member took the action."""
+    require_staff(user, db)
+    report = db.get(Report, report_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Signalement introuvable.")
+    if report.status != "received":
+        raise HTTPException(status_code=409, detail="Ce signalement a déjà été pris en charge ou clôturé.")
+    report.status = "reviewing"
+    db.add(ModerationAuditLog(
+        id=uuid4(), actor_user_id=user.id, report_id=report.id,
+        event_type="moderation_review_started", details="{}",
+    ))
+    db.commit()
+    return {"id": str(report.id), "status": report.status}
+
+
 @router.post("/moderation/reports/{report_id}/decision")
 def decide_report(
     report_id: UUID,
