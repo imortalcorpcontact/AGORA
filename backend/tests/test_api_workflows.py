@@ -883,6 +883,11 @@ def test_cash_appointment_only_activates_premium_after_staff_confirms_payment(te
     assert client.get("/api/v1/features/premium/me", headers=headers).json()["active"] is False
 
     admin_headers = {"Authorization": f"Bearer {admin_token}"}
+    premature = client.patch(f"/api/v1/features/admin/premium/appointments/{appointment_id}", headers=admin_headers,
+        json={"status": "completed", "payment_received": True, "staff_note": "Espèces reçues."})
+    assert premature.status_code == 409
+    assert client.get("/api/v1/features/premium/me", headers=headers).json()["active"] is False
+
     confirmed = client.patch(f"/api/v1/features/admin/premium/appointments/{appointment_id}", headers=admin_headers,
         json={"status": "confirmed", "payment_received": False, "staff_note": ""})
     assert confirmed.status_code == 200
@@ -893,6 +898,10 @@ def test_cash_appointment_only_activates_premium_after_staff_confirms_payment(te
     assert completed.status_code == 200
     assert completed.json()["payment_status"] == "paid"
     assert client.get("/api/v1/features/premium/me", headers=headers).json()["active"] is True
+
+    duplicate = client.patch(f"/api/v1/features/admin/premium/appointments/{appointment_id}", headers=admin_headers,
+        json={"status": "cancelled", "payment_received": False, "staff_note": ""})
+    assert duplicate.status_code == 409
 
 
 
