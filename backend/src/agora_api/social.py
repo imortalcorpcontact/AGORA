@@ -24,6 +24,9 @@ from agora_api.file_validation import (
     FileValidationError,
     store_private_file,
     validate_image,
+    validate_pdf,
+    validate_text,
+    validate_zip,
 )
 from agora_api.settings import settings
 
@@ -666,8 +669,11 @@ async def upload_file(file: UploadFile = File(...),  # noqa: B008
     if direct_message_id:
         direct_message = db.get(DirectMessage, direct_message_id)
         conversation = db.get(DirectConversation, direct_message.conversation_id) if direct_message else None
-        if conversation is None or user.id not in {conversation.user_low_id, conversation.user_high_id} or not are_friends(conversation.user_low_id, conversation.user_high_id, db):
-            raise HTTPException(status_code=403, detail="Conversation privée.")
+        if (conversation is None
+                or user.id not in {conversation.user_low_id, conversation.user_high_id}
+                or direct_message.sender_id != user.id
+                or not are_friends(conversation.user_low_id, conversation.user_high_id, db)):
+            raise HTTPException(status_code=403, detail="Tu ne peux joindre un fichier qu'à ton propre message privé.")
     upload_limit = MAX_UPLOAD
     data = await file.read(upload_limit + 1)
     if not data or len(data) > upload_limit:
@@ -676,21 +682,28 @@ async def upload_file(file: UploadFile = File(...),  # noqa: B008
     mime = file.content_type or "application/octet-stream"
     if mime not in ALLOWED_MIME:
         raise HTTPException(status_code=415, detail="Type de fichier non autorisé.")
-    signature_ok = (
-        (mime == "image/png" and data.startswith(b"\x89PNG\r\n\x1a\n")) or
-        (mime == "image/jpeg" and data.startswith(b"\xff\xd8\xff")) or
-        (mime == "image/webp" and data.startswith(b"RIFF") and data[8:12] == b"WEBP") or
-        (mime == "image/gif" and (data.startswith((b"GIF87a", b"GIF89a")))) or
-        (mime == "application/pdf" and data.startswith(b"%PDF-")) or
-        mime in {"text/plain", "application/zip", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                 "application/vnd.openxmlformats-officedocument.presentationml.presentation"}
-    )
-    if not signature_ok:
-        raise HTTPException(status_code=415, detail="Le contenu du fichier ne correspond pas à son type.")
-    if mime == "image/gif":
-        from agora_api.features import sanitize_animated_gif
-        data = sanitize_animated_gif(data)
+    try:
+        if mime in {"image/png", "image/jpeg", "image/webp"}:
+            validate_image(data, mime)
+        elif mime == "image/gif":
+            validate_image(data, mime, allow_animation=True)
+            from agora_api.features import sanitize_animated_gif
+            data = sanitize_animated_gif(data)
+        elif mime == "application/pdf":
+            validate_pdf(data)
+        elif mime == "text/plain":
+            validate_text(data)
+        elif mime == "application/zip" or mime.startswith(
+            "application/vnd.openxmlformats-officedocument."
+        ):
+            validate_zip(data, mime)
+        else:
+            raise FileValidationError("Type de fichier non autorisé.")
+    except FileValidationError as exc:
+        raise HTTPException(
+            status_code=415,
+            detail="Le contenu du fichier est invalide ou ne correspond pas à son type.",
+        ) from exc
     key = secrets.token_hex(24)
     folder = settings.attachment_dir
     folder.mkdir(parents=True, exist_ok=True)
