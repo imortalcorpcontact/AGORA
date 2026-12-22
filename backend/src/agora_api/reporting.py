@@ -115,6 +115,28 @@ async def create_report(
     return {"id": str(report.id), "status": report.status, "message": "Signalement transmis à l'équipe AGORA."}
 
 
+@router.get("/reports/mine")
+def my_reports(user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
+    """Return only the signed-in member's own reports, without moderation evidence."""
+    rows = db.scalars(
+        select(Report)
+        .where(Report.reporter_user_id == user.id)
+        .order_by(Report.created_at.desc())
+        .limit(100)
+    ).all()
+    return [
+        {
+            "id": str(item.id),
+            "message_id": item.message_id,
+            "reason": item.reason,
+            "description": item.description,
+            "status": item.status,
+            "created_at": item.created_at.isoformat(),
+        }
+        for item in rows
+    ]
+
+
 @router.get("/moderation/reports")
 def list_reports(status: str | None = None, user: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
     require_staff(user, db)
