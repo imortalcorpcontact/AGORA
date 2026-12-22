@@ -27,6 +27,7 @@ from agora_api import account_security
 from agora_api.database import get_db
 from agora_api.main import app
 from agora_api.models import Base, MembershipSnapshot, PlatformRole, Server, ServerMember, User, UserBadge, UserProfile
+from agora_api.features import ClassEnrollment, Classroom
 from agora_api.settings import settings
 
 
@@ -76,6 +77,26 @@ def create_account(client: TestClient, factory: sessionmaker[Session], email: st
         user.email_verified_at = datetime.now(UTC)
         if verified:
             user.verification_status = "verified"
+            classroom = db.scalar(select(Classroom).where(
+                Classroom.establishment == "Établissement de test",
+                Classroom.school_year == "2026-2027",
+                Classroom.grade == "Terminale",
+                Classroom.section == 1,
+            ))
+            if classroom is None:
+                classroom = Classroom(
+                    establishment="Établissement de test",
+                    school_year="2026-2027",
+                    grade="Terminale",
+                    section=1,
+                )
+                db.add(classroom)
+                db.flush()
+            db.add(ClassEnrollment(
+                classroom_id=classroom.id,
+                user_id=user.id,
+                school_year=classroom.school_year,
+            ))
         db.commit()
     login = client.post("/api/v1/auth/login", json={
         "email": email,
