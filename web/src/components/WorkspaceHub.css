@@ -95,3 +95,55 @@ html[data-theme="light"] .workspace-task-row>button{color:#4b408d}
 .workspace-forum-thread form button{justify-self:end}
 html[data-theme="light"] .workspace-forum-reply{background:#f8f7ff}
 html[data-theme="light"] .workspace-forum-thread textarea{background:#fff;color:#29263f}
+
+
+/* AGORA workspace polish: focused navigation, readable study cards and compact mobile layouts. */
+.workspace-hub{gap:18px;padding:clamp(12px,2.2vw,28px)}
+.workspace-head{min-height:145px;display:flex;flex-direction:column;justify-content:center;border-radius:17px}
+.workspace-head h1{max-width:760px}
+.workspace-tabs{position:sticky;top:0;z-index:8;margin:0 -2px;padding:8px 2px 11px;background:color-mix(in srgb,var(--agora-bg,#17171c) 94%,transparent);backdrop-filter:blur(16px)}
+.workspace-tabs button{min-height:38px;border-radius:9px}
+.workspace-overview>div,.workspace-search{border-radius:12px;box-shadow:0 7px 22px #09090d12}
+.workspace-overview>div>strong{font-variant-numeric:tabular-nums}
+.workspace-layout{gap:14px}
+.workspace-list{gap:10px}
+.workspace-item,.workspace-form,.workspace-empty{border-radius:13px;box-shadow:0 8px 24px #09090d18}
+.workspace-item{padding:16px 17px}
+.workspace-item>strong{font-size:13px;letter-spacing:-.01em}
+.workspace-item p{font-size:11px}
+.workspace-item>span{border-radius:999px}
+.workspace-form{gap:11px;padding:17px}
+.workspace-form h2{font-size:15px}
+.workspace-form label{gap:6px}
+.workspace-form input,.workspace-form textarea,.workspace-form select{min-height:38px}
+.workspace-form textarea{min-height:88px}
+.workspace-form button{min-height:39px}
+.workspace-empty{padding:20px}
+.quiz-runner fieldset{background:rgba(149,133,255,.035)}
+.quiz-runner label{min-height:30px;padding:5px 7px;border-radius:7px}
+.quiz-runner label:hover{background:rgba(149,133,255,.07)}
+.workspace-poll>button{min-height:42px}
+.workspace-forum-thread{scroll-margin-top:70px}
+@media(min-width:1200px){.workspace-layout{grid-template-columns:minmax(0,1.65fr) minmax(270px,.75fr)}.workspace-form{top:76px}}
+@media(max-width:900px){.workspace-hub{padding:14px}.workspace-layout{grid-template-columns:minmax(0,1fr)}.workspace-form{position:static}}
+@media(max-width:560px){
+ .workspace-hub{padding:8px;gap:13px}
+ .workspace-head{min-height:130px;padding:19px 15px;border-radius:13px}
+ .workspace-head h1{font-size:27px}
+ .workspace-head>p:last-child{font-size:11px}
+ .workspace-tabs{margin-inline:-8px;padding-inline:8px}
+ .workspace-tabs button{min-height:35px;padding:8px 10px;font-size:10px}
+ .workspace-overview{gap:7px}
+ .workspace-overview>div{padding:10px}
+ .workspace-overview>div>span{font-size:8px}
+ .workspace-overview>div>strong{font-size:16px}
+ .workspace-item,.workspace-form,.workspace-empty{padding:13px;border-radius:11px}
+ .workspace-item>strong{font-size:12px}
+ .workspace-item p{font-size:11px}
+ .workspace-form label{font-size:10px}
+ .workspace-form input,.workspace-form textarea,.workspace-form select{font-size:16px}
+ .workspace-poll>button{min-height:40px;font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){.workspace-item{transition:none}.workspace-item:hover{transform:none}}
+html[data-theme="light"] .workspace-tabs{background:color-mix(in srgb,#f7f5ff 94%,transparent)}
+html[data-theme="light"] .workspace-item,html[data-theme="light"] .workspace-form,html[data-theme="light"] .workspace-empty{border-color:#e3def0;box-shadow:0 8px 24px #33285c0b}
