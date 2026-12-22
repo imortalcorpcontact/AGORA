@@ -40,8 +40,13 @@ export function ReportMessageDialog({ messageId, token, onClose, onSubmitted }: 
         headers: { Authorization: `Bearer ${token}` },
         body,
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.detail ?? "Impossible d'envoyer le signalement.");
+      const responseText = await response.text();
+      let result: { detail?: string; message?: string } = {};
+      try { result = responseText ? JSON.parse(responseText) as { detail?: string; message?: string } : {}; }
+      catch { result = {}; }
+      if (!response.ok) throw new Error(result.detail ?? (responseText.startsWith("Internal Server Error")
+        ? "Le serveur a rencontré une erreur pendant l’envoi. Réessaie dans un instant ; si le problème persiste, contacte l’assistance."
+        : `Impossible d'envoyer le signalement (HTTP ${response.status}).`));
       onSubmitted();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Erreur réseau.");
