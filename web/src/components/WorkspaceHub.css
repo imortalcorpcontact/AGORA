@@ -77,3 +77,21 @@ html[data-theme="light"] .workspace-search input{color:#29263f!important}
 html[data-theme="light"] .workspace-poll>button{background:#f8f7ff;color:#29263f}
 html[data-theme="light"] .workspace-task-row>button{color:#4b408d}
 @media(max-width:560px){.workspace-task-row{align-items:flex-start;flex-direction:column}.workspace-poll>button{padding:10px}}
+
+
+/* Forum discussions */
+.workspace-forum-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:11px 0;color:var(--ag-muted);font-size:10px}
+.workspace-forum-meta>span{padding:4px 8px;border-radius:7px;background:rgba(149,133,255,.13);color:#c9bdff;font-weight:700}
+.workspace-forum-meta>small{margin-right:4px}
+.workspace-forum-meta>em{font-style:normal;color:#a99cff}
+.workspace-item>.forum-open-button{margin-top:5px}
+.workspace-forum-thread{display:grid;gap:10px;margin-top:13px;padding-top:13px;border-top:1px solid var(--ag-line)}
+.workspace-forum-reply{padding:11px 12px;border:1px solid var(--ag-line);border-radius:10px;background:rgba(149,133,255,.045)}
+.workspace-forum-reply>strong{font-size:11px;color:var(--ag-text)}
+.workspace-forum-reply>p{margin:6px 0;color:var(--ag-muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.workspace-forum-reply>small{font-size:9px;color:var(--ag-muted)}
+.workspace-forum-thread form{display:grid;gap:8px}
+.workspace-forum-thread textarea{width:100%;box-sizing:border-box;min-height:68px;resize:vertical;padding:10px;border:1px solid var(--ag-line);border-radius:9px;background:rgba(15,17,29,.7);color:var(--ag-text);font:inherit;font-size:12px}
+.workspace-forum-thread form button{justify-self:end}
+html[data-theme="light"] .workspace-forum-reply{background:#f8f7ff}
+html[data-theme="light"] .workspace-forum-thread textarea{background:#fff;color:#29263f}
