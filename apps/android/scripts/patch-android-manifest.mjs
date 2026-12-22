@@ -15,7 +15,7 @@ for (const permission of permissions) {
     xml = xml.replace("<application", `${declaration}\n    <application`);
   }
 }
-const applicationTag = xml.match(/<application\\b[^>]*>/);
+const applicationTag = xml.match(/<application\b[^>]*>/);
 if (!applicationTag) {
   throw new Error("Balise <application> introuvable dans AndroidManifest.xml.");
 }
