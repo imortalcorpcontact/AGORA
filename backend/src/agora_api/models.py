@@ -182,6 +182,7 @@ class Server(Base):
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     description: Mapped[str] = mapped_column(String(1000), default="", nullable=False)
     visibility: Mapped[str] = mapped_column(String(12), nullable=False, index=True)
+    school_establishment: Mapped[str] = mapped_column(String(120), nullable=False, default="", index=True)
     category: Mapped[str] = mapped_column(String(80), default="", nullable=False)
     subcategory: Mapped[str] = mapped_column(String(100), default="", nullable=False)
     tags: Mapped[str] = mapped_column(String(500), default="", nullable=False)
