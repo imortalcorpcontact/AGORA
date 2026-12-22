@@ -38,7 +38,6 @@ ROLE_BADGE_PRIORITY = {
 
 
 MAX_UPLOAD = 25 * 1024 * 1024
-PREMIUM_MAX_UPLOAD = 100 * 1024 * 1024
 ALLOWED_MIME = {"image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf", "text/plain",
                 "application/zip", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -669,8 +668,7 @@ async def upload_file(file: UploadFile = File(...),  # noqa: B008
         conversation = db.get(DirectConversation, direct_message.conversation_id) if direct_message else None
         if conversation is None or user.id not in {conversation.user_low_id, conversation.user_high_id} or not are_friends(conversation.user_low_id, conversation.user_high_id, db):
             raise HTTPException(status_code=403, detail="Conversation privée.")
-    from agora_api.features import active_premium
-    upload_limit = PREMIUM_MAX_UPLOAD if active_premium(user.id, db) else MAX_UPLOAD
+    upload_limit = MAX_UPLOAD
     data = await file.read(upload_limit + 1)
     if not data or len(data) > upload_limit:
         limit_mb = upload_limit // (1024 * 1024)
