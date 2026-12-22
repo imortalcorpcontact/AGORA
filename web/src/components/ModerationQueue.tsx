@@ -11,7 +11,7 @@ type Report = {
 };
 
 type Props = { token: string };
-const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
+const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 
 export function ModerationQueue({ token }: Props) {
   const [reports, setReports] = useState<Report[]>([]);
@@ -22,19 +22,25 @@ export function ModerationQueue({ token }: Props) {
   const [duration, setDuration] = useState("24");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loading,setLoading]=useState(true);
+  const [query,setQuery]=useState("");
+  const [filter,setFilter]=useState<"all"|"open"|"closed">("open");
 
   async function load() {
+    setLoading(true);
     const response = await fetch(`${API}/api/v1/moderation/reports`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!response.ok) throw new Error("Accès à la modération refusé ou indisponible.");
     setReports(await response.json());
+    setLoading(false);
   }
 
   useEffect(() => {
-    void load().catch((cause: unknown) =>
-      setError(cause instanceof Error ? cause.message : "Erreur de chargement."),
-    );
+    void load().catch((cause: unknown) => {
+      setError(cause instanceof Error ? cause.message : "Erreur de chargement.");
+      setLoading(false);
+    });
   }, [token]);
 
   useEffect(() => () => {
@@ -89,6 +95,16 @@ export function ModerationQueue({ token }: Props) {
     }
   }
 
+  const isClosed=(status:string)=>["resolved","closed","dismissed","processed"].includes(status.toLowerCase());
+  const openCount=reports.filter(report=>!isClosed(report.status)).length;
+  const closedCount=reports.length-openCount;
+  const visibleReports=reports.filter(report=>{
+    const matchesStatus=filter==="all"||(filter==="open"?!isClosed(report.status):isClosed(report.status));
+    const needle=query.trim().toLocaleLowerCase("fr");
+    const matchesQuery=!needle||[report.reason,report.description,report.message_id,report.status].some(value=>value.toLocaleLowerCase("fr").includes(needle));
+    return matchesStatus&&matchesQuery;
+  });
+
   return (
     <section className="moderation-queue">
       <header>
@@ -97,10 +113,24 @@ export function ModerationQueue({ token }: Props) {
         <p>Les dossiers sont confidentiels. Examine le contexte avant de prendre une décision.</p>
       </header>
       {error && <p className="form-error" role="alert">{error}</p>}
+      <section className="moderation-overview" aria-label="Résumé des signalements">
+        <article><span>À TRAITER</span><strong>{openCount}</strong><small>Dossiers en attente</small></article>
+        <article><span>TRAITÉS</span><strong>{closedCount}</strong><small>Dossiers clôturés</small></article>
+        <article><span>TOTAL</span><strong>{reports.length}</strong><small>Signalements reçus</small></article>
+      </section>
+      <div className="moderation-controls">
+        <label className="moderation-search"><span>⌕</span><input value={query} onChange={event=>setQuery(event.target.value)} placeholder="Rechercher un signalement…" aria-label="Rechercher un signalement"/></label>
+        <div className="moderation-filters" aria-label="Filtrer les signalements">
+          <button type="button" className={filter==="open"?"active":""} onClick={()=>setFilter("open")}>À traiter <b>{openCount}</b></button>
+          <button type="button" className={filter==="closed"?"active":""} onClick={()=>setFilter("closed")}>Traités <b>{closedCount}</b></button>
+          <button type="button" className={filter==="all"?"active":""} onClick={()=>setFilter("all")}>Tous <b>{reports.length}</b></button>
+        </div>
+      </div>
       <div className="moderation-layout">
         <div className="report-list">
-          {reports.length === 0 && <p>Aucun signalement en attente.</p>}
-          {reports.map((report) => (
+          {loading&&<p className="moderation-empty">Chargement des dossiers…</p>}
+          {!loading&&visibleReports.length===0&&<div className="moderation-empty"><span>⌕</span><strong>{query?"Aucun résultat":"Aucun dossier dans cette vue"}</strong><p>{query?"Essaie un autre terme de recherche.":"Les nouveaux signalements apparaîtront ici."}</p></div>}
+          {visibleReports.map((report) => (
             <button
               type="button"
               className={selected?.id === report.id ? "report-row selected" : "report-row"}
