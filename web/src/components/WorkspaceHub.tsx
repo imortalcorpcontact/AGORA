@@ -37,6 +37,8 @@ export function WorkspaceHub({ token }: Props) {
   const [capacity,setCapacity]=useState("30");
   const [classroomId,setClassroomId]=useState("");
   const [quizJson,setQuizJson]=useState('[{"question":"Quelle est la capitale de la France ?","options":["Paris","Lyon","Marseille"],"answer":"Paris"}]');
+  const [pollOptionsText,setPollOptionsText]=useState("Oui\nNon");
+  const [pollBusy,setPollBusy]=useState("");
   const headers = { Authorization: "Bearer " + token, "Content-Type":"application/json" };
 
   useEffect(()=>{
@@ -48,8 +50,8 @@ export function WorkspaceHub({ token }: Props) {
   async function load(next=tab) {
     setError("");
     try {
-      const paths:Record<string,string>={calendar:"calendar",timetable:"timetable",resources:"resources",quizzes:"quizzes",groups:"groups",events:"events",badges:"badges/me"};
-      const scoped=["calendar","resources","quizzes"].includes(next)&&classroomId?"?classroom_id="+classroomId:"";
+      const paths:Record<string,string>={calendar:"calendar",timetable:"timetable",resources:"resources",quizzes:"quizzes",groups:"groups",events:"events",polls:"polls",tasks:"tasks",badges:"badges/me"};
+      const scoped=["calendar","resources","quizzes","polls","tasks"].includes(next)&&classroomId?"?classroom_id="+classroomId:"";
       const response=await fetch(API + "/api/v1/workspace/" + paths[next]+scoped,{headers});
       const data=await response.json();
       if(!response.ok) throw new Error(typeof data.detail==="string"?data.detail:"Chargement impossible.");
@@ -79,7 +81,18 @@ export function WorkspaceHub({ token }: Props) {
     try{const r=await fetch(API+"/api/v1/workspace/events/"+id+"/rsvp",{method:"POST",headers});const d=await r.json();if(!r.ok)throw new Error(d.detail??"Inscription impossible.");setNotice("Inscription confirmée à l'événement.");}
     catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}
   }
-  const tabs=[["calendar","Calendrier"],["timetable","Emploi du temps"],["resources","Bibliothèque"],["quizzes","Quiz"],["groups","Groupes de travail"],["events","Événements"],["badges","Badges"]];
+  async function votePoll(id:string,optionIndex:number){
+    setPollBusy(id);setError("");
+    try{const r=await fetch(API+"/api/v1/workspace/polls/"+id+"/vote",{method:"POST",headers,body:JSON.stringify({option_index:optionIndex})});const d=await r.json();if(!r.ok)throw new Error(d.detail??"Vote impossible.");setNotice("Ton vote a été enregistré.");await load("polls");}
+    catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}
+    finally{setPollBusy("");}
+  }
+  async function toggleTask(id:string,completed:boolean){
+    setError("");
+    try{const r=await fetch(API+"/api/v1/workspace/tasks/"+id+"/complete",{method:completed?"DELETE":"POST",headers});const d=await r.json();if(!r.ok)throw new Error(d.detail??"Mise à jour impossible.");setNotice(completed?"Tâche rouverte.":"Tâche terminée.");await load("tasks");}
+    catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}
+  }
+  const tabs=[["calendar","Calendrier"],["timetable","Emploi du temps"],["resources","Bibliothèque"],["quizzes","Quiz"],["polls","Sondages"],["tasks","Tâches"],["groups","Groupes de travail"],["events","Événements"],["badges","Badges"]];
   const [query,setQuery]=useState("");
   const visibleRows=rows.filter(row=>[row.title,row.name,row.subject,row.description,row.location,row.badge_key].some(value=>String(value??"").toLocaleLowerCase("fr").includes(query.trim().toLocaleLowerCase("fr"))));
   return <section className="workspace-hub">
@@ -92,6 +105,9 @@ export function WorkspaceHub({ token }: Props) {
           <strong>{String(row.title??row.name??row.subject??row.badge_key??"Élément")}</strong>
           {typeof row.description === "string" && row.description &&<p>{String(row.description)}</p>}
           {typeof row.starts_at === "string" && row.starts_at &&<p>{new Date(String(row.starts_at)).toLocaleString("fr-FR")}</p>}
+          {typeof row.due_at === "string" && row.due_at &&<p>Échéance : {new Date(String(row.due_at)).toLocaleString("fr-FR")}</p>}
+          {tab==="polls"&&Array.isArray(row.options)&&<div className="workspace-poll"><small>{Number(row.total_votes??0)} vote(s) {row.closed?"· Sondage terminé":"· Choisis une réponse"}</small>{(row.options as string[]).map((option,index)=>{const counts=Array.isArray(row.counts)?row.counts as number[]:[];const count=Number(counts[index]??0);const total=Number(row.total_votes??0);return <button type="button" key={option} disabled={Boolean(row.closed)||pollBusy===row.id} className={row.my_vote===index?"selected":""} onClick={()=>void votePoll(row.id,index)}><span>{option}</span><b>{count}</b><i style={{width:(total?count/total*100:0)+"%"}}/></button>;})}</div>}
+          {tab==="tasks"&&<div className="workspace-task-row"><button type="button" className={row.completed?"completed":""} onClick={()=>void toggleTask(row.id,Boolean(row.completed))}><span>{row.completed?"✓":"○"}</span>{row.completed?"Marquer comme à faire":"Marquer comme terminée"}</button><small>{Number(row.completion_count??0)} membre(s) ont terminé</small></div>}
           {typeof row.subject === "string" && row.subject &&<span>{String(row.subject)} {row.grade?"· "+String(row.grade):""}</span>}
           {typeof row.resource_url === "string" && row.resource_url &&<p><a href={String(row.resource_url)} target="_blank" rel="noreferrer">Ouvrir la ressource ↗</a></p>}
           {typeof row.location === "string" && row.location &&<p>{String(row.location)}</p>}
@@ -102,7 +118,7 @@ export function WorkspaceHub({ token }: Props) {
         </article>)}
       </div>
       <aside className="workspace-form">
-        <h2>{tab==="calendar"?"Ajouter au calendrier":tab==="timetable"?"Ajouter un cours":tab==="resources"?"Partager une ressource":tab==="quizzes"?"Créer un quiz":tab==="groups"?"Créer un groupe":tab==="events"?"Créer un événement":"Mes badges"}</h2>
+        <h2>{tab==="calendar"?"Ajouter au calendrier":tab==="timetable"?"Ajouter un cours":tab==="resources"?"Partager une ressource":tab==="quizzes"?"Créer un quiz":tab==="groups"?"Créer un groupe":tab==="events"?"Créer un événement":tab==="polls"?"Créer un sondage":tab==="tasks"?"Ajouter une tâche":"Mes badges"}</h2>
         {tab==="calendar"&&<>
           <label>Titre<input value={title} onChange={e=>setTitle(e.target.value)} placeholder="Contrôle de maths"/></label>
           <label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)}/></label>
@@ -144,6 +160,18 @@ export function WorkspaceHub({ token }: Props) {
           <label>Lieu<input value={location} onChange={e=>setLocation(e.target.value)}/></label>
           <label>Places<input type="number" min="1" value={capacity} onChange={e=>setCapacity(e.target.value)}/></label>
           <button disabled={busy||!title.trim()||!date} onClick={()=>void create("events",{title,description,starts_at:new Date(date).toISOString(),location,capacity:Number(capacity)||null})}>Créer l'événement</button>
+        </>}
+        {tab==="polls"&&<>
+          <label>Question<input value={title} onChange={e=>setTitle(e.target.value)} placeholder="Quelle date pour la prochaine révision ?"/></label>
+          <label>Choix (un par ligne)<textarea rows={5} value={pollOptionsText} onChange={e=>setPollOptionsText(e.target.value)}/></label>
+          <label>Fin du sondage (facultatif)<input type="datetime-local" value={date} onChange={e=>setDate(e.target.value)}/></label>
+          <button disabled={busy||!title.trim()||pollOptionsText.split("\n").map(x=>x.trim()).filter(Boolean).length<2} onClick={()=>void create("polls",{title,options:pollOptionsText.split("\n").map(x=>x.trim()).filter(Boolean),ends_at:date?new Date(date).toISOString():null,classroom_id:classroomId||null})}>Publier le sondage</button>
+        </>}
+        {tab==="tasks"&&<>
+          <label>Titre<input value={title} onChange={e=>setTitle(e.target.value)} placeholder="Réviser le chapitre 4"/></label>
+          <label>Détails<textarea value={description} onChange={e=>setDescription(e.target.value)}/></label>
+          <label>Échéance (facultative)<input type="datetime-local" value={date} onChange={e=>setDate(e.target.value)}/></label>
+          <button disabled={busy||!title.trim()} onClick={()=>void create("tasks",{title,description,due_at:date?new Date(date).toISOString():null,classroom_id:classroomId||null})}>Créer la tâche</button>
         </>}
         {tab==="badges"&&<p className="workspace-hint">Les badges sont attribués par l'équipe AGORA pour valoriser l'entraide et les contributions positives.</p>}
       </aside>
