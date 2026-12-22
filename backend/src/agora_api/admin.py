@@ -162,11 +162,6 @@ def all_users(actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
 
 
 
-class EntitlementChange(BaseModel):
-    user_id: str = Field(min_length=36, max_length=36)
-    active: bool = True
-
-
 class AdminBoostChange(BaseModel):
     user_id: str = Field(min_length=36, max_length=36)
     server_id: str = Field(min_length=36, max_length=36)
