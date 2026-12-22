@@ -117,3 +117,9 @@ La procédure d'initialisation des deux comptes fondateurs est décrite dans la 
 ## Licence
 
 Aucune licence open source n'est accordée pour le moment. Tous droits réservés jusqu'à décision explicite du propriétaire du projet.
+
+- [Checklist avant ouverture publique](docs/checklist-ouverture-publique.md)
+
+- [Engagements AGORA pour les données des mineurs](docs/engagements-donnees-mineurs.md)
+
+- [Politique de signalement des vulnérabilités](SECURITY.md)
