@@ -82,16 +82,12 @@ async def create_report(
     if len(data) > MAX_EVIDENCE_BYTES:
         raise HTTPException(status_code=413, detail="Capture trop volumineuse (5 Mo maximum).")
     detected_type = _image_type(data)
-    try:
-        validate_image(data, detected_type)
-    except FileValidationError as exc:
-        raise HTTPException(status_code=415, detail="Image invalide.") from exc
-    try:
-        validate_image(data, detected_type)
-    except FileValidationError as exc:
-        raise HTTPException(status_code=415, detail="Image invalide.") from exc
     if detected_type is None:
         raise HTTPException(status_code=415, detail="Format refusé. Utilise une capture PNG, JPEG ou WebP.")
+    try:
+        validate_image(data, detected_type)
+    except FileValidationError as exc:
+        raise HTTPException(status_code=415, detail="Image invalide.") from exc
     root = settings.report_evidence_dir.resolve()
     root.mkdir(parents=True, exist_ok=True)
     suffix = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}[detected_type]
