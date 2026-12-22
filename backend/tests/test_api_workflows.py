@@ -325,6 +325,22 @@ def test_founder_bootstrap_creates_exactly_two_protected_founders(test_client, m
     assert first_profile.json()["platform_roles"] == ["founder"]
     assert second_profile.json()["platform_roles"] == ["founder"]
 
+    teacher_token = create_account(client, factory, "teacher-role@example.test", "teacher_role")
+    assigned_teacher = client.post(
+        "/api/v1/admin/roles",
+        headers={"Authorization": f"Bearer {first_token}"},
+        json={"user_id": client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {teacher_token}"}).json()["id"], "role": "teacher"},
+    )
+    assert assigned_teacher.status_code == 201
+    teacher_profile = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {teacher_token}"})
+    assert "teacher" in teacher_profile.json()["platform_roles"]
+    removed_teacher = client.delete(
+        f"/api/v1/admin/roles/{assigned_teacher.json()['user_id']}/teacher",
+        headers={"Authorization": f"Bearer {first_token}"},
+    )
+    assert removed_teacher.status_code == 200
+    assert "teacher" not in client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {teacher_token}"}).json()["platform_roles"]
+
     with factory() as db:
         second = db.scalar(select(User).where(User.email == "founder2@example.test"))
         assert second is not None
