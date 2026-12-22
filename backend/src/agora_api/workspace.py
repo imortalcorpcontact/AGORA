@@ -20,6 +20,8 @@ from agora_api.models import (
     CommunityEvent,
     DeletedAccountRecord,
     EventRSVP,
+    ForumReply,
+    ForumTopic,
     IPBan,
     MembershipSnapshot,
     Message,
@@ -281,6 +283,18 @@ class TaskInput(BaseModel):
     description: str = Field(default="", max_length=2000)
     due_at: datetime | None = None
     classroom_id: UUID | None = None
+
+class ForumTopicInput(BaseModel):
+    title: str = Field(min_length=4, max_length=180)
+    content: str = Field(min_length=10, max_length=12000)
+    category: str = Field(default="Général", min_length=2, max_length=40)
+    tags: list[str] = Field(default_factory=list, max_length=8)
+    classroom_id: UUID | None = None
+
+
+class ForumReplyInput(BaseModel):
+    content: str = Field(min_length=2, max_length=8000)
+
 
 
 def _class_access(classroom_id: UUID | None, user: User, db: Session) -> bool:
@@ -1031,6 +1045,74 @@ def uncomplete_task(task_id: UUID, user: User = VERIFIED, db: Session = DB):
     ).delete(synchronize_session=False)
     db.commit()
     return {"completed": False}
+
+
+
+@router.get("/forum")
+def list_forum_topics(classroom_id: UUID | None = None, category: str | None = None, q: str = "", user: User = VERIFIED, db: Session = DB):
+    if classroom_id and not _class_access(classroom_id, user, db):
+        raise HTTPException(status_code=403, detail="Accès réservé aux membres de cette classe.")
+    statement = select(ForumTopic)
+    if classroom_id:
+        statement = statement.where(or_(ForumTopic.classroom_id.is_(None), ForumTopic.classroom_id == classroom_id))
+    else:
+        statement = statement.where(ForumTopic.classroom_id.is_(None))
+    if category and category != "Toutes":
+        statement = statement.where(ForumTopic.category == category)
+    term = q.strip()
+    if term:
+        statement = statement.where(or_(ForumTopic.title.ilike(f"%{term}%"), ForumTopic.content.ilike(f"%{term}%")))
+    topics = db.scalars(statement.order_by(ForumTopic.is_pinned.desc(), ForumTopic.updated_at.desc()).limit(200)).all()
+    result = []
+    for topic in topics:
+        author = db.get(User, topic.author_id)
+        reply_count = db.scalar(select(func.count()).select_from(ForumReply).where(ForumReply.topic_id == topic.id)) or 0
+        result.append({"id": str(topic.id), "title": topic.title, "content": topic.content,
+            "category": topic.category, "tags": json.loads(topic.tags_json), "is_pinned": topic.is_pinned,
+            "author_id": str(topic.author_id), "author_name": author.username if author else "Compte supprimé",
+            "author_handle": author.handle if author else "", "reply_count": reply_count,
+            "created_at": topic.created_at.isoformat(), "updated_at": topic.updated_at.isoformat() if topic.updated_at else None})
+    return result
+
+
+@router.post("/forum", status_code=201)
+def create_forum_topic(payload: ForumTopicInput, user: User = VERIFIED, db: Session = DB):
+    if payload.classroom_id and not _class_access(payload.classroom_id, user, db):
+        raise HTTPException(status_code=403, detail="Tu dois appartenir à cette classe.")
+    tags = list(dict.fromkeys(tag.strip().lstrip("#")[:30] for tag in payload.tags if tag.strip()))[:8]
+    row = ForumTopic(author_id=user.id, classroom_id=payload.classroom_id, title=payload.title.strip(),
+        content=payload.content.strip(), category=payload.category.strip(), tags_json=json.dumps(tags, ensure_ascii=False))
+    db.add(row)
+    db.commit()
+    return {"id": str(row.id)}
+
+
+@router.get("/forum/{topic_id}/replies")
+def list_forum_replies(topic_id: UUID, user: User = VERIFIED, db: Session = DB):
+    topic = db.get(ForumTopic, topic_id)
+    if topic is None or not _class_access(topic.classroom_id, user, db):
+        raise HTTPException(status_code=404, detail="Discussion introuvable.")
+    replies = db.scalars(select(ForumReply).where(ForumReply.topic_id == topic.id).order_by(ForumReply.created_at.asc()).limit(500)).all()
+    result = []
+    for reply in replies:
+        author = db.get(User, reply.author_id)
+        result.append({"id": str(reply.id), "author_id": str(reply.author_id),
+            "author_name": author.username if author else "Compte supprimé",
+            "author_handle": author.handle if author else "", "content": reply.content,
+            "created_at": reply.created_at.isoformat()})
+    return result
+
+
+@router.post("/forum/{topic_id}/replies", status_code=201)
+def create_forum_reply(topic_id: UUID, payload: ForumReplyInput, user: User = VERIFIED, db: Session = DB):
+    topic = db.get(ForumTopic, topic_id)
+    if topic is None or not _class_access(topic.classroom_id, user, db):
+        raise HTTPException(status_code=404, detail="Discussion introuvable.")
+    reply = ForumReply(topic_id=topic.id, author_id=user.id, content=payload.content.strip())
+    topic.updated_at = utc_now()
+    db.add(reply)
+    db.commit()
+    return {"id": str(reply.id)}
 
 
 @router.post("/badges/{user_id}/{badge_key}")
