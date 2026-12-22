@@ -87,6 +87,8 @@ def create_server(payload: ServerInput, user: User = VERIFIED_USER_DEPENDENCY, d
     classroom = db.get(Classroom, enrollment.classroom_id)
     if classroom is None:
         raise HTTPException(status_code=403, detail="Ton établissement vérifié est introuvable. Contacte l'équipe AGORA.")
+    if not user.school_establishment or classroom.establishment != user.school_establishment:
+        raise HTTPException(status_code=403, detail="Tu peux uniquement créer un serveur dans ton établissement vérifié.")
     clean_tags = list(dict.fromkeys(tag.strip().lstrip("#")[:30] for tag in payload.tags if tag.strip()))
     if len(clean_tags) > 10 or any(not tag for tag in clean_tags):
         raise HTTPException(status_code=422, detail="Tags invalides : 10 maximum.")
