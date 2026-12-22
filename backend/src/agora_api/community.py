@@ -10,9 +10,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from agora_api.auth import require_verified
+from agora_api.auth import platform_roles, require_verified
 from agora_api.database import get_db
 from agora_api.models import Attachment, Message, Server, ServerChannel, ServerJoinRequest, ServerMember, User, UserSanction, VoiceRoom, SpamEvent, MessageReply
+from agora_api.features import ClassEnrollment, Classroom
 from agora_api.features import ServerWordFilter
 from agora_api.social import can, notify
 
@@ -77,11 +78,20 @@ def create_server(payload: ServerInput, user: User = VERIFIED_USER_DEPENDENCY, d
     enforce_not_banned(user, db)
     if payload.visibility not in {"public", "private", "request"}:
         raise HTTPException(status_code=422, detail="Visibilité invalide.")
+    enrollment = db.scalar(
+        select(ClassEnrollment).where(ClassEnrollment.user_id == user.id)
+        .order_by(ClassEnrollment.created_at.desc())
+    )
+    if enrollment is None:
+        raise HTTPException(status_code=403, detail="Tu dois être inscrit dans une classe d'un établissement vérifié pour y créer un serveur.")
+    classroom = db.get(Classroom, enrollment.classroom_id)
+    if classroom is None:
+        raise HTTPException(status_code=403, detail="Ton établissement vérifié est introuvable. Contacte l'équipe AGORA.")
     clean_tags = list(dict.fromkeys(tag.strip().lstrip("#")[:30] for tag in payload.tags if tag.strip()))
     if len(clean_tags) > 10 or any(not tag for tag in clean_tags):
         raise HTTPException(status_code=422, detail="Tags invalides : 10 maximum.")
     server = Server(
-        id=uuid4(), owner_user_id=user.id, name=payload.name.strip(),
+        id=uuid4(), owner_user_id=user.id, school_establishment=classroom.establishment, name=payload.name.strip(),
         description=payload.description.strip(), visibility=payload.visibility,
         category=payload.category.strip(), subcategory=payload.subcategory.strip(),
         tags=",".join(clean_tags),
@@ -93,7 +103,7 @@ def create_server(payload: ServerInput, user: User = VERIFIED_USER_DEPENDENCY, d
     db.add(ServerChannel(server_id=server.id, name="general", channel_type="text", created_by=user.id))
     db.add(VoiceRoom(server_id=server.id, name="Vocal général", created_by=user.id))
     db.commit()
-    return {"id": str(server.id), "name": server.name, "description": server.description, "visibility": server.visibility, "category": server.category, "subcategory": server.subcategory, "tags": clean_tags, "join_questions": [q.strip()[:300] for q in payload.join_questions if q.strip()], "creator": user.username}
+    return {"id": str(server.id), "name": server.name, "description": server.description, "visibility": server.visibility, "category": server.category, "subcategory": server.subcategory, "school_establishment": server.school_establishment, "tags": clean_tags, "join_questions": [q.strip()[:300] for q in payload.join_questions if q.strip()], "creator": user.username}
 
 
 @router.get("/servers")
@@ -117,7 +127,7 @@ def search_public_servers(q: str = Query(default="", max_length=100), category: 
         pattern = f"%{q.strip()}%"
         statement = statement.where(or_(Server.name.ilike(pattern), User.username.ilike(pattern), User.handle.ilike(pattern), Server.tags.ilike(pattern)))
     rows = db.execute(statement.order_by(Server.created_at.desc()).limit(100)).all()
-    return [{"id": str(s.id), "name": s.name, "description": s.description, "visibility": s.visibility, "category": s.category, "subcategory": s.subcategory, "tags": [tag for tag in s.tags.split(",") if tag], "join_questions": __import__("json").loads(s.join_questions_json or "[]"), "creator": owner.username, "creator_handle": owner.handle} for s, owner in rows]
+    return [{"id": str(s.id), "name": s.name, "description": s.description, "visibility": s.visibility, "category": s.category, "subcategory": s.subcategory, "school_establishment": s.school_establishment, "tags": [tag for tag in s.tags.split(",") if tag], "join_questions": __import__("json").loads(s.join_questions_json or "[]"), "creator": owner.username, "creator_handle": owner.handle} for s, owner in rows]
 
 
 @router.post("/servers/{server_id}/join")
@@ -128,6 +138,11 @@ def join_server(server_id: UUID, payload: JoinRequestInput | None = None, user: 
         raise HTTPException(status_code=404, detail="Serveur introuvable ou privé.")
     if db.get(ServerMember, (server_id, user.id)) is not None:
         return {"server_id": str(server_id), "joined": True}
+    staff_roles = platform_roles(user.id, db)
+    if staff_roles.intersection({"founder", "admin"}):
+        db.add(ServerMember(server_id=server_id, user_id=user.id, role="member"))
+        db.commit()
+        return {"server_id": str(server_id), "joined": True, "staff_bypass": True}
     if server.visibility == "request":
         existing = db.scalar(select(ServerJoinRequest).where(
             ServerJoinRequest.server_id == server_id, ServerJoinRequest.user_id == user.id,
