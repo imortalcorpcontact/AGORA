@@ -12,7 +12,6 @@ from fastapi.responses import FileResponse
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
 from sqlalchemy import (
-    CheckConstraint,
     DateTime,
     ForeignKey,
     Integer,
@@ -124,32 +123,6 @@ class ServerBoost(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
-class Subscription(Base):
-    __tablename__ = "subscriptions"
-    __table_args__ = (CheckConstraint("status IN ('pending_payment','active','expired','cancelled')", name="ck_subscriptions_status"),)
-    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
-    user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    plan: Mapped[str] = mapped_column(String(32), nullable=False)
-    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending_payment")
-    starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
-
-
-class CashAppointment(Base):
-    __tablename__ = "cash_appointments"
-    __table_args__ = (CheckConstraint("status IN ('requested','confirmed','completed','cancelled')", name="ck_cash_appointments_status"),)
-    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
-    user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    subscription_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("subscriptions.id", ondelete="CASCADE"), nullable=False)
-    preferred_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    status: Mapped[str] = mapped_column(String(20), nullable=False, default="requested")
-    payment_status: Mapped[str] = mapped_column(String(12), nullable=False, default="unpaid")
-    staff_note: Mapped[str] = mapped_column(String(500), nullable=False, default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
-
-
 class ProfileAppearance(Base):
     __tablename__ = "profile_appearances"
     user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
@@ -201,17 +174,6 @@ class DelegateInput(BaseModel):
 
 class ClassMessageInput(BaseModel):
     content: str = Field(min_length=1, max_length=4000)
-
-
-class AppointmentInput(BaseModel):
-    plan: str = Field(pattern=r"^plus$")
-    preferred_at: datetime | None = None
-
-
-class AppointmentDecision(BaseModel):
-    status: str = Field(pattern=r"^(confirmed|completed|cancelled)$")
-    payment_received: bool = False
-    staff_note: str = Field(default="", max_length=500)
 
 
 class AppearanceInput(BaseModel):
