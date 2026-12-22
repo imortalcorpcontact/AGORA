@@ -10,6 +10,7 @@ import { VoiceRoomControl } from "./components/VoiceRoomControl";
 import { WorkspaceHub } from "./components/WorkspaceHub";
 import { AppealCenter } from "./components/AppealCenter";
 import { DevelopersPage } from "./components/DevelopersPage";
+import { PublicProfile } from "./components/PublicProfile";
 
 const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 const CHARTER_VERSION = "2026-12-20";
@@ -215,6 +216,8 @@ export default function App() {
         setSelectedServer("");
         setSelectedChannel("");
         setPageState("servers");
+      } else if (route === "u") {
+        setPageState("directory");
       } else if (["directory", "search", "moderation", "suggestions", "support", "verification", "profile", "friends", "messages", "settings", "features", "staff", "school", "appeal"].includes(route)) {
         setPageState(route === "search" ? "directory" : route as typeof page);
         if (route === "search") setDirectoryQuery(new URLSearchParams(window.location.search).get("q") ?? "");
@@ -692,6 +695,11 @@ export default function App() {
         setRouteRevision((revision) => revision + 1);
       }}
     />;
+  }
+
+  const publicProfileParts = window.location.pathname.split("/").filter(Boolean);
+  if (publicProfileParts.length === 2 && publicProfileParts[0] === "u") {
+    return <PublicProfile token={token} handle={decodeURIComponent(publicProfileParts[1])} onBack={() => window.location.assign("/directory")}/>;
   }
 
   if (charterAccepted === false) {
