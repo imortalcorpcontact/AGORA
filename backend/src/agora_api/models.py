@@ -602,6 +602,47 @@ class StudyQuiz(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
+class WorkspacePoll(Base):
+    __tablename__ = "workspace_polls"
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    creator_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    classroom_id: Mapped[UUID | None] = mapped_column(UUIDType(), ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    options_json: Mapped[str] = mapped_column(String(4000), nullable=False)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class WorkspacePollVote(Base):
+    __tablename__ = "workspace_poll_votes"
+    __table_args__ = (UniqueConstraint("poll_id", "user_id", name="uq_workspace_poll_vote"),)
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    poll_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("workspace_polls.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    option_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class StudyTask(Base):
+    __tablename__ = "study_tasks"
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    creator_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    classroom_id: Mapped[UUID | None] = mapped_column(UUIDType(), ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    description: Mapped[str] = mapped_column(String(2000), default="", nullable=False)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class StudyTaskCompletion(Base):
+    __tablename__ = "study_task_completions"
+    __table_args__ = (UniqueConstraint("task_id", "user_id", name="uq_study_task_completion"),)
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    task_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("study_tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
 class StudyGroup(Base):
     __tablename__ = "study_groups"
     id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
