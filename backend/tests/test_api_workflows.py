@@ -1,7 +1,7 @@
 # ruff: noqa: I001
 import base64
 from collections.abc import Generator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from uuid import UUID
 
 
@@ -27,7 +27,7 @@ from agora_api import account_security
 from agora_api.database import get_db
 from agora_api.main import app
 from agora_api.models import Base, MembershipSnapshot, PlatformRole, Server, ServerMember, User, UserBadge, UserProfile
-from agora_api.features import ClassEnrollment, Classroom, Subscription
+from agora_api.features import ClassEnrollment, Classroom
 from agora_api.settings import settings
 
 
@@ -866,58 +866,24 @@ def test_boost_and_server_word_filter_are_enforced(test_client) -> None:
     assert allowed_substring.status_code == 201
 
 
-def test_cash_appointment_only_activates_premium_after_staff_confirms_payment(test_client) -> None:
+def test_agora_has_no_paid_subscription_or_appointment_routes(test_client) -> None:
     client, factory = test_client
-    student_token = create_account(client, factory, "premiumstudent@example.test", "premium_student")
-    admin_token = create_account(client, factory, "premiumadmin@example.test", "premium_admin")
-    with factory() as db:
-        admin_user = db.scalar(select(User).where(User.email == "premiumadmin@example.test"))
-        assert admin_user is not None
-        db.add(PlatformRole(user_id=admin_user.id, role="admin"))
-        db.commit()
+    token = create_account(client, factory, "freeuser@example.test", "free_user")
+    headers = {"Authorization": f"Bearer {token}"}
 
-    headers = {"Authorization": f"Bearer {student_token}"}
-    requested = client.post("/api/v1/features/premium/appointments", headers=headers, json={"plan": "plus"})
-    assert requested.status_code == 201
-    appointment_id = requested.json()["appointment_id"]
-    assert client.get("/api/v1/features/premium/me", headers=headers).json()["active"] is False
+    # Paid purchase and appointment endpoints must not exist in the free product.
+    assert client.get("/api/v1/features/premium/plans", headers=headers).status_code == 404
+    assert client.get("/api/v1/features/premium/me", headers=headers).status_code == 404
+    assert client.post(
+        "/api/v1/features/premium/appointments",
+        headers=headers,
+        json={"plan": "plus"},
+    ).status_code == 404
 
-    admin_headers = {"Authorization": f"Bearer {admin_token}"}
-    premature = client.patch(f"/api/v1/features/admin/premium/appointments/{appointment_id}", headers=admin_headers,
-        json={"status": "completed", "payment_received": True, "staff_note": "Espèces reçues."})
-    assert premature.status_code == 409
-    assert client.get("/api/v1/features/premium/me", headers=headers).json()["active"] is False
-
-    confirmed = client.patch(f"/api/v1/features/admin/premium/appointments/{appointment_id}", headers=admin_headers,
-        json={"status": "confirmed", "payment_received": False, "staff_note": ""})
-    assert confirmed.status_code == 200
-    assert client.get("/api/v1/features/premium/me", headers=headers).json()["active"] is False
-
-    completed = client.patch(f"/api/v1/features/admin/premium/appointments/{appointment_id}", headers=admin_headers,
-        json={"status": "completed", "payment_received": True, "staff_note": "Espèces reçues."})
-    assert completed.status_code == 200
-    assert completed.json()["payment_status"] == "paid"
-    premium_status = client.get("/api/v1/features/premium/me", headers=headers).json()
-    assert premium_status["active"] is True
-    assert premium_status["subscription"]["expires_at"] is not None
-    expires_at = datetime.fromisoformat(premium_status["subscription"]["expires_at"])
-    if expires_at.tzinfo is None:  # SQLite test databases may return naive datetimes.
-        expires_at = expires_at.replace(tzinfo=UTC)
-    assert 29 <= (expires_at - datetime.now(UTC)).days <= 30
-
-    duplicate = client.patch(f"/api/v1/features/admin/premium/appointments/{appointment_id}", headers=admin_headers,
-        json={"status": "cancelled", "payment_received": False, "staff_note": ""})
-    assert duplicate.status_code == 409
-
-    # An expired Plus subscription must not block a new request.
-    with factory() as db:
-        student = db.scalar(select(User).where(User.email == "premiumstudent@example.test"))
-        subscription = db.scalar(select(Subscription).where(Subscription.user_id == student.id))
-        subscription.expires_at = datetime.now(UTC) - timedelta(days=1)
-        db.commit()
-    renewal = client.post("/api/v1/features/premium/appointments", headers=headers, json={"plan": "plus"})
-    assert renewal.status_code == 201
-
+    # Profile appearance remains available without any subscription.
+    appearance = client.get("/api/v1/features/profile/appearance", headers=headers)
+    assert appearance.status_code == 200
+    assert "accent_color" in appearance.json()
 
 
 def test_registration_automatically_enrolls_student_in_selected_class(test_client) -> None:
