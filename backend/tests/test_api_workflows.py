@@ -897,7 +897,12 @@ def test_cash_appointment_only_activates_premium_after_staff_confirms_payment(te
         json={"status": "completed", "payment_received": True, "staff_note": "Espèces reçues."})
     assert completed.status_code == 200
     assert completed.json()["payment_status"] == "paid"
-    assert client.get("/api/v1/features/premium/me", headers=headers).json()["active"] is True
+    premium_status = client.get("/api/v1/features/premium/me", headers=headers).json()
+    assert premium_status["active"] is True
+    assert premium_status["subscription"]["expires_at"] is not None
+    from datetime import datetime, timezone
+    expires_at = datetime.fromisoformat(premium_status["subscription"]["expires_at"])
+    assert 29 <= (expires_at - datetime.now(timezone.utc)).days <= 30
 
     duplicate = client.patch(f"/api/v1/features/admin/premium/appointments/{appointment_id}", headers=admin_headers,
         json={"status": "cancelled", "payment_received": False, "staff_note": ""})
