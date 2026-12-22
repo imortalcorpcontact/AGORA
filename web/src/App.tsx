@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
+import { BackgroundStudio } from "./components/BackgroundStudio";
 import { ModerationQueue } from "./components/ModerationQueue";
 import { StaffPanel } from "./components/StaffPanel";
 import { ReportMessageDialog } from "./components/ReportMessageDialog";
@@ -852,11 +853,12 @@ export default function App() {
       {page === "settings" && <>
         <div className="intro"><p>PERSONNALISATION</p><h1>Paramètres</h1><label>Gère l’apparence et la sécurité de ton compte AGORA.</label></div>
         <section className="settings-grid">
-          <article className="feature-panel"><h2>Apparence</h2><p>Choisis le thème utilisé sur AGORA. Ton choix est conservé sur cet appareil.</p>
+          <article className="feature-panel"><h2>Apparence générale</h2><p>Choisis ton thème AGORA. La palette de couleurs officielle reste inchangée.</p>
             <div className="settings-theme-actions"><button type="button" className={theme==="dark"?"selected":""} onClick={()=>setTheme("dark")}>☾ Thème sombre</button><button type="button" className={theme==="light"?"selected":""} onClick={()=>setTheme("light")}>☀︎ Thème clair</button></div>
           </article>
-          <article className="feature-panel"><h2>Identité du profil</h2><p>Pour modifier ton nom affiché et ta présentation, ouvre les paramètres de ton profil.</p><button type="button" onClick={()=>setPage("profile")}>Modifier mon profil</button></article>
+          <article className="feature-panel"><h2>Identité du profil</h2><p>Modifie ton nom affiché, ta présentation et les éléments de ton profil.</p><button type="button" onClick={()=>setPage("profile")}>Modifier mon profil</button></article>
         </section>
+        <BackgroundStudio/>
         <AccountSecurity token={token}/>
       </>}
       {page === "support" && user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <SupportInbox token={token} />}
