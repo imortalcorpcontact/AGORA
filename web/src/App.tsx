@@ -472,7 +472,7 @@ export default function App() {
         const joined = await request<{ joined: boolean; request_pending?: boolean }>(`/servers/${server.id}/join`, token, { method: "POST", body: JSON.stringify({answers:[]}) });
         if (joined.request_pending) { setNotice("Ta demande d'accès a été envoyée au propriétaire du serveur."); return; }
       } else {
-        const joined = await request<{ joined: boolean }>(`/servers/${server.id}/join`, token, { method: "POST" });
+        await request<{ joined: boolean }>(`/servers/${server.id}/join`, token, { method: "POST" });
       }
       setSelectedServer(server.id);
       setSelectedChannel("");
