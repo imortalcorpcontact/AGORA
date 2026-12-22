@@ -401,6 +401,15 @@ def test_profiles_friends_dms_permissions_invites_uploads_and_voice(test_client)
     }).json()
     server_id = server["id"]
     assert client.post(f"/api/v1/servers/{server_id}/join", headers=friend).status_code == 200
+    with factory() as db:
+        friend_user = db.scalar(select(User).where(User.handle == "social_friend"))
+        assert friend_user is not None
+        db.add(PlatformRole(user_id=friend_user.id, role="moderator"))
+        db.commit()
+    member_list = client.get(f"/api/v1/servers/{server_id}/members", headers=owner)
+    assert member_list.status_code == 200
+    friend_member = next(item for item in member_list.json() if item["handle"] == "social_friend")
+    assert friend_member["role_badges"] == ["moderator", "student"]
     denied = client.put(f"/api/v1/servers/{server_id}/permissions", headers=owner, json={
         "role": "member", "permission": "send_messages", "allowed": False,
     })
