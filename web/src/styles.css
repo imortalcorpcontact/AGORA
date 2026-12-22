@@ -2681,3 +2681,36 @@ body{background:var(--agora-bg)!important;color:var(--agora-text);background-ima
 .server-home-bottom-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:24px}.server-home-shortcut{display:flex;align-items:center;gap:13px;text-align:left;padding:17px;border-radius:13px;border:1px solid var(--border,rgba(255,255,255,.08));background:rgba(255,255,255,.025);color:inherit;cursor:pointer}.server-home-shortcut-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:rgba(145,126,220,.14);color:#c2b5ff;font-size:19px}.server-home-shortcut>span:nth-child(2){display:grid;gap:5px;flex:1}.server-home-shortcut strong{font-size:13px}.server-home-shortcut small{font-size:11px;color:var(--text-muted,#9ba2b4)}.server-home-shortcut>b{color:#aaa0dc}
 @media(max-width:760px){.server-home{padding:20px 16px}.server-home-hero{min-height:245px}.server-home-hero-art{right:-70px;opacity:.23}.server-home-hero-copy{max-width:100%}.server-home-grid,.server-home-bottom-grid{grid-template-columns:1fr}.server-home-section-head{align-items:center}.server-home-empty{align-items:flex-start;flex-wrap:wrap}.server-home-empty button{margin-left:56px}}
 @media(max-width:460px){.server-home-topline{margin-bottom:18px}.server-home-online{font-size:10px}.server-home-actions{flex-direction:column;align-items:stretch}.server-home-actions button{width:100%}.server-home-section-head h2{font-size:20px}}
+
+
+/* Sidebar serveurs — état d'accueil et panneau de compte */
+.shell:has(.server-workspace) .server-list{background:#191b25;border-right:1px solid rgba(176,169,220,.12)}
+.shell:has(.server-workspace) .server-icon-rail{background:#151720;border-right:1px solid rgba(176,169,220,.1);padding-top:14px;gap:13px}
+.shell:has(.server-workspace) .server-list-heading{padding-bottom:13px;border-bottom-color:rgba(176,169,220,.12)}
+.shell:has(.server-workspace) .server-list-heading button{background:#252938;color:#c7bcff;border:1px solid rgba(177,164,255,.13);box-shadow:0 5px 16px rgba(0,0,0,.16)}
+.shell:has(.server-workspace) .server-list-heading button:hover{background:#34304b;color:#fff;transform:translateY(-2px)}
+.shell:has(.server-workspace) .channel-server-picker{gap:11px;padding-top:5px}
+.shell:has(.server-workspace) .channel-server-picker>button{width:46px;height:46px}
+.shell:has(.server-workspace) .channel-server-picker>button::after{content:"";position:absolute;inset:0;border:1px solid rgba(255,255,255,.07);border-radius:15px;pointer-events:none}
+.shell:has(.server-workspace) .channel-server-picker>button.selected::before{content:"";position:absolute;left:-7px;top:10px;width:4px;height:26px;border-radius:0 4px 4px 0;background:#a99aff}
+.shell:has(.server-workspace) .server-guild-avatar{width:40px;height:40px;flex-basis:40px;border:1px solid rgba(255,255,255,.09);box-shadow:0 4px 12px rgba(0,0,0,.15)}
+.shell:has(.server-workspace) .channel-sidebar{background:linear-gradient(180deg,#20232e,#1b1e29);padding:0 13px 12px}
+.channel-sidebar-empty{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;flex:1;min-height:0;padding:24px 12px 70px}
+.channel-sidebar-empty-mark{width:43px;height:43px;display:grid;place-items:center;margin-bottom:22px;border-radius:14px;background:linear-gradient(145deg,rgba(148,130,231,.24),rgba(92,81,151,.14));border:1px solid rgba(173,158,255,.18);color:#c8bdff;font-size:23px;font-weight:850}
+.channel-sidebar-empty-kicker{font-size:9px;font-weight:800;letter-spacing:1.8px;color:#a89cde}
+.channel-sidebar-empty h2{margin:8px 0;font-size:22px;letter-spacing:-.5px;color:#f0effa}
+.channel-sidebar-empty p{margin:0;color:#a2a5b7;font-size:12px;line-height:1.7}
+.channel-sidebar-empty>button{display:flex;align-items:center;gap:10px;margin-top:20px;padding:10px 12px;border:1px solid rgba(174,158,255,.23);border-radius:9px;background:rgba(130,112,207,.17);color:#d9d0ff;font-size:11px;font-weight:700;cursor:pointer}
+.channel-sidebar-empty>button:hover{background:rgba(145,126,230,.28);transform:translateY(-1px)}
+.channel-sidebar-empty-tip{margin-top:24px;padding-top:15px;border-top:1px solid rgba(176,169,220,.1);color:#858ba1;font-size:10px;line-height:1.6}
+.channel-sidebar-empty-tip span{color:#b4a5ff;margin-right:5px}
+.shell:has(.server-workspace) .guild-user-panel{min-height:68px;padding:9px 10px;background:linear-gradient(135deg,#252837,#202330);border-top:1px solid rgba(176,169,220,.12)}
+.shell:has(.server-workspace) .guild-user-profile{display:flex;align-items:center;gap:9px;padding:4px;border:0;border-radius:9px;background:transparent;color:inherit;text-align:left;cursor:pointer}
+.shell:has(.server-workspace) .guild-user-profile:hover{background:rgba(255,255,255,.045)}
+.shell:has(.server-workspace) .guild-user-avatar{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;border:1px solid rgba(190,180,255,.25);border-radius:50%;background:#30384a;color:#f4f1ff;font-weight:750}
+.shell:has(.server-workspace) .guild-user-identity{display:grid;gap:3px}
+.shell:has(.server-workspace) .guild-user-identity strong{font-size:11px;color:#f1effb}
+.shell:has(.server-workspace) .guild-user-identity small{font-size:9px;color:#77c99a}
+.shell:has(.server-workspace) .guild-user-settings,.shell:has(.server-workspace) .guild-user-logout{width:30px;height:30px;flex:0 0 30px;border:0;border-radius:8px;background:transparent;color:#aeb3c5;cursor:pointer}
+.shell:has(.server-workspace) .guild-user-settings:hover,.shell:has(.server-workspace) .guild-user-logout:hover{background:rgba(255,255,255,.08);color:#fff}
+@media(max-width:700px){.channel-sidebar-empty{padding:18px 12px 24px}.shell:has(.server-workspace) .guild-user-panel{min-height:58px}}
