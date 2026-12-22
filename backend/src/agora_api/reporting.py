@@ -190,6 +190,21 @@ def list_moderation_notifications(user: User = CURRENT_USER_DEPENDENCY, db: Sess
              "read": item.read_at is not None, "created_at": item.created_at.isoformat()} for item in rows]
 
 
+@router.post("/moderation/notifications/read-all")
+def mark_all_notifications_read(user: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
+    """Mark only the authenticated staff member's moderation notifications as read."""
+    require_staff(user, db)
+    rows = db.scalars(select(ModerationNotification).where(
+        ModerationNotification.recipient_user_id == user.id,
+        ModerationNotification.read_at.is_(None),
+    )).all()
+    now = datetime.now(UTC)
+    for item in rows:
+        item.read_at = now
+    db.commit()
+    return {"updated": len(rows), "status": "read"}
+
+
 @router.post("/moderation/notifications/{notification_id}/read")
 def mark_notification_read(notification_id: UUID, user: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
     require_staff(user, db)
