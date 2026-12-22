@@ -4,19 +4,20 @@ type Wallpaper = { mode:"solid"|"gradient"|"image"; color:string; second:string;
 const KEY="agora-wallpaper-v1";
 const defaults:Wallpaper={mode:"gradient",color:"#29263f",second:"#17171c",image:"",opacity:72,blur:0};
 function load():Wallpaper{try{const raw=localStorage.getItem(KEY);return raw?{...defaults,...JSON.parse(raw)}:defaults;}catch{return defaults;}}
+function applyWallpaper(v:Wallpaper){
+  const root=document.documentElement;
+  root.style.setProperty("--agora-wallpaper-overlay",String(v.opacity/100));
+  root.style.setProperty("--agora-wallpaper-blur",v.blur+"px");
+  if(v.mode==="image"&&v.image) root.style.setProperty("--agora-wallpaper",`url("${v.image}")`);
+  else if(v.mode==="solid") root.style.setProperty("--agora-wallpaper",v.color);
+  else root.style.setProperty("--agora-wallpaper",`linear-gradient(135deg,${v.color},${v.second})`);
+}
+export function applySavedBackground(){applyWallpaper(load());}
 
 export function BackgroundStudio(){
   const [value,setValue]=useState<Wallpaper>(load);
   const [message,setMessage]=useState("");
-  useEffect(()=>{apply(value);},[value]);
-  function apply(v:Wallpaper){
-    const root=document.documentElement;
-    root.style.setProperty("--agora-wallpaper-overlay",String(v.opacity/100));
-    root.style.setProperty("--agora-wallpaper-blur",v.blur+"px");
-    if(v.mode==="image"&&v.image) root.style.setProperty("--agora-wallpaper",`url("${v.image}")`);
-    else if(v.mode==="solid") root.style.setProperty("--agora-wallpaper",v.color);
-    else root.style.setProperty("--agora-wallpaper",`linear-gradient(135deg,${v.color},${v.second})`);
-  }
+  useEffect(()=>{applyWallpaper(value);},[value]);
   function update(patch:Partial<Wallpaper>){setValue(v=>({...v,...patch}));setMessage("Modifications non enregistrées");}
   function save(){try{localStorage.setItem(KEY,JSON.stringify(value));setMessage("Fond enregistré sur cet appareil.");}catch{setMessage("Stockage insuffisant : choisis une image plus légère.");}}
   function reset(){localStorage.removeItem(KEY);setValue(defaults);setMessage("Fond AGORA réinitialisé.");}
