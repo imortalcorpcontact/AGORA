@@ -1,7 +1,7 @@
 # ruff: noqa: I001
 import base64
 from collections.abc import Generator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 
@@ -900,7 +900,6 @@ def test_cash_appointment_only_activates_premium_after_staff_confirms_payment(te
     premium_status = client.get("/api/v1/features/premium/me", headers=headers).json()
     assert premium_status["active"] is True
     assert premium_status["subscription"]["expires_at"] is not None
-    from datetime import UTC, datetime
     expires_at = datetime.fromisoformat(premium_status["subscription"]["expires_at"])
     if expires_at.tzinfo is None:  # SQLite test databases may return naive datetimes.
         expires_at = expires_at.replace(tzinfo=UTC)
@@ -914,7 +913,7 @@ def test_cash_appointment_only_activates_premium_after_staff_confirms_payment(te
     with factory() as db:
         student = db.scalar(select(User).where(User.email == "premiumstudent@example.test"))
         subscription = db.scalar(select(Subscription).where(Subscription.user_id == student.id))
-        subscription.expires_at = datetime.now(UTC).replace(year=datetime.now(UTC).year - 1)
+        subscription.expires_at = datetime.now(UTC) - timedelta(days=1)
         db.commit()
     renewal = client.post("/api/v1/features/premium/appointments", headers=headers, json={"plan": "plus"})
     assert renewal.status_code == 201
