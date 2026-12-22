@@ -24,8 +24,7 @@ for (const [attribute, value] of [
   ["android:usesCleartextTraffic", "false"],
   ["android:allowBackup", "false"]
 ]) {
-  const escaped = attribute.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\await writeFile(manifestPath, xml, "utf8");");
-  const pattern = new RegExp(escaped + '="[^"]*"');
+  const pattern = new RegExp(attribute + '="[^"]*"');
   if (pattern.test(application)) {
     application = application.replace(pattern, `${attribute}="${value}"`);
   } else {
