@@ -212,6 +212,11 @@ def get_public_profile(handle: str, user: User = VERIFIED, db: Session = DB):
         "founder": "Fondateur AGORA",
         "admin": "Administrateur AGORA",
         "moderator": "Modérateur AGORA",
+        "teacher": "Professeur",
+        "cpe": "CPE",
+        "school_admin": "Direction",
+        "school_staff": "Personnel scolaire",
+        "parent": "Parent",
     }
     role_badges = [
         {
