@@ -3196,3 +3196,8 @@ html[data-theme="light"] .community-filter input{color:#29263f!important}
 .join-questionnaire-dialog footer button:last-child{background:var(--agora-accent-strong,#9582f0);border-color:transparent;color:white}
 .join-questionnaire-dialog footer button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:560px){.join-questionnaire-dialog{padding:19px}.join-questionnaire-dialog footer{flex-direction:column-reverse}.join-questionnaire-dialog footer button{width:100%}}
+
+.discord-join-answers{display:grid;gap:7px;margin-top:10px;max-width:560px}
+.discord-join-answers p{display:grid;gap:4px;margin:0;padding:9px 11px;border:1px solid var(--border,rgba(177,190,224,.14));border-radius:9px;background:rgba(149,133,255,.07);font-size:12px}
+.discord-join-answers p strong{color:var(--agora-accent,#b7a7ff);font-size:10px;letter-spacing:.04em}
+.discord-join-answers p span{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
