@@ -23,7 +23,7 @@ AGORA propose un espace commun organisé autour de communautés appelées serveu
 
 ## 4. À qui s'adresse AGORA ?
 
-AGORA est conçue pour les élèves et étudiants. La communauté n'est pas ouverte aux professeurs. Les accès communautaires sont soumis à une vérification afin de limiter les comptes non autorisés. Les modalités exactes de vérification et de protection des données devront être validées avant une bêta accueillant de vrais élèves.
+AGORA est conçue pour les élèves et étudiants. Les comptes élèves sont vérifiés avant l'accès aux espaces communautaires. Des rôles distincts existent également pour certains personnels et autres profils autorisés ; leur activation et leur vérification doivent être strictement encadrées. Les modalités de protection des données et les responsabilités de chaque établissement doivent être validées avant une bêta accueillant de vrais utilisateurs.
 
 ## 5. Différenciation
 
@@ -38,9 +38,9 @@ AGORA ne cherche pas à remplacer tous les outils scolaires officiels : elle vis
 
 ## 6. Modèle économique envisagé
 
-Le modèle commercial reste à valider. Une approche possible est de proposer un accès communautaire de base gratuit, puis des options payantes facultatives pour financer l'hébergement et le développement, sans vendre les données personnelles ni rendre les fonctions essentielles de sécurité payantes.
+Le dépôt contient déjà une formule individuelle AGORA Plus, avec personnalisation avancée, et un parcours de demande de rendez-vous pour paiement en espèces. Le paiement n'active pas automatiquement l'abonnement : un responsable doit confirmer le rendez-vous, vérifier le paiement et clôturer la demande.
 
-Aucun tarif, revenu ou partenariat n'est annoncé à ce stade.
+Les tarifs, la durée, le renouvellement, les remboursements et les conditions de résiliation ne sont pas encore validés. Une offre sous licence pour les établissements reste à concevoir. Aucune vente ne doit commencer avant la validation du cadre contractuel, de facturation et de protection des données.
 
 ## 7. État réel du produit
 
@@ -57,11 +57,12 @@ Aucun tarif, revenu ou partenariat n'est annoncé à ce stade.
 
 ### Pas encore prêt pour une ouverture publique
 
-- Déploiement public sécurisé avec domaine HTTPS et e-mails réels.
-- Génération et tests finaux de l'installateur Windows et de l'APK Android.
+- Validation de l'exploitation en production, des sauvegardes, de la restauration et de la supervision.
+- Génération, signature, installation et tests finaux des clients Windows et Android.
 - Configuration TURN et infrastructure vocale adaptée à l'usage réel.
-- Limitation de débit, antivirus, codes de secours 2FA et audit indépendant.
-- Tests réels de bout en bout, politique de confidentialité et conformité adaptées aux mineurs.
+- Limitation de débit, analyse antivirus, codes de secours 2FA et audit indépendant.
+- Tests réels de bout en bout, documents contractuels et politique de confidentialité adaptés au public visé.
+- Validation du modèle de paiement, de la facturation, des remboursements et de la structure habilitée à commercialiser AGORA.
 
 **Formulation à utiliser à l'oral :** « Nous avons développé un MVP technique avec les principales briques fonctionnelles. Nous préparons maintenant une bêta privée et les validations nécessaires avant une ouverture plus large. »
 
@@ -85,11 +86,11 @@ Discord est généraliste. AGORA organise les communautés autour des matières,
 **Est-ce déjà disponible pour tous ?**  
 Non. Le MVP technique est développé, mais AGORA n'est pas encore ouverte au public. Une bêta privée devra précéder le lancement.
 
-**Les professeurs peuvent-ils rejoindre AGORA ?**  
-Non. Le concept retenu est une communauté réservée aux élèves.
+**Les professeurs et personnels peuvent-ils rejoindre AGORA ?**  
+Certains rôles de personnel existent dans le produit. Leur activation doit être limitée, vérifiée et définie par les règles de chaque établissement ; ils ne doivent pas disposer d'un accès général aux messages privés des élèves.
 
 **Comment AGORA gagnera-t-elle de l'argent ?**  
-Le modèle économique est encore à valider. La priorité est de tester l'utilité du produit et de maîtriser les coûts. Aucun tarif n'est annoncé aujourd'hui.
+Une formule individuelle AGORA Plus et un parcours de paiement en espèces sur rendez-vous existent techniquement. Les tarifs et conditions ne sont pas encore publiés. Une offre établissement reste à concevoir.
 
 **Comment les utilisateurs seront-ils protégés ?**  
 Le produit prévoit la vérification des comptes, des rôles et permissions, le signalement et des outils de modération. Avant l'ouverture, il reste à compléter les protections techniques, les règles de conservation et la conformité liée aux mineurs.
