@@ -10,11 +10,13 @@ type Report = {
   created_at: string;
 };
 
+type ModerationNotification = { id: string; report_id: string; read: boolean; created_at: string };
 type Props = { token: string };
 const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 
 export function ModerationQueue({ token }: Props) {
   const [reports, setReports] = useState<Report[]>([]);
+  const [notifications, setNotifications] = useState<ModerationNotification[]>([]);
   const [selected, setSelected] = useState<Report | null>(null);
   const [evidenceUrl, setEvidenceUrl] = useState("");
   const [decision, setDecision] = useState("dismiss");
@@ -28,11 +30,18 @@ export function ModerationQueue({ token }: Props) {
 
   async function load() {
     setLoading(true);
-    const response = await fetch(`${API}/api/v1/moderation/reports`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const [response, notificationResponse] = await Promise.all([
+      fetch(`${API}/api/v1/moderation/reports`, {
+        headers: { Authorization: `Bearer ${token}` },
+      }),
+      fetch(`${API}/api/v1/moderation/notifications`, {
+        headers: { Authorization: `Bearer ${token}` },
+      }),
+    ]);
     if (!response.ok) throw new Error("Accès à la modération refusé ou indisponible.");
+    if (!notificationResponse.ok) throw new Error("Impossible de charger les alertes de modération.");
     setReports(await response.json());
+    setNotifications(await notificationResponse.json());
     setLoading(false);
   }
 
@@ -62,6 +71,22 @@ export function ModerationQueue({ token }: Props) {
     });
     if (!imageResponse.ok) throw new Error("Impossible de charger la capture.");
     setEvidenceUrl(URL.createObjectURL(await imageResponse.blob()));
+  }
+
+  async function markNotificationRead(notification: ModerationNotification) {
+    if (!notification.read) {
+      const response = await fetch(
+        `${API}/api/v1/moderation/notifications/${notification.id}/read`,
+        { method: "POST", headers: { Authorization: `Bearer ${token}` } },
+      );
+      if (!response.ok) throw new Error("Impossible de marquer cette alerte comme lue.");
+      setNotifications(current => current.map(item =>
+        item.id === notification.id ? { ...item, read: true } : item,
+      ));
+    }
+    const report = reports.find(item => item.id === notification.report_id);
+    if (report) await openReport(report);
+    else setError("Le signalement lié à cette alerte n’est plus disponible.");
   }
 
   async function submitDecision() {
@@ -113,6 +138,17 @@ export function ModerationQueue({ token }: Props) {
         <p>Les dossiers sont confidentiels. Examine le contexte avant de prendre une décision.</p>
       </header>
       {error && <p className="form-error" role="alert">{error}</p>}
+      <section className="staff-card moderation-alerts" aria-label="Alertes récentes">
+        <div className="staff-card-head"><div><h2>Alertes de l’équipe</h2><p>Les nouveaux signalements qui te sont attribués apparaissent ici.</p></div><span>{notifications.filter(item => !item.read).length} non lue(s)</span></div>
+        {notifications.length === 0 && <p>Aucune alerte pour le moment.</p>}
+        {notifications.slice(0, 8).map(notification => (
+          <button type="button" className="report-row" key={notification.id} onClick={() => void markNotificationRead(notification).catch(cause => setError(cause instanceof Error ? cause.message : "Erreur réseau."))}>
+            <strong>{notification.read ? "Signalement consulté" : "Nouveau signalement"}</strong>
+            <small>{new Date(notification.created_at).toLocaleString("fr-FR")}</small>
+            <small>Dossier : {notification.report_id.slice(0, 8)}</small>
+          </button>
+        ))}
+      </section>
       <section className="moderation-overview" aria-label="Résumé des signalements">
         <article><span>À TRAITER</span><strong>{openCount}</strong><small>Dossiers en attente</small></article>
         <article><span>TRAITÉS</span><strong>{closedCount}</strong><small>Dossiers clôturés</small></article>
