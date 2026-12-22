@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from agora_api.auth import current_user, require_staff
 from agora_api.database import get_db
-from agora_api.features import ServerBoost, Subscription
+from agora_api.features import ClassEnrollment, Classroom, ServerBoost, Subscription
 from agora_api.models import (
     Message,
     MessageTrash,
@@ -54,6 +54,15 @@ def pending_users(actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
             select(SchoolCardEvidence.user_id).where(SchoolCardEvidence.user_id.in_(user_ids))
         ).all()
     ) if user_ids else set()
+    enrollment_rows = db.execute(
+        select(ClassEnrollment, Classroom)
+        .join(Classroom, Classroom.id == ClassEnrollment.classroom_id)
+        .where(ClassEnrollment.user_id.in_(user_ids))
+        .order_by(ClassEnrollment.created_at.desc())
+    ).all() if user_ids else []
+    selected_establishments: dict[UUID, str] = {}
+    for enrollment, classroom in enrollment_rows:
+        selected_establishments.setdefault(enrollment.user_id, classroom.establishment)
     return [
         {
             "id": str(item.id),
@@ -65,6 +74,7 @@ def pending_users(actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
             "created_at": item.created_at.isoformat(),
             "email_verified": item.email_verified_at is not None,
             "school_card_uploaded": item.id in evidence_user_ids,
+            "selected_establishment": selected_establishments.get(item.id, ""),
             "verification_status": item.verification_status,
         }
         for item in users
