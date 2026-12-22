@@ -502,9 +502,13 @@ def set_verification(user_id: str, status: str, user: User = CURRENT_USER_DEPEND
     if evidence is not None:
         db.delete(evidence)
     target.verification_status = status
-    if status == "verified" and target.account_type == "teacher" and target.requested_role in {"teacher", "cpe", "school_admin", "school_staff", "parent"}:
-        if target.requested_role not in platform_roles(target.id, db):
-            db.add(PlatformRole(user_id=target.id, role=target.requested_role))
+    if (
+        status == "verified"
+        and target.account_type == "teacher"
+        and target.requested_role in {"teacher", "cpe", "school_admin", "school_staff", "parent"}
+        and target.requested_role not in platform_roles(target.id, db)
+    ):
+        db.add(PlatformRole(user_id=target.id, role=target.requested_role))
     db.commit()
     if storage_key:
         (settings.school_card_dir.resolve() / storage_key).unlink(missing_ok=True)
