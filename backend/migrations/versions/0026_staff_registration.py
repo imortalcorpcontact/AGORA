@@ -1,7 +1,7 @@
 """Persist requested school roles for staff account applications."""
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0026_staff_registration"
 down_revision = "0025_school_platform_roles"
