@@ -507,15 +507,26 @@ def send_dm(other_user_id: UUID, payload: MessageInput, user: User = VERIFIED, d
 def list_server_members(server_id: UUID, user: User = VERIFIED, db: Session = DB):
     member_role(server_id, user.id, db)
     rows = db.scalars(select(ServerMember).where(ServerMember.server_id == server_id)).all()
+    people = {person.id: person for person in db.scalars(
+        select(User).where(User.id.in_([row.user_id for row in rows]))
+    ).all()} if rows else {}
+    platform_role_rows = db.scalars(
+        select(PlatformRole).where(PlatformRole.user_id.in_(list(people)))
+    ).all() if people else []
+    roles_by_user: dict[UUID, list[str]] = {}
+    for platform_role in platform_role_rows:
+        roles_by_user.setdefault(platform_role.user_id, []).append(platform_role.role)
     result = []
     for row in rows:
-        person = db.get(User, row.user_id)
+        person = people.get(row.user_id)
         if person:
             custom_role_ids = db.scalars(select(ServerMemberRole.role_id).where(
                 ServerMemberRole.server_id == server_id, ServerMemberRole.user_id == person.id,
             )).all()
             result.append({"id": str(person.id), "username": person.username, "handle": person.handle,
-                           "role": row.role, "role_ids": [str(role_id) for role_id in custom_role_ids]})
+                           "role": row.role, "role_ids": [str(role_id) for role_id in custom_role_ids],
+                           "account_type": person.account_type,
+                           "role_badges": sorted(roles_by_user.get(person.id, [])) + [person.account_type]})
     can_manage_roles = member_role(server_id, user.id, db) == "owner"
     return [{**item, "can_manage_roles": can_manage_roles} for item in result]
 
