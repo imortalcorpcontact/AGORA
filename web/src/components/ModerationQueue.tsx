@@ -73,6 +73,26 @@ export function ModerationQueue({ token }: Props) {
     setEvidenceUrl(URL.createObjectURL(await imageResponse.blob()));
   }
 
+  async function markAllNotificationsRead() {
+    const unread = notifications.filter(item => !item.read).length;
+    if (!unread) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}/api/v1/moderation/notifications/read-all`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.detail ?? "Impossible de marquer les alertes comme lues.");
+      setNotifications(current => current.map(item => ({ ...item, read: true })));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Erreur réseau.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function markNotificationRead(notification: ModerationNotification) {
     if (!notification.read) {
       const response = await fetch(
@@ -139,7 +159,7 @@ export function ModerationQueue({ token }: Props) {
       </header>
       {error && <p className="form-error" role="alert">{error}</p>}
       <section className="staff-card moderation-alerts" aria-label="Alertes récentes">
-        <div className="staff-card-head"><div><h2>Alertes de l’équipe</h2><p>Les nouveaux signalements qui te sont attribués apparaissent ici.</p></div><span>{notifications.filter(item => !item.read).length} non lue(s)</span></div>
+        <div className="staff-card-head"><div><h2>Alertes de l’équipe</h2><p>Les nouveaux signalements qui te sont attribués apparaissent ici.</p></div><div><span>{notifications.filter(item => !item.read).length} non lue(s)</span><button type="button" disabled={busy || notifications.every(item => item.read)} onClick={() => void markAllNotificationsRead()}>Tout marquer comme lu</button></div></div>
         {notifications.length === 0 && <p>Aucune alerte pour le moment.</p>}
         {notifications.slice(0, 8).map(notification => (
           <button type="button" className="report-row" key={notification.id} onClick={() => void markNotificationRead(notification).catch(cause => setError(cause instanceof Error ? cause.message : "Erreur réseau."))}>
