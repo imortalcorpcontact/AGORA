@@ -225,7 +225,7 @@ export default function App() {
       } else if (route === "u") {
         setPageState("directory");
       } else if (["directory", "search", "moderation", "suggestions", "support", "verification", "profile", "friends", "messages", "settings", "features", "staff", "school", "appeal", "donate"].includes(route)) {
-        setPageState(route === "search" ? "directory" : route as typeof page);
+        setPageState(route === "search" ? "directory" : route === "my-reports" ? "myreports" : route as typeof page);
         if (route === "search") setDirectoryQuery(new URLSearchParams(window.location.search).get("q") ?? "");
       } else {
         setPageState("directory");
@@ -237,7 +237,7 @@ export default function App() {
   useEffect(() => {
     const restoreRoute = () => {
       const parts = window.location.pathname.split("/").filter(Boolean);
-      const known = ["directory","servers","moderation","suggestions","support","verification","profile","friends","messages","settings","features","staff","school","appeal","developers","donate"];
+      const known = ["directory","servers","moderation","suggestions","support","verification","profile","friends","messages","settings","features","staff","school","appeal","developers","donate","my-reports"];
       const route = parts[0] ?? "directory";
       if (route === "search") {
         setPageState("directory");
