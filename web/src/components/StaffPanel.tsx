@@ -307,7 +307,7 @@ export function StaffPanel({token,roles,username}:Props) {
       <div className="entitlement-boost-config"><label>Identifiant du serveur pour les boosts</label><input value={serverId} onChange={e=>setServerId(e.target.value)} placeholder="UUID du serveur"/><label>Nombre de boosts à attribuer</label><input type="number" min="1" max="1000000" value={boostQuantity} onChange={e=>setBoostQuantity(e.target.value)}/></div>
       {loading?<p>Chargement…</p>:entitlementUsers.map(member=><article className="staff-user" key={member.id}>
         <div><strong>{member.username} <small>@{member.handle}</small></strong><p>{member.email}</p><span>Membre AGORA</span></div>
-        <div className="staff-user-actions"><button disabled={!!busy} onClick={()=>void setPremium(member,!member.premium)}>{busy===member.id+"premium"?"…":member.premium?"Retirer Plus":"Offrir Plus"}</button><button disabled={!!busy||!serverId.trim()||!/^\d+$/.test(boostQuantity)||Number(boostQuantity)<1||Number(boostQuantity)>1000000} onClick={()=>void setBoost(member)}>{busy===member.id+"boost"?"…":"Attribuer les boosts"}</button></div>
+        <div className="staff-user-actions"><button disabled={!!busy||!serverId.trim()||!/^[0-9]+$/.test(boostQuantity)||Number(boostQuantity)<1||Number(boostQuantity)>1000000} onClick={()=>void setBoost(member)}>{busy===member.id+"boost"?"…":"Attribuer les boosts"}</button></div>
       </article>)}
       {!loading&&entitlementUsers.length===0&&<p>Aucun membre trouvé.</p>}
     </div>}
