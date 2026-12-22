@@ -19,12 +19,11 @@ export function BackgroundStudio(){
   const [message,setMessage]=useState("");
   useEffect(()=>{applyWallpaper(value);},[value]);
   function update(patch:Partial<Wallpaper>){setValue(v=>({...v,...patch}));setMessage("Modifications non enregistrées");}
-  function save(){try{localStorage.setItem(KEY,JSON.stringify(value));setMessage("Fond enregistré sur cet appareil.");}catch{setMessage("Stockage insuffisant : choisis une image plus légère.");}}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(value));setMessage("Fond enregistré sur cet appareil.");}catch{setMessage("Le navigateur manque d’espace pour enregistrer ce fond. Essaie une image moins lourde ou libère de l’espace.");}}
   function reset(){localStorage.removeItem(KEY);setValue(defaults);setMessage("Fond AGORA réinitialisé.");}
   async function pick(file?:File){
     if(!file)return;
     if(!file.type.startsWith("image/")){setMessage("Choisis un fichier image.");return;}
-    if(file.size>2*1024*1024){setMessage("Image trop volumineuse (2 Mo maximum).");return;}
     const reader=new FileReader();
     reader.onload=()=>{update({mode:"image",image:String(reader.result)});};
     reader.onerror=()=>setMessage("Impossible de lire cette image.");
@@ -43,7 +42,7 @@ export function BackgroundStudio(){
         <button type="button" className={value.mode==="image"?"selected":""} onClick={()=>update({mode:"image"})}>Image</button>
       </div>
       <div className="wallpaper-color-row"><label>Couleur principale <input aria-label="Couleur principale" type="color" value={value.color} onChange={e=>update({color:e.target.value})}/></label>{value.mode==="gradient"&&<label>Deuxième couleur <input aria-label="Deuxième couleur" type="color" value={value.second} onChange={e=>update({second:e.target.value})}/></label>}</div>
-      {value.mode==="image"&&<label className="wallpaper-upload"> <span>＋</span><strong>Importer une image</strong><small>PNG, JPG, WEBP · 2 Mo maximum</small><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>void pick(e.target.files?.[0])}/></label>}
+      {value.mode==="image"&&<label className="wallpaper-upload"> <span>＋</span><strong>Importer une image</strong><small>PNG, JPG, WEBP · aucune limite AGORA imposée</small><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>void pick(e.target.files?.[0])}/></label>}
       <label className="wallpaper-range">Intensité de l’assombrissement <strong>{value.opacity}%</strong><input type="range" min="0" max="90" value={value.opacity} onChange={e=>update({opacity:Number(e.target.value)})}/></label>
       <label className="wallpaper-range">Flou décoratif <strong>{value.blur}px</strong><input type="range" min="0" max="18" value={value.blur} onChange={e=>update({blur:Number(e.target.value)})}/></label>
       <div className="wallpaper-actions"><button type="button" onClick={save}>Enregistrer mon fond</button><button type="button" className="wallpaper-reset" onClick={reset}>Réinitialiser</button></div>
