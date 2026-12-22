@@ -125,7 +125,7 @@ export default function App() {
   const [channelsServerId, setChannelsServerId] = useState("");
   const [serverChannelCategories,setServerChannelCategories]=useState<ServerChannelCategory[]>([]);
   const [serverChannelMeta,setServerChannelMeta]=useState<ServerChannelMeta[]>([]);
-  const [serverMembers, setServerMembers] = useState<{id:string;username:string;handle:string;role:string}[]>([]);
+  const [serverMembers, setServerMembers] = useState<{id:string;username:string;handle:string;role:string;role_badges?:string[]}[]>([]);
   const [membersVisible, setMembersVisible] = useState(true);
   const [selectedChannel, setSelectedChannel] = useState("");
   const [newChannelName, setNewChannelName] = useState("");
@@ -830,7 +830,7 @@ export default function App() {
                 </div>
               </div>}
           </section>
-          {membersVisible&&selectedServer&&!serverSettingsOpen&&<aside className="member-sidebar"><div className="member-sidebar-heading">MEMBRES — {serverMembers.length}</div>{["owner","admin","moderator","member","guest"].map(role=>{const group=serverMembers.filter(member=>member.role===role);return group.length>0?<section className="member-role-group" key={role}><h3>{role==="owner"?"PROPRIÉTAIRE":role==="admin"?"ADMINISTRATEURS":role==="moderator"?"MODÉRATEURS":role==="guest"?"INVITÉS":"MEMBRES"} — {group.length}</h3>{group.map(member=><button type="button" className="member-row member-profile-button" key={member.id} onClick={()=>window.location.assign(`/u/${encodeURIComponent(member.handle)}`)}><span className="member-avatar">{member.username.slice(0,1).toUpperCase()}<i/></span><span><strong>{member.username}</strong><small>@{member.handle}</small></span></button>)}</section>:null;})}</aside>}
+          {membersVisible&&selectedServer&&!serverSettingsOpen&&<aside className="member-sidebar"><div className="member-sidebar-heading">MEMBRES — {serverMembers.length}</div>{["owner","admin","moderator","member","guest"].map(role=>{const group=serverMembers.filter(member=>member.role===role);return group.length>0?<section className="member-role-group" key={role}><h3>{role==="owner"?"PROPRIÉTAIRE":role==="admin"?"ADMINISTRATEURS":role==="moderator"?"MODÉRATEURS":role==="guest"?"INVITÉS":"MEMBRES"} — {group.length}</h3>{group.map(member=><button type="button" className="member-row member-profile-button" key={member.id} onClick={()=>window.location.assign(`/u/${encodeURIComponent(member.handle)}`)}><span className="member-avatar">{member.username.slice(0,1).toUpperCase()}<i/></span><span className="member-profile-copy"><strong>{member.username}</strong><small>@{member.handle}</small>{member.role_badges?.length?<span className="member-role-badges">{member.role_badges.filter(badge=>["founder","admin","moderator","teacher","student"].includes(badge)).map(badge=><i className={`member-role-badge role-${badge}`} key={badge}>{badge==="founder"?"♛ Fondateur":badge==="admin"?"⚙ Admin":badge==="moderator"?"⚑ Modo":badge==="teacher"?"✎ Professeur":"Élève"}</i>)}</span>:null}</span></button>)}</section>:null;})}</aside>}
         </div>
       </>}
       {page === "features" && <FeatureCenter token={token} roles={user.platform_roles}/> }
