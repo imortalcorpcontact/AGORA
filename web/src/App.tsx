@@ -587,18 +587,19 @@ export default function App() {
             <input id="username" value={username} onChange={(e) => setUsername(e.target.value)} required minLength={2} maxLength={40} />
             <label htmlFor="handle">Identifiant unique</label>
             <input id="handle" value={handle} onChange={(e) => setHandle(e.target.value)} required minLength={3} maxLength={32} pattern="[A-Za-z0-9_]+" />
-            <p className="muted">AGORA est réservée aux élèves et étudiants.</p>
-            <label htmlFor="registration-class">Ta classe</label>
-            <select id="registration-class" value={registrationClassId} onChange={e=>setRegistrationClassId(e.target.value)} required><option value="">Choisir ta classe</option>{registrationClasses.map(item=><option key={item.id} value={item.id}>{item.name} · {item.school_year}</option>)}</select>
-            <label htmlFor="school-card">Photo de ta carte scolaire</label>
-            <input
-              id="school-card"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(event) => setSchoolCardFile(event.target.files?.[0] ?? null)}
-              required
-            />
-            <small>JPEG, PNG ou WebP · 5 Mo maximum. Masque les informations inutiles avant l'envoi.</small>
+            <label htmlFor="registration-type">Type de compte</label>
+            <select id="registration-type" value={registrationType} onChange={e=>setRegistrationType(e.target.value as "student" | "teacher")}><option value="student">Élève / étudiant</option><option value="teacher">Personnel scolaire / parent</option></select>
+            {registrationType === "student" ? <>
+              <label htmlFor="registration-class">Ta classe</label>
+              <select id="registration-class" value={registrationClassId} onChange={e=>setRegistrationClassId(e.target.value)} required><option value="">Choisir ta classe</option>{registrationClasses.map(item=><option key={item.id} value={item.id}>{item.name} · {item.school_year}</option>)}</select>
+              <label htmlFor="school-card">Photo de ta carte scolaire</label>
+              <input id="school-card" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setSchoolCardFile(event.target.files?.[0] ?? null)} required />
+              <small>JPEG, PNG ou WebP · 5 Mo maximum. Masque les informations inutiles avant l'envoi.</small>
+            </> : <>
+              <label htmlFor="requested-role">Ta fonction</label>
+              <select id="requested-role" value={requestedRole} onChange={e=>setRequestedRole(e.target.value)}><option value="teacher">Professeur</option><option value="cpe">CPE</option><option value="school_admin">Direction</option><option value="school_staff">Personnel scolaire</option><option value="parent">Parent</option></select>
+              <small>La demande sera vérifiée manuellement. Aucun accès communautaire ne sera accordé avant validation par AGORA.</small>
+            </>}
           </>}
           <label htmlFor="email">Adresse e-mail</label>
           <input id="email" name="email" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete={mode === "login" ? "username" : "email"} value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -655,19 +656,15 @@ export default function App() {
     return <main className="auth-shell"><section className="auth-panel support-panel">
       <div className="brand-mark">A</div><p className="eyebrow">VÉRIFICATION DU COMPTE</p>
       <h1>Assistance AGORA</h1>
-      <p className="muted">Ton compte est en attente de vérification. Envoie ta carte scolaire pour confirmer ton statut d'élève. Les autres espaces restent verrouillés jusque-là.</p>
-      <form className="support-composer" onSubmit={submitSchoolCard}>
-        <label htmlFor="pending-school-card">Carte scolaire (JPEG, PNG ou WebP · 5 Mo maximum)</label>
-        <input
-          id="pending-school-card"
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={(event) => setSchoolCardFile(event.target.files?.[0] ?? null)}
-          required
-        />
-        <button type="submit">Envoyer la carte scolaire</button>
-      </form>
-      <small>La carte est privée, consultable uniquement par les administrateurs et supprimée après leur décision. Masque ton adresse, ta date de naissance, ton numéro d'élève et les codes-barres si ces éléments ne sont pas nécessaires.</small>
+      <p className="muted">{user.account_type === "teacher" ? "Ta demande de compte scolaire est en attente. L’équipe AGORA vérifiera ta fonction avant d’activer ton rôle. Tu peux contacter l’assistance en attendant." : "Ton compte est en attente de vérification. Envoie ta carte scolaire pour confirmer ton statut d’élève. Les autres espaces restent verrouillés jusque-là."}</p>
+      {user.account_type === "student" && <>
+        <form className="support-composer" onSubmit={submitSchoolCard}>
+          <label htmlFor="pending-school-card">Carte scolaire (JPEG, PNG ou WebP · 5 Mo maximum)</label>
+          <input id="pending-school-card" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setSchoolCardFile(event.target.files?.[0] ?? null)} required />
+          <button type="submit">Envoyer la carte scolaire</button>
+        </form>
+        <small>La carte est privée, consultable uniquement par les administrateurs et supprimée après leur décision. Masque les informations inutiles.</small>
+      </>}
       {notice && <p className="success-note" role="status">{notice}</p>}
       <div className="support-chat">{supportMessages.map((message) => <article key={message.id}><small>{message.sender_user_id === user.id ? "Toi" : "Équipe AGORA"}</small><p>{message.body}</p></article>)}</div>
       <button className="text-button" onClick={async()=>{try{await request("/auth/resend-verification",token,{method:"POST"});setNotice("Un nouvel e-mail de vérification a été demandé.");}catch(cause){setError(cause instanceof Error?cause.message:"Envoi impossible.");}}}>Renvoyer l'e-mail de vérification</button>
