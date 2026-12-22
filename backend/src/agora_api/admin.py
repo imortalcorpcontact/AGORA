@@ -61,6 +61,7 @@ def pending_users(actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
             "username": item.username,
             "handle": item.handle,
             "account_type": item.account_type,
+            "requested_role": item.requested_role,
             "created_at": item.created_at.isoformat(),
             "email_verified": item.email_verified_at is not None,
             "school_card_uploaded": item.id in evidence_user_ids,
