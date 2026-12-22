@@ -381,6 +381,10 @@ def enroll(payload: EnrollmentInput, user: User = VERIFIED, db: Session = DB):
     classroom = db.get(Classroom, payload.classroom_id)
     if classroom is None:
         raise HTTPException(status_code=404, detail="Classe introuvable.")
+    if not user.school_establishment:
+        raise HTTPException(status_code=403, detail="Ton établissement doit être confirmé par l’équipe AGORA avant toute inscription à une classe.")
+    if classroom.establishment != user.school_establishment:
+        raise HTTPException(status_code=403, detail="Cette classe appartient à un autre établissement que celui vérifié sur ton compte.")
     current = db.scalar(select(ClassEnrollment).where(
         ClassEnrollment.user_id == user.id, ClassEnrollment.school_year == classroom.school_year,
     ))
