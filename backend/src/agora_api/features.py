@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import os
 import secrets
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from io import BytesIO
 from uuid import UUID, uuid4
 
@@ -18,9 +18,7 @@ from sqlalchemy import (
     Integer,
     String,
     UniqueConstraint,
-    and_,
     func,
-    or_,
     select,
 )
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -42,7 +40,7 @@ from agora_api.models import (
 )
 from agora_api.settings import settings
 
-router = APIRouter(prefix="/features", tags=["classes", "boosts", "premium", "resources"])
+router = APIRouter(prefix="/features", tags=["classes", "boosts", "resources"])
 DB = Depends(get_db)
 VERIFIED = Depends(require_verified)
 
@@ -246,14 +244,6 @@ def is_admin(user: User, db: Session) -> set[str]:
     if not roles.intersection({"admin", "founder"}):
         raise HTTPException(status_code=403, detail="Action réservée aux administrateurs AGORA.")
     return roles
-
-
-def active_premium(user_id: UUID, db: Session) -> bool:
-    now = datetime.now(UTC)
-    return db.scalar(select(Subscription.id).where(
-        Subscription.user_id == user_id, Subscription.status == "active",
-        (Subscription.expires_at.is_(None)) | (Subscription.expires_at > now),
-    )) is not None
 
 
 def class_payload(item: Classroom, server_id: UUID | None = None) -> dict:
@@ -526,94 +516,9 @@ def server_boosts(server_id: UUID, user: User = VERIFIED, db: Session = DB):
     return {"count": sum(item.quantity for item, _ in rows), "boosters": [{"username": member.username, "handle": member.handle, "is_me": member.id == user.id, "quantity": item.quantity} for item, member in rows]}
 
 
-@router.get("/premium/plans")
-def premium_plans():
-    return [{"id": key, **value} for key, value in PLANS.items()]
-
-
-@router.get("/premium/me")
-def premium_status(user: User = VERIFIED, db: Session = DB):
-    row = db.scalar(select(Subscription).where(Subscription.user_id == user.id).order_by(Subscription.created_at.desc()))
-    return {"active": active_premium(user.id, db), "subscription": None if row is None else {"plan": row.plan, "status": row.status, "expires_at": row.expires_at.isoformat() if row.expires_at else None}}
-
-
-@router.post("/premium/appointments", status_code=201)
-def request_appointment(payload: AppointmentInput, user: User = VERIFIED, db: Session = DB):
-    if payload.plan not in PLANS:
-        raise HTTPException(status_code=422, detail="Formule inconnue.")
-    now = datetime.now(UTC)
-    pending = db.scalar(
-        select(Subscription.id).where(
-            Subscription.user_id == user.id,
-            or_(
-                Subscription.status == "pending_payment",
-                and_(
-                    Subscription.status == "active",
-                    or_(Subscription.expires_at.is_(None), Subscription.expires_at > now),
-                ),
-            ),
-        )
-    )
-    if pending:
-        raise HTTPException(status_code=409, detail="Tu as déjà un abonnement actif ou une demande en attente.")
-    sub = Subscription(user_id=user.id, plan=payload.plan, status="pending_payment")
-    db.add(sub)
-    db.flush()
-    appointment = CashAppointment(user_id=user.id, subscription_id=sub.id, preferred_at=payload.preferred_at)
-    db.add(appointment)
-    db.commit()
-    return {"appointment_id": str(appointment.id), "status": appointment.status, "payment_status": appointment.payment_status, "message": "Demande reçue. Le rendez-vous devra être confirmé par un responsable AGORA. Aucun abonnement n'est activé pour le moment."}
-
-
-@router.get("/premium/appointments")
-def my_appointments(user: User = VERIFIED, db: Session = DB):
-    rows = db.scalars(select(CashAppointment).where(CashAppointment.user_id == user.id).order_by(CashAppointment.created_at.desc()).limit(30)).all()
-    return [{"id": str(row.id), "status": row.status, "payment_status": row.payment_status, "preferred_at": row.preferred_at.isoformat() if row.preferred_at else None, "staff_note": row.staff_note} for row in rows]
-
-
-@router.get("/admin/premium/appointments")
-def admin_appointments(user: User = VERIFIED, db: Session = DB):
-    is_admin(user, db)
-    rows = db.execute(select(CashAppointment, User, Subscription).join(User, User.id == CashAppointment.user_id).join(Subscription, Subscription.id == CashAppointment.subscription_id).order_by(CashAppointment.created_at.desc()).limit(200)).all()
-    return [{"id": str(item.id), "username": member.username, "handle": member.handle, "plan": sub.plan, "status": item.status, "payment_status": item.payment_status, "preferred_at": item.preferred_at.isoformat() if item.preferred_at else None} for item, member, sub in rows]
-
-
-@router.patch("/admin/premium/appointments/{appointment_id}")
-def decide_appointment(appointment_id: UUID, payload: AppointmentDecision, user: User = VERIFIED, db: Session = DB):
-    is_admin(user, db)
-    item = db.get(CashAppointment, appointment_id)
-    if item is None:
-        raise HTTPException(status_code=404, detail="Rendez-vous introuvable.")
-    sub = db.get(Subscription, item.subscription_id)
-    if item.status in {"completed", "cancelled"}:
-        raise HTTPException(status_code=409, detail="Ce rendez-vous est déjà clôturé.")
-    if payload.status == "confirmed" and item.status != "requested":
-        raise HTTPException(status_code=409, detail="Seule une demande en attente peut être confirmée.")
-    if payload.status == "completed" and item.status != "confirmed":
-        raise HTTPException(status_code=409, detail="Le rendez-vous doit être confirmé avant d'être terminé.")
-    if payload.payment_received and payload.status != "completed":
-        raise HTTPException(status_code=422, detail="Le paiement ne peut être confirmé qu'à la fin du rendez-vous.")
-    if payload.status == "completed" and not payload.payment_received and item.payment_status != "paid":
-        raise HTTPException(status_code=422, detail="Le rendez-vous ne peut être terminé qu'après confirmation du paiement.")
-    item.status = payload.status
-    item.staff_note = payload.staff_note.strip()
-    if payload.status == "confirmed":
-        item.confirmed_at = datetime.now(UTC)
-    if payload.payment_received:
-        item.payment_status = "paid"
-        sub.status = "active"
-        sub.starts_at = datetime.now(UTC)
-        sub.expires_at = sub.starts_at + timedelta(days=PLANS[sub.plan]["duration_days"])
-    elif payload.status == "cancelled":
-        sub.status = "cancelled"
-    db.commit()
-    return {"updated": True, "status": item.status, "payment_status": item.payment_status, "subscription_status": sub.status}
-
 
 @router.put("/profile/appearance")
 def update_appearance(payload: AppearanceInput, user: User = VERIFIED, db: Session = DB):
-    if not active_premium(user.id, db):
-        raise HTTPException(status_code=403, detail="La personnalisation avancée est réservée à AGORA Plus.")
     item = db.get(ProfileAppearance, user.id)
     if item is None:
         item = ProfileAppearance(user_id=user.id)
@@ -628,7 +533,7 @@ def update_appearance(payload: AppearanceInput, user: User = VERIFIED, db: Sessi
 @router.get("/profile/appearance")
 def get_appearance(user: User = VERIFIED, db: Session = DB):
     item = db.get(ProfileAppearance, user.id)
-    return {"premium": active_premium(user.id, db), "accent_color": item.accent_color if item else "#8275d8", "background_color": item.background_color if item else "#17171c", "text_color": item.text_color if item else "#ececf0"}
+    return {"accent_color": item.accent_color if item else "#8275d8", "background_color": item.background_color if item else "#17171c", "text_color": item.text_color if item else "#ececf0"}
 
 
 @router.post("/servers/{server_id}/word-filters", status_code=201)
@@ -687,8 +592,6 @@ def create_resource(payload: ResourceInput, user: User = VERIFIED, db: Session =
 async def upload_animated_asset(kind: str, file: UploadFile = File(...), user: User = VERIFIED, db: Session = DB):  # noqa: B008
     if kind not in {"avatar", "banner"}:
         raise HTTPException(status_code=422, detail="Type d'image animé invalide.")
-    if not active_premium(user.id, db):
-        raise HTTPException(status_code=403, detail="Les images animées sont réservées à AGORA Plus.")
     data = await file.read(8 * 1024 * 1024 + 1)
     if not data or len(data) > 8 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Le GIF doit peser au maximum 8 Mo.")
