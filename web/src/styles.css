@@ -3180,3 +3180,19 @@ html[data-theme="light"] .community-filter input{color:#29263f!important}
  .rail nav button{width:40px;height:40px;min-width:40px;flex-basis:40px}
  .content{padding:16px 12px 24px}
 }
+
+
+/* Join-by-request questionnaire */
+.server-create .server-join-questions-input{flex:1 1 100%;width:100%;min-height:96px;resize:vertical;padding:12px;background:var(--agora-surface,#171b26);border:1px solid var(--agora-border,#34394a);border-radius:10px;color:var(--agora-text,#f2f4ff);font:inherit}
+.join-questionnaire-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(5,7,14,.78);backdrop-filter:blur(8px)}
+.join-questionnaire-dialog{width:min(100%,620px);max-height:min(88dvh,780px);overflow:auto;padding:26px;border:1px solid var(--agora-border,rgba(177,190,224,.2));border-radius:18px;background:var(--agora-surface,#151a27);color:var(--agora-text,#f2f4ff);box-shadow:0 24px 80px rgba(0,0,0,.4)}
+.join-questionnaire-dialog h2{margin:5px 0 8px;font:400 clamp(25px,4vw,34px) Georgia,serif}
+.join-questionnaire-dialog>p:not(.eyebrow){color:var(--agora-muted,#a6b2c9);font-size:13px;line-height:1.55}
+.join-question{display:grid;gap:8px;margin:17px 0}
+.join-question span{font-size:13px;font-weight:650}
+.join-question textarea{width:100%;min-height:76px;resize:vertical;padding:12px;border:1px solid var(--agora-border,#34394a);border-radius:11px;background:rgba(4,8,17,.32);color:inherit;font:inherit}
+.join-questionnaire-dialog footer{display:flex;justify-content:flex-end;gap:9px;margin-top:22px;padding-top:16px;border-top:1px solid var(--agora-border,#34394a)}
+.join-questionnaire-dialog footer button{padding:10px 15px;border:1px solid var(--agora-border,#34394a);border-radius:10px;background:rgba(149,133,255,.12);color:inherit;cursor:pointer}
+.join-questionnaire-dialog footer button:last-child{background:var(--agora-accent-strong,#9582f0);border-color:transparent;color:white}
+.join-questionnaire-dialog footer button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:560px){.join-questionnaire-dialog{padding:19px}.join-questionnaire-dialog footer{flex-direction:column-reverse}.join-questionnaire-dialog footer button{width:100%}}
