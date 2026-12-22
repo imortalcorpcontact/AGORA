@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 const API = import.meta.env.VITE_API_URL ?? window.location.origin;
-type PendingUser = { id: string; email: string; username: string; handle: string; account_type: string; created_at: string; email_verified: boolean; school_card_uploaded: boolean; verification_status?: string };
+type PendingUser = { id: string; email: string; username: string; handle: string; account_type: string; requested_role?: string | null; created_at: string; email_verified: boolean; school_card_uploaded: boolean; verification_status?: string };
 
 export function VerificationQueue({ token }: { token: string }) {
   const [users, setUsers] = useState<PendingUser[]>([]);
@@ -76,12 +76,12 @@ export function VerificationQueue({ token }: { token: string }) {
         <div>
           <strong>{item.username} · @{item.handle}</strong>
           <p>{item.email}</p>
-          <small>{item.email_verified ? "E-mail vérifié" : "E-mail non vérifié"} · Élève / étudiant · {new Date(item.created_at).toLocaleString("fr-FR")}</small>
-          <p><small>{item.school_card_uploaded ? "Carte scolaire reçue" : "Carte scolaire manquante"}</small></p>
+          <small>{item.email_verified ? "E-mail vérifié" : "E-mail non vérifié"} · {item.account_type === "teacher" ? "Personnel scolaire / parent" : "Élève / étudiant"} · {new Date(item.created_at).toLocaleString("fr-FR")}</small>
+          {item.account_type === "teacher" ? <p><small>Fonction demandée : {item.requested_role === "teacher" ? "Professeur" : item.requested_role === "cpe" ? "CPE" : item.requested_role === "school_admin" ? "Direction" : item.requested_role === "school_staff" ? "Personnel scolaire" : item.requested_role === "parent" ? "Parent" : "Non précisée"}</small></p> : <p><small>{item.school_card_uploaded ? "Carte scolaire reçue" : "Carte scolaire manquante"}</small></p>}
         </div>
         <div>
-          <button type="button" disabled={!item.school_card_uploaded || previewBusy === item.id} onClick={() => void previewSchoolCard(item)}>{previewBusy === item.id ? "Chargement…" : "Voir la carte"}</button>
-          <button disabled={busy === item.id || !item.email_verified || !item.school_card_uploaded} onClick={() => void decide(item.id, "verified")}>Valider</button>
+          <button type="button" disabled={item.account_type !== "student" || !item.school_card_uploaded || previewBusy === item.id} onClick={() => void previewSchoolCard(item)}>{previewBusy === item.id ? "Chargement…" : "Voir la carte"}</button>
+          <button disabled={busy === item.id || !item.email_verified || (item.account_type === "student" && !item.school_card_uploaded)} onClick={() => void decide(item.id, "verified")}>Valider</button>
           <button className="reject" disabled={busy === item.id} onClick={() => void decide(item.id, "rejected")}>Refuser</button>
         </div>
       </article>)}
