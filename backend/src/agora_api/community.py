@@ -134,8 +134,8 @@ def search_public_servers(q: str = Query(default="", max_length=100), category: 
 def join_server(server_id: UUID, payload: JoinRequestInput | None = None, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
     enforce_not_banned(user, db)
     server = db.get(Server, server_id)
-    if server is None or server.visibility == "private":
-        raise HTTPException(status_code=404, detail="Serveur introuvable ou privé.")
+    if server is None:
+        raise HTTPException(status_code=404, detail="Serveur introuvable.")
     if db.get(ServerMember, (server_id, user.id)) is not None:
         return {"server_id": str(server_id), "joined": True}
     staff_roles = platform_roles(user.id, db)
@@ -143,6 +143,8 @@ def join_server(server_id: UUID, payload: JoinRequestInput | None = None, user: 
         db.add(ServerMember(server_id=server_id, user_id=user.id, role="member"))
         db.commit()
         return {"server_id": str(server_id), "joined": True, "staff_bypass": True}
+    if server.visibility == "private":
+        raise HTTPException(status_code=404, detail="Serveur introuvable ou privé.")
     if server.visibility == "request":
         existing = db.scalar(select(ServerJoinRequest).where(
             ServerJoinRequest.server_id == server_id, ServerJoinRequest.user_id == user.id,
