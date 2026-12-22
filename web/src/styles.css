@@ -3097,3 +3097,5 @@ html[data-theme="light"] .community-filter input{color:#29263f!important}
 .public-profile-role-badge.role-founder>span{background:rgba(130,117,216,.28)}
 .public-profile-role-badge.role-admin>span{background:rgba(130,117,216,.22)}
 .public-profile-role-badge.role-moderator>span{background:rgba(130,117,216,.16)}
+
+.member-profile-copy{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;flex:1}.member-role-badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.member-role-badge{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border:1px solid var(--ag-line);border-radius:999px;background:var(--ag-panel);color:var(--ag-muted);font-size:9px;font-style:normal;font-weight:750;line-height:1.35;white-space:nowrap}.member-role-badge.role-founder{border-color:rgba(130,117,216,.5);color:var(--ag-text);background:rgba(130,117,216,.18)}.member-role-badge.role-admin{border-color:rgba(130,117,216,.35)}.member-role-badge.role-moderator{border-color:rgba(130,117,216,.25)}
