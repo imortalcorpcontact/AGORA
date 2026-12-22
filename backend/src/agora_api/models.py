@@ -49,6 +49,7 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(40), nullable=False)
     handle: Mapped[str] = mapped_column(String(32), unique=True, index=True, nullable=False)
     account_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    requested_role: Mapped[str | None] = mapped_column(String(24), nullable=True)
     verification_status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=True)
