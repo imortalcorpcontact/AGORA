@@ -34,7 +34,7 @@ CURRENT_USER_DEPENDENCY = Depends(current_user)
 
 class RoleChange(BaseModel):
     user_id: str = Field(min_length=36, max_length=36)
-    role: str = Field(pattern=r"^(moderator|admin)$")
+    role: str = Field(pattern=r"^(moderator|admin|teacher|cpe|school_admin|school_staff|parent)$")
 
 
 @router.get("/users/pending")
@@ -122,7 +122,7 @@ def revoke_role(user_id: str, role: str, actor: User = CURRENT_USER_DEPENDENCY, 
     roles = require_staff(actor, db)
     if "founder" not in roles:
         raise HTTPException(status_code=403, detail="Seuls les fondateurs peuvent retirer les rôles du personnel.")
-    if role not in {"moderator", "admin"}:
+    if role not in {"moderator", "admin", "teacher", "cpe", "school_admin", "school_staff", "parent"}:
         raise HTTPException(status_code=403, detail="Le rôle fondateur ne peut pas être retiré.")
     target = db.get(User, user_id)
     if target is None:
