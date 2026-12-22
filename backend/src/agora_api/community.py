@@ -277,8 +277,12 @@ def list_channel_messages(server_id: UUID, channel_id: UUID, user: User = VERIFI
         channel_message_filter,
         Message.deleted_at.is_(None),
     ).order_by(Message.created_at.asc()).limit(200)).all()
+    authors = {person.id: person.username for person in db.scalars(
+        select(User).where(User.id.in_({message.author_user_id for message in messages}))
+    ).all()} if messages else {}
     return [{
-        "id": str(m.id), "author_id": str(m.author_user_id), "content": m.content,
+        "id": str(m.id), "author_id": str(m.author_user_id),
+        "author_username": authors.get(m.author_user_id, "Membre"), "content": m.content,
         "created_at": m.created_at.isoformat(),
         "reply_to": reply_preview(m, db, user.id),
         "attachments": [{
