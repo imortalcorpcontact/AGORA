@@ -1056,3 +1056,42 @@ def test_workspace_polls_and_collaborative_tasks(test_client) -> None:
     reopened = client.delete(f"/api/v1/workspace/tasks/{task_id}/complete", headers=headers)
     assert reopened.status_code == 200
     assert client.get("/api/v1/workspace/tasks", headers=headers).json()[0]["completed"] is False
+
+
+def test_workspace_forum_topics_and_replies(test_client) -> None:
+    client, _factory = test_client
+    token = create_account(client, _factory, "workspace-forum@example.test", "workspace_forum")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    created = client.post("/api/v1/workspace/forum", headers=headers, json={
+        "title": "Comment préparer le brevet de maths ?",
+        "content": "Je cherche une méthode pour organiser les révisions sur trois semaines.",
+        "category": "Révisions",
+        "tags": ["brevet", "maths", "brevet"],
+    })
+    assert created.status_code == 201
+    topic_id = created.json()["id"]
+
+    topics = client.get("/api/v1/workspace/forum?q=brevet", headers=headers)
+    assert topics.status_code == 200
+    assert len(topics.json()) == 1
+    assert topics.json()[0]["title"] == "Comment préparer le brevet de maths ?"
+    assert topics.json()[0]["tags"] == ["brevet", "maths"]
+    assert topics.json()[0]["reply_count"] == 0
+
+    reply = client.post(f"/api/v1/workspace/forum/{topic_id}/replies", headers=headers, json={
+        "content": "Commence par faire un planning avec des séances courtes et régulières."
+    })
+    assert reply.status_code == 201
+
+    replies = client.get(f"/api/v1/workspace/forum/{topic_id}/replies", headers=headers)
+    assert replies.status_code == 200
+    assert len(replies.json()) == 1
+    assert "planning" in replies.json()[0]["content"]
+
+    refreshed = client.get("/api/v1/workspace/forum", headers=headers)
+    assert refreshed.status_code == 200
+    assert refreshed.json()[0]["reply_count"] == 1
+
+    invalid = client.post(f"/api/v1/workspace/forum/{topic_id}/replies", headers=headers, json={"content": " "})
+    assert invalid.status_code == 422
