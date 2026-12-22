@@ -224,7 +224,7 @@ export default function App() {
         setPageState("servers");
       } else if (route === "u") {
         setPageState("directory");
-      } else if (["directory", "search", "moderation", "suggestions", "support", "verification", "profile", "friends", "messages", "settings", "features", "staff", "school", "appeal", "donate"].includes(route)) {
+      } else if (["directory", "search", "moderation", "suggestions", "support", "verification", "profile", "friends", "messages", "settings", "features", "staff", "school", "appeal", "donate", "my-reports"].includes(route)) {
         setPageState(route === "search" ? "directory" : route === "my-reports" ? "myreports" : route as typeof page);
         if (route === "search") setDirectoryQuery(new URLSearchParams(window.location.search).get("q") ?? "");
       } else {
@@ -242,7 +242,7 @@ export default function App() {
       if (route === "search") {
         setPageState("directory");
         setDirectoryQuery(new URLSearchParams(window.location.search).get("q") ?? "");
-      } else if (known.includes(route)) setPageState(route as typeof page);
+      } else if (known.includes(route)) setPageState(route === "my-reports" ? "myreports" : route as typeof page);
       if (route === "servers") { setSelectedServer(parts[1] ? decodeURIComponent(parts[1]) : ""); setServerSettingsOpen(parts[2] === "settings"); setSelectedChannel(parts[2] === "channels" && parts[3] ? decodeURIComponent(parts[3]) : ""); }
     };
     window.addEventListener("popstate", restoreRoute);
