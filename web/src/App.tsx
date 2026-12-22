@@ -12,6 +12,7 @@ import { AppealCenter } from "./components/AppealCenter";
 import { DevelopersPage } from "./components/DevelopersPage";
 import { PublicProfile } from "./components/PublicProfile";
 import { DonationPage } from "./components/DonationPage";
+import { MyReports } from "./components/MyReports";
 
 const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 const CHARTER_VERSION = "2026-12-20";
@@ -160,10 +161,10 @@ export default function App() {
   const [directorySubcategory, setDirectorySubcategory] = useState("");
   const [directoryServers, setDirectoryServers] = useState<Server[]>([]);
   const [reportMessage, setReportMessage] = useState<string | null>(null);
-  const [page, setPageState] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification" | "profile" | "friends" | "messages" | "settings" | "features" | "staff" | "school" | "appeal" | "developers" | "donate">("directory");
+  const [page, setPageState] = useState<"directory" | "servers" | "moderation" | "suggestions" | "support" | "verification" | "profile" | "friends" | "messages" | "settings" | "features" | "staff" | "school" | "appeal" | "developers" | "donate" | "myreports">("directory");
   const setPage = (next: typeof page) => {
     setPageState(next);
-    const paths: Record<typeof page, string> = { directory: "/directory", servers: selectedServer ? `/servers/${selectedServer}` : "/servers", moderation: "/moderation", suggestions: "/suggestions", support: "/support", verification: "/verification", profile: "/profile", friends: "/friends", messages: "/messages", settings: "/settings", features: "/features", staff: "/staff", school: "/school", appeal: "/appeal", developers: "/developers", donate: "/donate" };
+    const paths: Record<typeof page, string> = { directory: "/directory", servers: selectedServer ? `/servers/${selectedServer}` : "/servers", moderation: "/moderation", suggestions: "/suggestions", support: "/support", verification: "/verification", profile: "/profile", friends: "/friends", messages: "/messages", settings: "/settings", features: "/features", staff: "/staff", school: "/school", appeal: "/appeal", developers: "/developers", donate: "/donate", myreports: "/my-reports" };
     if (window.location.pathname !== paths[next]) window.history.pushState({ agora: true }, "", paths[next]);
   };
   const [, setRouteRevision] = useState(0);
@@ -729,6 +730,7 @@ export default function App() {
       <button aria-label="Soutenir AGORA" title="Soutenir AGORA" className={page === "donate" ? "active" : ""} onClick={() => setPage("donate")}><span className="nav-icon">♡</span><span className="nav-label">Soutenir AGORA</span></button>
       <button aria-label="Classes et outils" title="Classes & outils" className={page === "features" ? "active" : ""} onClick={() => setPage("features")}><span className="nav-icon">▧</span><span className="nav-label">Classes & outils</span></button>
       <button aria-label="Espace scolaire" title="École & communauté" className={page === "school" ? "active" : ""} onClick={() => setPage("school")}><span className="nav-icon">▤</span><span className="nav-label">École & communauté</span></button>
+      <button aria-label="Mes signalements" title="Mes signalements" className={page === "myreports" ? "active" : ""} onClick={() => setPage("myreports")}><span className="nav-icon">⚑</span><span className="nav-label">Mes signalements</span></button>
       <button aria-label="Mes recours" title="Mes recours" className={page === "appeal" ? "active" : ""} onClick={() => setPage("appeal")}><span className="nav-icon">⚖</span><span className="nav-label">Mes recours</span></button>
       <button aria-label="Développeurs" title="Développeurs" className={page === "developers" ? "active" : ""} onClick={() => setPage("developers")}><span className="nav-icon">⌘</span><span className="nav-label">Développeurs</span></button>
       {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <>
@@ -843,6 +845,7 @@ export default function App() {
       {page === "donate" && <DonationPage/>}
       {page === "school" && <WorkspaceHub token={token}/> }
       {page === "appeal" && <AppealCenter token={token}/> }
+      {page === "myreports" && <MyReports token={token}/> }
       {page === "developers" && <DevelopersPage />}
       {page === "staff" && user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <StaffPanel token={token} roles={user.platform_roles} username={user.username}/>}
       {page === "moderation" && user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <ModerationQueue token={token}/>}
