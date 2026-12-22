@@ -56,6 +56,11 @@ class ServerInput(BaseModel):
     category: str = Field(default="", max_length=80)
     subcategory: str = Field(default="", max_length=100)
     tags: list[str] = Field(default_factory=list, max_length=10)
+    join_questions: list[str] = Field(default_factory=list, max_length=8)
+
+
+class JoinRequestInput(BaseModel):
+    answers: list[str] = Field(default_factory=list, max_length=8)
 
 
 class MessageInput(BaseModel):
@@ -80,6 +85,7 @@ def create_server(payload: ServerInput, user: User = VERIFIED_USER_DEPENDENCY, d
         description=payload.description.strip(), visibility=payload.visibility,
         category=payload.category.strip(), subcategory=payload.subcategory.strip(),
         tags=",".join(clean_tags),
+        join_questions_json=__import__("json").dumps([q.strip()[:300] for q in payload.join_questions if q.strip()], ensure_ascii=False),
     )
     db.add(server)
     db.flush()
@@ -87,7 +93,7 @@ def create_server(payload: ServerInput, user: User = VERIFIED_USER_DEPENDENCY, d
     db.add(ServerChannel(server_id=server.id, name="general", channel_type="text", created_by=user.id))
     db.add(VoiceRoom(server_id=server.id, name="Vocal général", created_by=user.id))
     db.commit()
-    return {"id": str(server.id), "name": server.name, "description": server.description, "visibility": server.visibility, "category": server.category, "subcategory": server.subcategory, "tags": clean_tags, "creator": user.username}
+    return {"id": str(server.id), "name": server.name, "description": server.description, "visibility": server.visibility, "category": server.category, "subcategory": server.subcategory, "tags": clean_tags, "join_questions": [q.strip()[:300] for q in payload.join_questions if q.strip()], "creator": user.username}
 
 
 @router.get("/servers")
@@ -111,11 +117,11 @@ def search_public_servers(q: str = Query(default="", max_length=100), category: 
         pattern = f"%{q.strip()}%"
         statement = statement.where(or_(Server.name.ilike(pattern), User.username.ilike(pattern), User.handle.ilike(pattern), Server.tags.ilike(pattern)))
     rows = db.execute(statement.order_by(Server.created_at.desc()).limit(100)).all()
-    return [{"id": str(s.id), "name": s.name, "description": s.description, "visibility": s.visibility, "category": s.category, "subcategory": s.subcategory, "tags": [tag for tag in s.tags.split(",") if tag], "creator": owner.username, "creator_handle": owner.handle} for s, owner in rows]
+    return [{"id": str(s.id), "name": s.name, "description": s.description, "visibility": s.visibility, "category": s.category, "subcategory": s.subcategory, "tags": [tag for tag in s.tags.split(",") if tag], "join_questions": __import__("json").loads(s.join_questions_json or "[]"), "creator": owner.username, "creator_handle": owner.handle} for s, owner in rows]
 
 
 @router.post("/servers/{server_id}/join")
-def join_server(server_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
+def join_server(server_id: UUID, payload: JoinRequestInput | None = None, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
     enforce_not_banned(user, db)
     server = db.get(Server, server_id)
     if server is None or server.visibility == "private":
@@ -126,10 +132,18 @@ def join_server(server_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, db: Sess
         existing = db.scalar(select(ServerJoinRequest).where(
             ServerJoinRequest.server_id == server_id, ServerJoinRequest.user_id == user.id,
         ))
+        import json
+        questions = json.loads(server.join_questions_json or "[]")
+        answers = payload.answers if payload is not None else []
+        if len(answers) != len(questions):
+            raise HTTPException(status_code=422, detail="Réponds à toutes les questions du créateur avant d'envoyer ta demande.")
+        if any(not isinstance(answer, str) or not answer.strip() or len(answer) > 1000 for answer in answers):
+            raise HTTPException(status_code=422, detail="Chaque réponse doit contenir entre 1 et 1000 caractères.")
         if existing is None:
-            db.add(ServerJoinRequest(server_id=server_id, user_id=user.id, status="pending"))
+            db.add(ServerJoinRequest(server_id=server_id, user_id=user.id, status="pending", answers_json=json.dumps(answers, ensure_ascii=False)))
         elif existing.status != "pending":
             existing.status = "pending"
+            existing.answers_json = json.dumps(answers, ensure_ascii=False)
             existing.created_at = datetime.now(UTC)
         db.commit()
         return {"server_id": str(server_id), "joined": False, "request_pending": True}
@@ -157,6 +171,7 @@ def list_join_requests(server_id: UUID, user: User = VERIFIED_USER_DEPENDENCY, d
                 "user_id": str(applicant.id),
                 "username": applicant.username,
                 "handle": applicant.handle,
+                "answers": __import__("json").loads(item.answers_json or "[]"),
                 "created_at": item.created_at.isoformat(),
             })
     return result
