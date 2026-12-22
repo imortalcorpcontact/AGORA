@@ -113,6 +113,8 @@ export default function App() {
   const [username, setUsername] = useState("");
   const [handle, setHandle] = useState("");
   const [schoolCardFile, setSchoolCardFile] = useState<File | null>(null);
+  const [registrationType, setRegistrationType] = useState<"student" | "teacher">("student");
+  const [requestedRole, setRequestedRole] = useState("teacher");
   const [registrationClasses, setRegistrationClasses] = useState<{id:string;name:string;school_year:string}[]>([]);
   const [registrationClassId, setRegistrationClassId] = useState("");
   const [error, setError] = useState("");
@@ -366,10 +368,8 @@ export default function App() {
     setNotice("");
     try {
       if (mode === "register") {
-        if (!schoolCardFile) {
-          throw new Error("Ajoute une photo de ta carte scolaire pour continuer.");
-        }
-        const uploadFile = await prepareSchoolCardUpload(schoolCardFile);
+        if (registrationType === "student" && !schoolCardFile) throw new Error("Ajoute une photo de ta carte scolaire pour continuer.");
+        const uploadFile = registrationType === "student" && schoolCardFile ? await prepareSchoolCardUpload(schoolCardFile) : null;
 
         await request("/auth/register", undefined, {
           method: "POST",
@@ -377,8 +377,9 @@ export default function App() {
             email,
             username,
             handle,
-            account_type: "student",
-            classroom_id: registrationClassId || null,
+            account_type: registrationType,
+            requested_role: registrationType === "teacher" ? requestedRole : null,
+            classroom_id: registrationType === "student" ? (registrationClassId || null) : null,
             password,
           }),
         });
@@ -394,15 +395,13 @@ export default function App() {
         localStorage.setItem("agora-token", loginResult.access_token);
         setToken(loginResult.access_token);
 
-        const formData = new FormData();
-        formData.append("file", uploadFile);
-        await request("/auth/school-card", loginResult.access_token, {
-          method: "POST",
-          body: formData,
-        });
-
+        if (uploadFile) {
+          const formData = new FormData();
+          formData.append("file", uploadFile);
+          await request("/auth/school-card", loginResult.access_token, { method: "POST", body: formData });
+        }
         setSchoolCardFile(null);
-        setNotice("Compte créé ! Vérifie ton e-mail ; l'équipe AGORA examinera ensuite ta carte scolaire.");
+        setNotice(registrationType === "student" ? "Compte créé ! Vérifie ton e-mail ; l’équipe AGORA examinera ensuite ta carte scolaire." : "Demande de compte scolaire créée ! Vérifie ton e-mail. L’équipe AGORA examinera ta demande avant d’activer ton rôle.");
         return;
       }
       if (challengeToken) {
