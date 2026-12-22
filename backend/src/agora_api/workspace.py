@@ -41,8 +41,12 @@ from agora_api.models import (
     SpamEvent,
     StudyGroup,
     StudyGroupMember,
+    StudyTask,
+    StudyTaskCompletion,
     StudyGroupMembershipSnapshot,
     StudyQuiz,
+    WorkspacePoll,
+    WorkspacePollVote,
     TimetableEntry,
     User,
     UserBadge,
@@ -260,6 +264,23 @@ class EventInput(BaseModel):
     starts_at: datetime
     location: str = Field(default="", max_length=160)
     capacity: int | None = Field(default=None, ge=1, le=10000)
+
+class PollInput(BaseModel):
+    title: str = Field(min_length=2, max_length=160)
+    options: list[str] = Field(min_length=2, max_length=8)
+    ends_at: datetime | None = None
+    classroom_id: UUID | None = None
+
+
+class PollVoteInput(BaseModel):
+    option_index: int = Field(ge=0, le=7)
+
+
+class TaskInput(BaseModel):
+    title: str = Field(min_length=2, max_length=160)
+    description: str = Field(default="", max_length=2000)
+    due_at: datetime | None = None
+    classroom_id: UUID | None = None
 
 
 def _class_access(classroom_id: UUID | None, user: User, db: Session) -> bool:
@@ -869,6 +890,130 @@ def rsvp_event(event_id: UUID, user: User = VERIFIED, db: Session = DB):
             raise HTTPException(status_code=409, detail="Événement complet.")
         db.add(EventRSVP(event_id=event.id, user_id=user.id)); db.commit()
     return {"registered": True}
+
+
+@router.get("/polls")
+def list_polls(classroom_id: UUID | None = None, user: User = VERIFIED, db: Session = DB):
+    if classroom_id and not _class_access(classroom_id, user, db):
+        raise HTTPException(status_code=403, detail="Accès réservé aux membres de cette classe.")
+    statement = select(WorkspacePoll)
+    if classroom_id:
+        statement = statement.where(or_(WorkspacePoll.classroom_id.is_(None), WorkspacePoll.classroom_id == classroom_id))
+    else:
+        statement = statement.where(WorkspacePoll.classroom_id.is_(None))
+    rows = db.scalars(statement.order_by(WorkspacePoll.created_at.desc()).limit(200)).all()
+    result = []
+    for poll in rows:
+        options = json.loads(poll.options_json)
+        counts = [db.scalar(select(func.count()).select_from(WorkspacePollVote).where(
+            WorkspacePollVote.poll_id == poll.id, WorkspacePollVote.option_index == index
+        )) or 0 for index in range(len(options))]
+        vote = db.scalar(select(WorkspacePollVote).where(
+            WorkspacePollVote.poll_id == poll.id, WorkspacePollVote.user_id == user.id
+        ))
+        result.append({
+            "id": str(poll.id), "title": poll.title, "options": options, "counts": counts,
+            "total_votes": sum(counts), "my_vote": vote.option_index if vote else None,
+            "ends_at": poll.ends_at.isoformat() if poll.ends_at else None,
+            "closed": bool(poll.ends_at and poll.ends_at <= utc_now()),
+            "classroom_id": str(poll.classroom_id) if poll.classroom_id else None,
+        })
+    return result
+
+
+@router.post("/polls", status_code=201)
+def create_poll(payload: PollInput, user: User = VERIFIED, db: Session = DB):
+    if payload.classroom_id and not _class_access(payload.classroom_id, user, db):
+        raise HTTPException(status_code=403, detail="Tu dois appartenir à cette classe.")
+    options = [item.strip() for item in payload.options]
+    if any(not item or len(item) > 80 for item in options) or len({item.casefold() for item in options}) != len(options):
+        raise HTTPException(status_code=422, detail="Les choix doivent être distincts et contenir entre 1 et 80 caractères.")
+    row = WorkspacePoll(creator_id=user.id, classroom_id=payload.classroom_id, title=payload.title,
+                        options_json=json.dumps(options, ensure_ascii=False), ends_at=payload.ends_at)
+    db.add(row); db.commit()
+    return {"id": str(row.id)}
+
+
+@router.post("/polls/{poll_id}/vote")
+def vote_poll(poll_id: UUID, payload: PollVoteInput, user: User = VERIFIED, db: Session = DB):
+    poll = db.get(WorkspacePoll, poll_id)
+    if poll is None or not _class_access(poll.classroom_id, user, db):
+        raise HTTPException(status_code=404, detail="Sondage introuvable.")
+    options = json.loads(poll.options_json)
+    if payload.option_index >= len(options):
+        raise HTTPException(status_code=422, detail="Ce choix n'existe pas.")
+    if poll.ends_at and poll.ends_at <= utc_now():
+        raise HTTPException(status_code=409, detail="Ce sondage est terminé.")
+    vote = db.scalar(select(WorkspacePollVote).where(
+        WorkspacePollVote.poll_id == poll.id, WorkspacePollVote.user_id == user.id
+    ))
+    if vote:
+        vote.option_index = payload.option_index
+    else:
+        db.add(WorkspacePollVote(poll_id=poll.id, user_id=user.id, option_index=payload.option_index))
+    db.commit()
+    return {"voted": True}
+
+
+@router.get("/tasks")
+def list_tasks(classroom_id: UUID | None = None, user: User = VERIFIED, db: Session = DB):
+    if classroom_id and not _class_access(classroom_id, user, db):
+        raise HTTPException(status_code=403, detail="Accès réservé aux membres de cette classe.")
+    statement = select(StudyTask)
+    if classroom_id:
+        statement = statement.where(or_(StudyTask.classroom_id.is_(None), StudyTask.classroom_id == classroom_id))
+    else:
+        statement = statement.where(StudyTask.classroom_id.is_(None))
+    rows = db.scalars(statement.order_by(StudyTask.due_at.asc().nullslast(), StudyTask.created_at.desc()).limit(300)).all()
+    result = []
+    for task in rows:
+        completed = db.scalar(select(StudyTaskCompletion.id).where(
+            StudyTaskCompletion.task_id == task.id, StudyTaskCompletion.user_id == user.id
+        )) is not None
+        completion_count = db.scalar(select(func.count()).select_from(StudyTaskCompletion).where(
+            StudyTaskCompletion.task_id == task.id
+        )) or 0
+        result.append({
+            "id": str(task.id), "title": task.title, "description": task.description,
+            "due_at": task.due_at.isoformat() if task.due_at else None,
+            "completed": completed, "completion_count": completion_count,
+            "classroom_id": str(task.classroom_id) if task.classroom_id else None,
+        })
+    return result
+
+
+@router.post("/tasks", status_code=201)
+def create_task(payload: TaskInput, user: User = VERIFIED, db: Session = DB):
+    if payload.classroom_id and not _class_access(payload.classroom_id, user, db):
+        raise HTTPException(status_code=403, detail="Tu dois appartenir à cette classe.")
+    row = StudyTask(creator_id=user.id, **payload.model_dump())
+    db.add(row); db.commit()
+    return {"id": str(row.id)}
+
+
+@router.post("/tasks/{task_id}/complete")
+def complete_task(task_id: UUID, user: User = VERIFIED, db: Session = DB):
+    task = db.get(StudyTask, task_id)
+    if task is None or not _class_access(task.classroom_id, user, db):
+        raise HTTPException(status_code=404, detail="Tâche introuvable.")
+    existing = db.scalar(select(StudyTaskCompletion.id).where(
+        StudyTaskCompletion.task_id == task.id, StudyTaskCompletion.user_id == user.id
+    ))
+    if existing is None:
+        db.add(StudyTaskCompletion(task_id=task.id, user_id=user.id)); db.commit()
+    return {"completed": True}
+
+
+@router.delete("/tasks/{task_id}/complete")
+def uncomplete_task(task_id: UUID, user: User = VERIFIED, db: Session = DB):
+    task = db.get(StudyTask, task_id)
+    if task is None or not _class_access(task.classroom_id, user, db):
+        raise HTTPException(status_code=404, detail="Tâche introuvable.")
+    db.query(StudyTaskCompletion).filter(
+        StudyTaskCompletion.task_id == task.id, StudyTaskCompletion.user_id == user.id
+    ).delete(synchronize_session=False)
+    db.commit()
+    return {"completed": False}
 
 
 @router.post("/badges/{user_id}/{badge_key}")
