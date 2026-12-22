@@ -8,6 +8,10 @@ type PublicProfileData = {
   badges:{key:string;reason:string;awarded_at:string}[];
   stats:{messages:number;forum_topics:number;forum_replies:number;servers:number};
 };
+const ROLE_BADGE_PRIORITY:Record<string,number> = {
+  founder:0, admin:10, moderator:20, cpe:30, teacher:40,
+  school_admin:50, school_staff:60, parent:70, student:100,
+};
 const BADGE_LABELS:Record<string,string> = {
   founder:"Fondateur", early_member:"Membre pionnier", helpful:"Entraide", contributor:"Contributeur",
   moderator:"Modération", verified:"Compte vérifié", event_host:"Organisateur",
@@ -26,6 +30,9 @@ export function PublicProfile({token,handle,onBack}:{token:string;handle:string;
   if(!profile)return <main className="public-profile-page"><button className="page-back" onClick={onBack}>← Retour</button><section className="feature-panel"><p>Chargement du profil…</p></section></main>;
   const accountLabel=profile.account_type==="teacher"?"Professeur":profile.account_type==="admin"?"Personnel administratif":"Élève";
   const roleIcons:Record<string,string>={founder:"♛",admin:"⚙",moderator:"⚑",teacher:"✎",cpe:"♧",school_admin:"▣",school_staff:"▤",parent:"⌂",student:"✦"};
+  const orderedRoleBadges=[...(profile.role_badges??[])].sort(
+    (a,b)=>(ROLE_BADGE_PRIORITY[a.key]??90)-(ROLE_BADGE_PRIORITY[b.key]??90),
+  );
   return <main className="public-profile-page">
     <button className="page-back" onClick={onBack}>← Retour à AGORA</button>
     <section className="public-profile-card">
@@ -42,7 +49,7 @@ export function PublicProfile({token,handle,onBack}:{token:string;handle:string;
         <div><strong>{profile.stats.forum_replies}</strong><span>Réponses</span></div>
         <div><strong>{profile.stats.servers}</strong><span>Serveurs</span></div>
       </div>
-      <section className="public-profile-badges"><h2>Badges de rôle</h2>{profile.role_badges?.length?<div className="public-profile-badge-list">{profile.role_badges.map((badge,index)=><article className={"public-profile-badge public-profile-role-badge role-"+badge.key} key={badge.key+index}><span>{roleIcons[badge.key]??"✦"}</span><div><strong>{badge.label}</strong><small>{badge.reason}</small>{badge.awarded_at&&<small>Depuis le {new Date(badge.awarded_at).toLocaleDateString("fr-FR")}</small>}</div></article>)}</div>:<p className="public-profile-empty">Aucun rôle public.</p>}</section>
+      <section className="public-profile-badges"><h2>Badges de rôle</h2>{orderedRoleBadges.length?<div className="public-profile-badge-list">{orderedRoleBadges.map((badge,index)=><article className={"public-profile-badge public-profile-role-badge role-"+badge.key} key={badge.key+index}><span>{roleIcons[badge.key]??"✦"}</span><div><strong>{badge.label}</strong><small>{badge.reason}</small>{badge.awarded_at&&<small>Depuis le {new Date(badge.awarded_at).toLocaleDateString("fr-FR")}</small>}</div></article>)}</div>:<p className="public-profile-empty">Aucun rôle public.</p>}</section>
       <section className="public-profile-badges"><h2>Distinctions</h2>{profile.badges.length?<div className="public-profile-badge-list">{profile.badges.map((badge,index)=><article className="public-profile-badge" key={badge.key+index}><span>✦</span><div><strong>{BADGE_LABELS[badge.key]??badge.key.replaceAll("_"," ")}</strong>{badge.reason&&<small>{badge.reason}</small>}<small>Obtenu le {new Date(badge.awarded_at).toLocaleDateString("fr-FR")}</small></div></article>)}</div>:<p className="public-profile-empty">Aucune distinction pour le moment.</p>}</section>
       {profile.created_at&&<p className="public-profile-joined">Membre depuis le {new Date(profile.created_at).toLocaleDateString("fr-FR",{month:"long",year:"numeric"})}</p>}
     </section>
