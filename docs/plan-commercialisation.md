@@ -17,7 +17,7 @@ La commercialisation ne doit commencer qu'après une bêta privée réussie, une
 - Vérification des comptes et rattachement à un établissement.
 - Outils de signalement, modération, support et administration.
 - Notifications et salons vocaux WebRTC pour petits groupes.
-- Formule individuelle AGORA Plus avec personnalisation avancée.
+- Formule individuelle AGORA Plus avec personnalisation avancée et durée technique de 30 jours après confirmation du paiement.
 - Demande de rendez-vous pour paiement en espèces : demande en attente, confirmation, validation du paiement par un responsable et activation de l'abonnement.
 
 ### Ce qui n'est pas encore un produit commercial prêt
@@ -47,7 +47,7 @@ Fonctions actuellement annoncées dans l'API :
 - Limites de fichiers étendues.
 - Options de personnalisation avancées.
 
-Le tarif, la durée, les conditions de renouvellement, les conditions de résiliation et les règles de remboursement restent à définir et à faire valider avant toute vente.
+La durée technique actuelle est de 30 jours à compter de la confirmation du paiement. Le tarif, les conditions de renouvellement, les conditions de résiliation et les règles de remboursement restent à définir et à faire valider avant toute vente. Le renouvellement n'est pas automatique : une nouvelle demande et un nouveau paiement confirmé sont nécessaires.
 
 ### Offre établissement — à concevoir
 
@@ -149,7 +149,7 @@ Ne pas collecter de métriques individuelles inutiles ni exposer de tableaux de 
 
 | Sujet | État |
 |---|---|
-| Offre individuelle AGORA Plus | Implémentée techniquement ; prix et conditions à valider |
+| Offre individuelle AGORA Plus | Implémentée techniquement ; période de 30 jours ; prix et conditions à valider |
 | Paiement en espèces sur rendez-vous | Flux applicatif présent ; cadre légal/comptable et audit à finaliser |
 | Offre établissement | À concevoir |
 | Tarifs | Non décidés |
