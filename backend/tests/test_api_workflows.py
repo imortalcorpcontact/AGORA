@@ -900,9 +900,9 @@ def test_cash_appointment_only_activates_premium_after_staff_confirms_payment(te
     premium_status = client.get("/api/v1/features/premium/me", headers=headers).json()
     assert premium_status["active"] is True
     assert premium_status["subscription"]["expires_at"] is not None
-    from datetime import datetime, timezone
+    from datetime import UTC, datetime
     expires_at = datetime.fromisoformat(premium_status["subscription"]["expires_at"])
-    assert 29 <= (expires_at - datetime.now(timezone.utc)).days <= 30
+    assert 29 <= (expires_at - datetime.now(UTC)).days <= 30
 
     duplicate = client.patch(f"/api/v1/features/admin/premium/appointments/{appointment_id}", headers=admin_headers,
         json={"status": "cancelled", "payment_received": False, "staff_note": ""})
