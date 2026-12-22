@@ -2907,3 +2907,45 @@ body{background:var(--agora-bg)!important;color:var(--agora-text);background-ima
     margin: 0 !important;
   }
 }
+
+
+/* AGORA hybrid rework — shared shell, navigation and responsive workspace */
+.shell:not(.auth-shell){display:grid!important;grid-template-columns:68px minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;width:100%!important;max-width:100%!important;min-width:0!important;min-height:100dvh!important;overflow-x:clip!important}
+.shell:not(.auth-shell)>.rail{box-sizing:border-box!important;position:sticky!important;top:0!important;grid-column:1!important;grid-row:1!important;width:68px!important;min-width:68px!important;max-width:68px!important;height:100dvh!important;min-height:0!important;max-height:100dvh!important;margin:0!important;padding:12px 6px!important;display:flex!important;flex-direction:column!important;align-items:center!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;background:rgba(16,17,28,.96)!important;border-right:1px solid var(--ag-line)!important;border-bottom:0!important;z-index:30!important}
+.shell:not(.auth-shell)>.rail .brand-mark{flex:0 0 44px!important;width:44px!important;height:44px!important;margin:0 0 10px!important;border-radius:14px!important}
+.shell:not(.auth-shell)>.rail nav{display:flex!important;flex:1 0 auto!important;flex-direction:column!important;align-items:center!important;gap:6px!important;width:100%!important;padding:4px 0!important;overflow:visible!important}
+.shell:not(.auth-shell)>.rail nav button{box-sizing:border-box!important;position:relative!important;display:grid!important;place-items:center!important;flex:0 0 44px!important;width:46px!important;min-width:46px!important;height:44px!important;min-height:44px!important;padding:4px!important;border:1px solid transparent!important;border-radius:12px!important;text-align:center!important}
+.shell:not(.auth-shell)>.rail nav button .nav-icon{display:block!important;font-size:22px!important;line-height:1!important}
+.shell:not(.auth-shell)>.rail nav button .nav-label{display:none!important}
+.shell:not(.auth-shell)>.rail nav button:hover{transform:translateY(-1px)!important;background:rgba(149,133,255,.12)!important;border-color:var(--ag-line)!important}
+.shell:not(.auth-shell)>.rail nav button.active{background:rgba(149,133,255,.18)!important;box-shadow:inset 3px 0 var(--ag-accent)!important}
+.shell:not(.auth-shell)>.rail nav button.active:before{display:none!important}
+.shell:not(.auth-shell)>.rail>small{display:none!important}
+.shell:not(.auth-shell)>.content{box-sizing:border-box!important;grid-column:2!important;grid-row:1!important;width:100%!important;min-width:0!important;max-width:none!important;margin:0!important;overflow-x:clip!important}
+.shell:not(.auth-shell)>.content>.topbar{position:sticky;top:0;z-index:15;backdrop-filter:blur(18px);background:rgba(16,17,27,.88);padding:12px 0 16px}
+.shell:not(.auth-shell) .topbar-actions{flex-wrap:wrap}
+.shell:not(.auth-shell) .topbar-profile{border:1px solid var(--ag-line);border-radius:999px;padding:5px 10px;background:rgba(255,255,255,.035)}
+.shell:not(.auth-shell) .topbar-logout{width:34px;height:34px;border:1px solid var(--ag-line);border-radius:10px;background:rgba(255,255,255,.035)}
+.shell:not(.auth-shell) .directory-search,.shell:not(.auth-shell) .message-search-panel{border:1px solid var(--ag-line);border-radius:14px;background:rgba(28,29,46,.86);box-shadow:0 12px 32px rgba(0,0,0,.12)}
+.shell:not(.auth-shell) .directory-search input,.shell:not(.auth-shell) .message-search-panel input{min-width:0;border:1px solid var(--ag-line);border-radius:10px;background:#111321;color:var(--ag-text);padding:12px 14px}
+.shell:not(.auth-shell) .channel-toolbar button{width:36px;height:36px;border:1px solid transparent;border-radius:10px;background:transparent}
+.shell:not(.auth-shell) .channel-toolbar button:hover{border-color:var(--ag-line);background:rgba(149,133,255,.12)}
+.shell:not(.auth-shell) .message-list{scrollbar-gutter:stable}
+.shell:not(.auth-shell) button:focus-visible,.shell:not(.auth-shell) a:focus-visible{outline:2px solid var(--ag-accent)!important;outline-offset:3px!important}
+html[data-theme="light"] .shell:not(.auth-shell)>.rail{background:rgba(247,246,255,.97)!important}
+html[data-theme="light"] .shell:not(.auth-shell)>.content>.topbar{background:rgba(243,244,251,.9)}
+html[data-theme="light"] .shell:not(.auth-shell) .directory-search,html[data-theme="light"] .shell:not(.auth-shell) .message-search-panel{background:#fff}
+html[data-theme="light"] .shell:not(.auth-shell) .directory-search input,html[data-theme="light"] .shell:not(.auth-shell) .message-search-panel input{background:#f8f7ff;color:#29263f}
+@media(max-width:700px){
+ .shell:not(.auth-shell){grid-template-columns:60px minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;height:100dvh!important;min-height:100dvh!important;overflow:hidden!important}
+ .shell:not(.auth-shell)>.rail{position:relative!important;inset:auto!important;width:60px!important;min-width:60px!important;max-width:60px!important;height:100dvh!important;max-height:100dvh!important;padding:9px 4px!important}
+ .shell:not(.auth-shell)>.rail .brand-mark{width:42px!important;height:42px!important;flex-basis:42px!important}
+ .shell:not(.auth-shell)>.rail nav{gap:5px!important}
+ .shell:not(.auth-shell)>.rail nav button{width:44px!important;min-width:44px!important;height:42px!important;min-height:42px!important;flex-basis:42px!important}
+ .shell:not(.auth-shell)>.content{height:100dvh!important;min-height:0!important;max-height:100dvh!important;overflow-y:auto!important;overflow-x:hidden!important;padding:12px!important}
+ .shell:not(.auth-shell):has(.server-workspace)>.content{overflow:hidden!important;padding:0!important}
+ .shell:not(.auth-shell)>.content>.topbar{position:relative;align-items:flex-start;gap:10px}
+ .shell:not(.auth-shell) .topbar-actions{width:100%;gap:7px}
+ .shell:not(.auth-shell) .topbar-profile>span:last-child{display:none}
+}
+@media(prefers-reduced-motion:reduce){.shell:not(.auth-shell) *{scroll-behavior:auto!important;transition:none!important}}
