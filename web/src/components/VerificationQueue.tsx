@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-const API = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000";
+const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 type PendingUser = { id: string; email: string; username: string; handle: string; account_type: string; created_at: string; email_verified: boolean; school_card_uploaded: boolean; verification_status?: string };
 
 export function VerificationQueue({ token }: { token: string }) {
