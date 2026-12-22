@@ -132,6 +132,7 @@ export default function App() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [messageText, setMessageText] = useState("");
   const [replyTarget,setReplyTarget]=useState<Message|null>(null);
+  const [threadTarget,setThreadTarget]=useState<Message|null>(null);
   const [messageSearchOpen,setMessageSearchOpen]=useState(false);
   const [messageSearch,setMessageSearch]=useState("");
   const [messageSearchResults,setMessageSearchResults]=useState<{id:string;content:string;created_at:string}[]>([]);
@@ -788,9 +789,14 @@ export default function App() {
                    {(reactionCounts[message.id]?.length??0)>0&&<div className="message-reaction-counts">{reactionCounts[message.id].map(item=><span key={item.emoji}>{item.emoji} {item.count}</span>)}</div>}
                   {message.attachments?.map(a=><ChatAttachmentView key={a.id} token={token} attachment={a} onError={setError}/>)}
                   {message.author_id !== user.id && <button className="report-link" onClick={() => setReportMessage(message.id)}>Signaler</button>}</div>
-                  <div className="message-hover-actions"><button type="button" title="Réagir 👍" onClick={()=>void reactToMessage(message.id,"👍")}>👍</button><button type="button" title="Répondre" onClick={()=>setReplyTarget(message)}>↩</button><button type="button" title="Épingler" onClick={()=>void pinMessage(message.id)}>⌑</button><button type="button" title="Plus d’options" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();setMessageContextMenu({message,x:Math.min(rect.right-210,window.innerWidth-225),y:Math.min(rect.bottom,window.innerHeight-245)});}}>⋯</button></div>
+                  <div className="message-hover-actions"><button type="button" title="Réagir 👍" onClick={()=>void reactToMessage(message.id,"👍")}>👍</button><button type="button" title="Répondre" onClick={()=>setReplyTarget(message)}>↩</button><button type="button" title="Ouvrir le fil" onClick={()=>setThreadTarget(message)}>☷ {messages.filter(item=>item.reply_to?.id===message.id).length||""}</button><button type="button" title="Épingler" onClick={()=>void pinMessage(message.id)}>⌑</button><button type="button" title="Plus d’options" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();setMessageContextMenu({message,x:Math.min(rect.right-210,window.innerWidth-225),y:Math.min(rect.bottom,window.innerHeight-245)});}}>⋯</button></div>
                 </article>;
               })}</div>
+              {threadTarget&&<section className="thread-panel" aria-label="Fil de discussion">
+                <header><div><span>DISCUSSION</span><strong>Fil de réponses</strong><small>Message de départ : {threadTarget.content.slice(0,110)}</small></div><button type="button" onClick={()=>setThreadTarget(null)} aria-label="Fermer le fil">×</button></header>
+                <div className="thread-replies">{messages.filter(item=>item.reply_to?.id===threadTarget.id).map(item=><article key={item.id}><strong>{item.author_id===user.id?user.username:item.author_id.slice(0,8)}</strong><small>{new Date(item.created_at).toLocaleString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</small><p>{item.content}</p></article>)}{messages.filter(item=>item.reply_to?.id===threadTarget.id).length===0&&<p className="thread-empty">Aucune réponse pour le moment. Lance la discussion !</p>}</div>
+                <button type="button" className="thread-reply-button" onClick={()=>setReplyTarget(threadTarget)}>↩ Répondre dans ce fil</button>
+              </section>}
               {messageContextMenu&&<div className="message-context-menu" style={{left:messageContextMenu.x,top:messageContextMenu.y}} role="menu" onPointerDown={event=>event.stopPropagation()}>
                 <button type="button" role="menuitem" onClick={()=>{setReplyTarget(messageContextMenu.message);setMessageContextMenu(null);}}>↩ Répondre</button>
                 <button type="button" role="menuitem" onClick={()=>{void pinMessage(messageContextMenu.message.id);setMessageContextMenu(null);}}>⌑ Épingler le message</button>
