@@ -2860,3 +2860,50 @@ body{background:var(--agora-bg)!important;color:var(--agora-text);background-ima
     padding: 0 !important;
   }
 }
+
+
+/* Keep the navigation rail inside its own grid track; prevent content overlap. */
+.shell:not(.auth-shell) {
+  width: 100% !important;
+  max-width: 100% !important;
+  grid-template-columns: 68px minmax(0, 1fr) !important;
+  overflow-x: clip !important;
+}
+.shell:not(.auth-shell) > .rail {
+  box-sizing: border-box !important;
+  width: 68px !important;
+  min-width: 68px !important;
+  max-width: 68px !important;
+  margin: 0 !important;
+  justify-self: stretch !important;
+  align-self: stretch !important;
+}
+.shell:not(.auth-shell) > .content {
+  box-sizing: border-box !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  margin: 0 !important;
+  justify-self: stretch !important;
+  overflow-x: clip !important;
+}
+.shell:not(.auth-shell) > .content > * {
+  min-width: 0;
+}
+@media (max-width: 700px) {
+  .shell:not(.auth-shell) {
+    grid-template-columns: 60px minmax(0, 1fr) !important;
+    overflow: hidden !important;
+  }
+  .shell:not(.auth-shell) > .rail {
+    width: 60px !important;
+    min-width: 60px !important;
+    max-width: 60px !important;
+  }
+  .shell:not(.auth-shell) > .content {
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+  }
+}
