@@ -495,6 +495,18 @@ def set_verification(user_id: str, status: str, user: User = CURRENT_USER_DEPEND
             )
             if evidence is None:
                 raise HTTPException(status_code=409, detail="Carte scolaire manquante : validation impossible.")
+            from agora_api.features import ClassEnrollment, Classroom
+            enrollment = db.scalar(
+                select(ClassEnrollment)
+                .where(ClassEnrollment.user_id == target.id)
+                .order_by(ClassEnrollment.created_at.desc())
+            )
+            if enrollment is None:
+                raise HTTPException(status_code=409, detail="L'élève doit sélectionner sa classe et son établissement avant validation.")
+            classroom = db.get(Classroom, enrollment.classroom_id)
+            if classroom is None:
+                raise HTTPException(status_code=409, detail="Établissement de l'élève introuvable.")
+            target.school_establishment = classroom.establishment
     evidence = db.scalar(
         select(SchoolCardEvidence).where(SchoolCardEvidence.user_id == target.id)
     )
