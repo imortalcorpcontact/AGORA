@@ -1011,3 +1011,48 @@ def test_two_factor_login_locks_challenge_after_five_wrong_codes(test_client, mo
     })
     assert blocked.status_code == 429
     assert int(blocked.headers["retry-after"]) > 0
+
+
+
+def test_workspace_polls_and_collaborative_tasks(test_client) -> None:
+    client, factory = test_client
+    token = create_account(client, factory, "workspace-tools@example.test", "workspace_tools")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    created_poll = client.post("/api/v1/workspace/polls", headers=headers, json={
+        "title": "Quelle matière réviser ensemble ?", "options": ["Mathématiques", "Français"],
+    })
+    assert created_poll.status_code == 201
+    poll_id = created_poll.json()["id"]
+
+    poll_list = client.get("/api/v1/workspace/polls", headers=headers)
+    assert poll_list.status_code == 200
+    assert poll_list.json()[0]["counts"] == [0, 0]
+    assert poll_list.json()[0]["my_vote"] is None
+
+    first_vote = client.post(f"/api/v1/workspace/polls/{poll_id}/vote", headers=headers, json={"option_index": 1})
+    assert first_vote.status_code == 200
+    changed_vote = client.post(f"/api/v1/workspace/polls/{poll_id}/vote", headers=headers, json={"option_index": 0})
+    assert changed_vote.status_code == 200
+    updated_poll = client.get("/api/v1/workspace/polls", headers=headers).json()[0]
+    assert updated_poll["counts"] == [1, 0]
+    assert updated_poll["my_vote"] == 0
+
+    created_task = client.post("/api/v1/workspace/tasks", headers=headers, json={
+        "title": "Réviser les fractions", "description": "Faire les exercices 1 à 5.",
+    })
+    assert created_task.status_code == 201
+    task_id = created_task.json()["id"]
+    task_list = client.get("/api/v1/workspace/tasks", headers=headers)
+    assert task_list.status_code == 200
+    assert task_list.json()[0]["completed"] is False
+
+    completed = client.post(f"/api/v1/workspace/tasks/{task_id}/complete", headers=headers)
+    assert completed.status_code == 200
+    finished_task = client.get("/api/v1/workspace/tasks", headers=headers).json()[0]
+    assert finished_task["completed"] is True
+    assert finished_task["completion_count"] == 1
+
+    reopened = client.delete(f"/api/v1/workspace/tasks/{task_id}/complete", headers=headers)
+    assert reopened.status_code == 200
+    assert client.get("/api/v1/workspace/tasks", headers=headers).json()[0]["completed"] is False
