@@ -84,6 +84,9 @@ Règles impératives :
 ### Gouvernance et cadre contractuel
 
 - Identifier la personne morale ou la structure qui exploite AGORA et peut signer les contrats.
+- En France, un mineur de moins de 16 ans ne peut pas être chef d'entreprise. Le projet peut continuer à être développé, mais les contrats, l'encaissement, la responsabilité de l'exploitation et les démarches commerciales doivent être portés par un adulte et une structure juridiquement habilitée. Faire confirmer le montage par un professionnel avant toute vente.
+- Ne pas confondre l'âge auquel un mineur peut consentir à certains traitements de données en ligne avec la capacité juridique de créer ou diriger une entreprise.
+
 - Faire valider les conditions générales, les contrats établissements, la propriété intellectuelle, les responsabilités, l'assurance et les modalités de paiement par un professionnel compétent.
 - Définir qui est responsable du traitement des données et les rôles éventuels des établissements.
 - Vérifier les obligations de facturation, de comptabilité, de fiscalité et de protection des consommateurs applicables.
@@ -93,7 +96,9 @@ Règles impératives :
 
 - Finaliser les mentions légales, conditions d'utilisation, politique de confidentialité et règles communautaires.
 - Déterminer les bases légales, durées de conservation, destinataires et procédures d'exercice des droits.
-- Évaluer la nécessité d'une AIPD avec une personne compétente.
+- Cartographier les traitements et déterminer, au cas par cas, si AGORA agit comme responsable de traitement, responsable conjoint ou sous-traitant pour chaque établissement.
+- Préparer le registre des traitements, les contrats de sous-traitance (article 28 RGPD) et les annexes de sécurité/réversibilité adaptées.
+- Évaluer la nécessité d'une AIPD avec une personne compétente ; la présence de mineurs est un facteur de risque important.
 - Encadrer la vérification des élèves et du personnel ; supprimer les justificatifs après contrôle lorsque cela est approprié et documenté.
 - Mettre en place des procédures de signalement, traitement prioritaire des risques, escalade, recours et conservation proportionnée des preuves.
 - Ne pas donner aux personnels scolaires un accès général aux messages privés.
@@ -145,7 +150,17 @@ Règles impératives :
 
 Ne pas collecter de métriques individuelles inutiles ni exposer de tableaux de bord permettant de surveiller les élèves.
 
-## 8. Décisions encore nécessaires
+## 8. Hypothèse tarifaire interne — non publiée
+
+Pour construire un premier modèle, voici une hypothèse à tester, et non un tarif commercial déjà décidé :
+
+- Accès communautaire : gratuit, sans limitation des fonctions essentielles de sécurité, de signalement ou de recours.
+- AGORA Plus : 2,99 € pour 30 jours, sans renouvellement automatique. Cette hypothèse doit être confrontée aux coûts réels d'hébergement, stockage, e-mail, TURN, support, frais administratifs et taxes avant d'être retenue.
+- Offre établissement : devis après pilote, selon le nombre de comptes actifs, le niveau de support, les exigences d'hébergement et les engagements de service. Ne pas facturer au nombre d'élèves tant que le périmètre et les coûts ne sont pas mesurés.
+
+Aucun prix ne doit être affiché comme définitif ni encaissé avant validation par la structure exploitante. Le code actuel donne à AGORA Plus une durée technique de 30 jours, mais ne constitue pas un système complet de facturation ou de renouvellement.
+
+## 9. Décisions encore nécessaires
 
 | Sujet | État |
 |---|---|
@@ -159,7 +174,7 @@ Ne pas collecter de métriques individuelles inutiles ni exposer de tableaux de 
 | Politique de confidentialité et conditions | À finaliser |
 | Audit indépendant et bêta | À réaliser |
 
-## 9. Critère de feu vert
+## 10. Critère de feu vert
 
 AGORA ne passe en commercialisation que lorsque toutes les conditions suivantes sont remplies :
 - une structure habilitée peut légalement exploiter le service, contracter et encaisser ;
@@ -169,3 +184,12 @@ AGORA ne passe en commercialisation que lorsque toutes les conditions suivantes 
 - les procédures de modération, de support, de sauvegarde et d'incident sont opérationnelles ;
 - les tarifs, la facturation, les remboursements et les conditions de résiliation sont clairs ;
 - la bêta privée n'a révélé aucun incident bloquant non résolu.
+
+
+## 11. Références officielles à faire vérifier
+
+- Service-Public Entreprendre — À partir de quel âge peut-on créer une entreprise : https://entreprendre.service-public.gouv.fr/vosdroits/F31627
+- CNIL — Outils collaboratifs en ligne dans l'enseignement : https://www.cnil.fr/fr/enseignement-premier-second-degres-bonnes-pratiques-outils-collaboratifs
+- CNIL — Identifier le rôle de responsable de traitement et de sous-traitant : https://www.cnil.fr/fr/rgpd-comment-bien-identifier-son-role
+
+Ces références orientent la préparation mais ne remplacent pas une validation juridique du projet et de ses traitements réels.
