@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from agora_api.auth import current_user, require_staff
 from agora_api.database import get_db
-from agora_api.features import ClassEnrollment, Classroom, ServerBoost, Subscription
+from agora_api.features import ClassEnrollment, Classroom, ServerBoost
 from agora_api.models import (
     Message,
     MessageTrash,
@@ -191,41 +191,9 @@ def entitlement_users(q: str = "", actor: User = CURRENT_USER_DEPENDENCY, db: Se
         )
     users = db.scalars(query).all()
     return [
-        {
-            "id": str(item.id),
-            "username": item.username,
-            "handle": item.handle,
-            "email": item.email,
-            "premium": bool(db.scalar(select(Subscription.id).where(
-                Subscription.user_id == item.id, Subscription.plan == "plus",
-                Subscription.status == "active",
-                (Subscription.expires_at.is_(None)) | (Subscription.expires_at > datetime.now(UTC)),
-            ).limit(1))),
-        }
+        {"id": str(item.id), "username": item.username, "handle": item.handle, "email": item.email}
         for item in users
     ]
-
-
-@router.put("/entitlements/premium")
-def set_user_premium(payload: EntitlementChange, actor: User = CURRENT_USER_DEPENDENCY, db: Session = DB):
-    _require_admin(actor, db)
-    target = db.get(User, payload.user_id)
-    if target is None:
-        raise HTTPException(status_code=404, detail="Compte introuvable.")
-    now = datetime.now(UTC)
-    rows = db.scalars(select(Subscription).where(
-        Subscription.user_id == target.id, Subscription.plan == "plus",
-        Subscription.status == "active",
-    )).all()
-    if payload.active:
-        if not rows:
-            db.add(Subscription(user_id=target.id, plan="plus", status="active", starts_at=now, expires_at=None))
-    else:
-        for row in rows:
-            row.status = "cancelled"
-            row.expires_at = now
-    db.commit()
-    return {"user_id": str(target.id), "premium": payload.active}
 
 
 @router.put("/entitlements/boost")
