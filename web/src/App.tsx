@@ -15,7 +15,7 @@ import { PublicProfile } from "./components/PublicProfile";
 const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 const CHARTER_VERSION = "2026-12-20";
 type User = { id: string; email: string; username: string; handle: string; account_type: string; verification_status: string; platform_roles: string[] };
-type Server = { id: string; name: string; description: string; visibility: string; category?: string; subcategory?: string; tags?: string[]; creator?: string; creator_handle?: string };
+type Server = { id: string; name: string; description: string; visibility: string; category?: string; subcategory?: string; tags?: string[]; join_questions?: string[]; creator?: string; creator_handle?: string };
 type Message = { id: string; author_id: string; author_username?: string; content: string; created_at: string; reply_to?:{id:string;content:string}|null; attachments?: {id:string;filename:string;url:string}[] };
 type Channel = { id:string; name:string; type:"text"|"voice" };
 type ServerChannelCategory = {id:string;name:string;position:number};
@@ -152,6 +152,8 @@ export default function App() {
   const [newServerCategory, setNewServerCategory] = useState("Scolaire");
   const [newServerSubcategory, setNewServerSubcategory] = useState("Mathématiques");
   const [newServerTags, setNewServerTags] = useState("");
+  const [newServerQuestions, setNewServerQuestions] = useState("");
+  const [joinQuestionnaire, setJoinQuestionnaire] = useState<{server:Server;questions:string[];answers:string[]} | null>(null);
   const [directoryQuery, setDirectoryQuery] = useState("");
   const [directoryCategory, setDirectoryCategory] = useState("");
   const [directorySubcategory, setDirectorySubcategory] = useState("");
@@ -443,12 +445,13 @@ export default function App() {
     try {
       const created = await request<Server>("/servers", token, {
         method: "POST",
-        body: JSON.stringify({ name: newServerName, description: newServerDescription, visibility: newServerVisibility, category: newServerCategory, subcategory: newServerSubcategory, tags: newServerTags.split(",").map(tag => tag.trim()).filter(Boolean) }),
+        body: JSON.stringify({ name: newServerName, description: newServerDescription, visibility: newServerVisibility, category: newServerCategory, subcategory: newServerSubcategory, tags: newServerTags.split(",").map(tag => tag.trim()).filter(Boolean), join_questions: newServerQuestions.split("\n").map(question => question.trim()).filter(Boolean).slice(0,8) }),
       });
       setServers((current) => [created, ...current]);
       setNewServerName("");
       setNewServerDescription("");
       setNewServerTags("");
+      setNewServerQuestions("");
       setSelectedServer(created.id);
       setSelectedChannel("");
       window.history.pushState({ agora: true }, "", `/servers/${created.id}`);
@@ -460,12 +463,16 @@ export default function App() {
   async function openServer(server: Server) {
     setError("");
     try {
-      if (server.visibility !== "private") {
-        const joined = await request<{ joined: boolean; request_pending?: boolean }>(`/servers/${server.id}/join`, token, { method: "POST" });
-        if (joined.request_pending) {
-          setNotice("Ta demande d'accès a été envoyée au propriétaire du serveur.");
+      if (server.visibility === "request") {
+        const questions = server.join_questions ?? [];
+        if (questions.length) {
+          setJoinQuestionnaire({server,questions,answers:questions.map(()=>"")});
           return;
         }
+        const joined = await request<{ joined: boolean; request_pending?: boolean }>(`/servers/${server.id}/join`, token, { method: "POST", body: JSON.stringify({answers:[]}) });
+        if (joined.request_pending) { setNotice("Ta demande d'accès a été envoyée au propriétaire du serveur."); return; }
+      } else {
+        const joined = await request<{ joined: boolean }>(`/servers/${server.id}/join`, token, { method: "POST" });
       }
       setSelectedServer(server.id);
       setSelectedChannel("");
@@ -606,7 +613,8 @@ export default function App() {
           <label htmlFor="password">Mot de passe</label>
           <input id="password" name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={mode === "register" ? 12 : 1} />
           {challengeToken && <><label htmlFor="two-factor-code">Code de double authentification</label><input id="two-factor-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={twoFactorCode} onChange={e=>setTwoFactorCode(e.target.value)} required /></>}
-          {error && <p className="form-error" role="alert">{error}</p>}
+          {joinQuestionnaire && <div className="join-questionnaire-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setJoinQuestionnaire(null);}}><section className="join-questionnaire-dialog" role="dialog" aria-modal="true" aria-labelledby="join-questionnaire-title"><p className="eyebrow">DEMANDE D’ACCÈS</p><h2 id="join-questionnaire-title">Rejoindre {joinQuestionnaire.server.name}</h2><p>Le créateur demande quelques réponses avant d’examiner ta demande.</p>{joinQuestionnaire.questions.map((question,index)=><label className="join-question" key={index}><span>{index+1}. {question}</span><textarea value={joinQuestionnaire.answers[index] ?? ""} maxLength={1000} rows={3} onChange={event=>setJoinQuestionnaire(current=>current?({...current,answers:current.answers.map((answer,i)=>i===index?event.target.value:answer)}):current)} placeholder="Ta réponse…" /></label>)}<footer><button type="button" onClick={()=>setJoinQuestionnaire(null)}>Annuler</button><button type="button" disabled={joinQuestionnaire.answers.some(answer=>!answer.trim())} onClick={async()=>{const current=joinQuestionnaire;if(!current)return;try{await request(`/servers/${current.server.id}/join`,token,{method:"POST",body:JSON.stringify({answers:current.answers})});setJoinQuestionnaire(null);setNotice("Ta demande et tes réponses ont été envoyées aux responsables du serveur.");}catch(cause){setError(cause instanceof Error?cause.message:"Envoi de la demande impossible.");}}}>Envoyer ma demande</button></footer></section></div>}
+      {error && <p className="form-error" role="alert">{error}</p>}
           {notice && <p className="success-note" role="status">{notice}</p>}
           <button type="submit">{mode === "login" ? "Connexion" : "Créer mon compte"}</button>
         </form>
@@ -743,7 +751,7 @@ export default function App() {
         {!directoryCategory && <div className="grid">{categories.filter(category=>category.subcategories.length>0).map(category=><article key={category.slug}><div className="cathead"><h2>{category.name}</h2><small>{String(category.subcategories.length).padStart(2,"0")}</small></div><ul>{category.subcategories.map(item=><li key={item}><button className="category-link" onClick={()=>{setDirectoryCategory(category.name);setDirectorySubcategory(item);}}>{item} <span>↗</span></button></li>)}</ul></article>)}</div>}
         <h2 className="section-heading">Serveurs {directorySubcategory ? "dans cette matière" : "correspondants"}</h2>
         <div className="directory-server-grid">{directoryServers.map(server=><article className="directory-server-card" key={server.id}><div><small>{server.category}{server.subcategory ? " · "+server.subcategory : ""} · {server.visibility==="request"?"Sur demande":"Ouvert"}</small><h3>{server.name}</h3><p>{server.description || "Aucune description."}</p></div><div className="directory-tags">{(server.tags ?? []).map(tag=><span key={tag}>#{tag}</span>)}</div><footer><span>Créé par {server.creator ?? "Membre AGORA"}</span><button onClick={()=>void openServer(server)}>Rejoindre ↗</button></footer></article>)}{directoryServers.length===0 && <p className="quiet">Aucun serveur ne correspond à ta recherche pour le moment.</p>}</div>
-        <details className="server-create"><summary>Créer un serveur</summary><form onSubmit={createServer}><input value={newServerName} onChange={e=>setNewServerName(e.target.value)} placeholder="Nom du serveur" required minLength={2} maxLength={80}/><input value={newServerDescription} onChange={e=>setNewServerDescription(e.target.value)} placeholder="Description" maxLength={1000}/><label>Accès au serveur</label><select value={newServerVisibility} onChange={e=>setNewServerVisibility(e.target.value as "public"|"request")}><option value="public">Ouvert — rejoindre directement</option><option value="request">Sur demande — validation nécessaire</option></select><small className="server-visibility-help">En mode « Sur demande », les responsables doivent accepter chaque nouvel arrivant.</small><label>Catégorie</label><select value={newServerCategory} onChange={e=>{setNewServerCategory(e.target.value);const found=categories.find(item=>item.name===e.target.value);setNewServerSubcategory(found?.subcategories[0]??"");}}>{categories.map(item=><option key={item.slug} value={item.name}>{item.name}</option>)}</select><label>Matière / formation</label><select value={newServerSubcategory} onChange={e=>setNewServerSubcategory(e.target.value)}>{(categories.find(item=>item.name===newServerCategory)?.subcategories ?? []).map(item=><option key={item} value={item}>{item}</option>)}</select><label>Tags (virgules, 10 maximum)</label><input value={newServerTags} onChange={e=>setNewServerTags(e.target.value)} placeholder="révisions, brevet, entraide"/><button type="submit">Créer mon serveur</button></form></details>
+        <details className="server-create"><summary>Créer un serveur</summary><form onSubmit={createServer}><input value={newServerName} onChange={e=>setNewServerName(e.target.value)} placeholder="Nom du serveur" required minLength={2} maxLength={80}/><input value={newServerDescription} onChange={e=>setNewServerDescription(e.target.value)} placeholder="Description" maxLength={1000}/><label>Accès au serveur</label><select value={newServerVisibility} onChange={e=>setNewServerVisibility(e.target.value as "public"|"request")}><option value="public">Ouvert — rejoindre directement</option><option value="request">Sur demande — validation nécessaire</option></select><small className="server-visibility-help">En mode « Sur demande », les responsables doivent accepter chaque nouvel arrivant.</small>{newServerVisibility === "request" && <><label>Questions du formulaire d’accès (une par ligne, 8 maximum)</label><textarea className="server-join-questions-input" value={newServerQuestions} onChange={e=>setNewServerQuestions(e.target.value)} placeholder={"Pourquoi souhaites-tu rejoindre ce serveur ?\nQuel est ton niveau / ta classe ?"} rows={4} maxLength={2400}/><small>Les candidats devront répondre à chaque question. Seuls les responsables du serveur verront leurs réponses.</small></>}<label>Catégorie</label><select value={newServerCategory} onChange={e=>{setNewServerCategory(e.target.value);const found=categories.find(item=>item.name===e.target.value);setNewServerSubcategory(found?.subcategories[0]??"");}}>{categories.map(item=><option key={item.slug} value={item.name}>{item.name}</option>)}</select><label>Matière / formation</label><select value={newServerSubcategory} onChange={e=>setNewServerSubcategory(e.target.value)}>{(categories.find(item=>item.name===newServerCategory)?.subcategories ?? []).map(item=><option key={item} value={item}>{item}</option>)}</select><label>Tags (virgules, 10 maximum)</label><input value={newServerTags} onChange={e=>setNewServerTags(e.target.value)} placeholder="révisions, brevet, entraide"/><button type="submit">Créer mon serveur</button></form></details>
       </>}      {page === "servers" && <>
         <div className="intro"><p>VOTRE ESPACE</p><h1>Mes serveurs</h1><label>Retrouve les discussions de tes communautés.</label></div>
         <div className="server-workspace">
