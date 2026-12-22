@@ -145,7 +145,21 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           AGORA_KEYSTORE_PATH: ${{ runner.temp }}/agora-release.jks
-        run: ./gradlew assembleRelease bundleRelease
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            echo "Android release build attempt $attempt/3"
+            if ./gradlew --no-daemon assembleRelease bundleRelease; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 45))
+              echo "Build failed; waiting ${delay}s before retry (temporary repository throttling may clear)."
+              sleep "$delay"
+            fi
+          done
+          echo "Android release build failed after 3 attempts." >&2
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: AGORA-Android-Signed-Release
