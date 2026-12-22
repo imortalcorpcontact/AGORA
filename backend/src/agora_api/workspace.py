@@ -4,7 +4,7 @@ import hashlib
 import hmac
 import ipaddress
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -902,20 +902,32 @@ def list_polls(classroom_id: UUID | None = None, user: User = VERIFIED, db: Sess
     else:
         statement = statement.where(WorkspacePoll.classroom_id.is_(None))
     rows = db.scalars(statement.order_by(WorkspacePoll.created_at.desc()).limit(200)).all()
+    if not rows:
+        return []
+    poll_ids = [poll.id for poll in rows]
+    votes = db.scalars(select(WorkspacePollVote).where(WorkspacePollVote.poll_id.in_(poll_ids))).all()
+    counts_by_poll: dict[UUID, list[int]] = {
+        poll.id: [0] * len(json.loads(poll.options_json)) for poll in rows
+    }
+    my_votes: dict[UUID, int] = {}
+    for vote in votes:
+        if vote.option_index < len(counts_by_poll[vote.poll_id]):
+            counts_by_poll[vote.poll_id][vote.option_index] += 1
+        if vote.user_id == user.id:
+            my_votes[vote.poll_id] = vote.option_index
+    now = utc_now()
     result = []
     for poll in rows:
         options = json.loads(poll.options_json)
-        counts = [db.scalar(select(func.count()).select_from(WorkspacePollVote).where(
-            WorkspacePollVote.poll_id == poll.id, WorkspacePollVote.option_index == index
-        )) or 0 for index in range(len(options))]
-        vote = db.scalar(select(WorkspacePollVote).where(
-            WorkspacePollVote.poll_id == poll.id, WorkspacePollVote.user_id == user.id
-        ))
+        ends_at = poll.ends_at
+        if ends_at and ends_at.tzinfo is None:
+            ends_at = ends_at.replace(tzinfo=timezone.utc)
+        counts = counts_by_poll[poll.id]
         result.append({
             "id": str(poll.id), "title": poll.title, "options": options, "counts": counts,
-            "total_votes": sum(counts), "my_vote": vote.option_index if vote else None,
+            "total_votes": sum(counts), "my_vote": my_votes.get(poll.id),
             "ends_at": poll.ends_at.isoformat() if poll.ends_at else None,
-            "closed": bool(poll.ends_at and poll.ends_at <= utc_now()),
+            "closed": bool(ends_at and ends_at <= now),
             "classroom_id": str(poll.classroom_id) if poll.classroom_id else None,
         })
     return result
@@ -928,8 +940,13 @@ def create_poll(payload: PollInput, user: User = VERIFIED, db: Session = DB):
     options = [item.strip() for item in payload.options]
     if any(not item or len(item) > 80 for item in options) or len({item.casefold() for item in options}) != len(options):
         raise HTTPException(status_code=422, detail="Les choix doivent être distincts et contenir entre 1 et 80 caractères.")
+    ends_at = payload.ends_at
+    if ends_at and ends_at.tzinfo is None:
+        ends_at = ends_at.replace(tzinfo=timezone.utc)
+    if ends_at and ends_at <= utc_now():
+        raise HTTPException(status_code=422, detail="La date de fin doit être dans le futur.")
     row = WorkspacePoll(creator_id=user.id, classroom_id=payload.classroom_id, title=payload.title,
-                        options_json=json.dumps(options, ensure_ascii=False), ends_at=payload.ends_at)
+                        options_json=json.dumps(options, ensure_ascii=False), ends_at=ends_at)
     db.add(row); db.commit()
     return {"id": str(row.id)}
 
@@ -942,7 +959,8 @@ def vote_poll(poll_id: UUID, payload: PollVoteInput, user: User = VERIFIED, db: 
     options = json.loads(poll.options_json)
     if payload.option_index >= len(options):
         raise HTTPException(status_code=422, detail="Ce choix n'existe pas.")
-    if poll.ends_at and poll.ends_at <= utc_now():
+    ends_at = poll.ends_at.replace(tzinfo=timezone.utc) if poll.ends_at and poll.ends_at.tzinfo is None else poll.ends_at
+    if ends_at and ends_at <= utc_now():
         raise HTTPException(status_code=409, detail="Ce sondage est terminé.")
     vote = db.scalar(select(WorkspacePollVote).where(
         WorkspacePollVote.poll_id == poll.id, WorkspacePollVote.user_id == user.id
@@ -965,21 +983,20 @@ def list_tasks(classroom_id: UUID | None = None, user: User = VERIFIED, db: Sess
     else:
         statement = statement.where(StudyTask.classroom_id.is_(None))
     rows = db.scalars(statement.order_by(StudyTask.due_at.asc().nullslast(), StudyTask.created_at.desc()).limit(300)).all()
-    result = []
-    for task in rows:
-        completed = db.scalar(select(StudyTaskCompletion.id).where(
-            StudyTaskCompletion.task_id == task.id, StudyTaskCompletion.user_id == user.id
-        )) is not None
-        completion_count = db.scalar(select(func.count()).select_from(StudyTaskCompletion).where(
-            StudyTaskCompletion.task_id == task.id
-        )) or 0
-        result.append({
-            "id": str(task.id), "title": task.title, "description": task.description,
-            "due_at": task.due_at.isoformat() if task.due_at else None,
-            "completed": completed, "completion_count": completion_count,
-            "classroom_id": str(task.classroom_id) if task.classroom_id else None,
-        })
-    return result
+    if not rows:
+        return []
+    task_ids = [task.id for task in rows]
+    completions = db.scalars(select(StudyTaskCompletion).where(StudyTaskCompletion.task_id.in_(task_ids))).all()
+    completed_by_me = {item.task_id for item in completions if item.user_id == user.id}
+    completion_counts: dict[UUID, int] = {}
+    for item in completions:
+        completion_counts[item.task_id] = completion_counts.get(item.task_id, 0) + 1
+    return [{
+        "id": str(task.id), "title": task.title, "description": task.description,
+        "due_at": task.due_at.isoformat() if task.due_at else None,
+        "completed": task.id in completed_by_me, "completion_count": completion_counts.get(task.id, 0),
+        "classroom_id": str(task.classroom_id) if task.classroom_id else None,
+    } for task in rows]
 
 
 @router.post("/tasks", status_code=201)
