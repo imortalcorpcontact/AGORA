@@ -734,9 +734,7 @@ export default function App() {
       <button aria-label="Développeurs" title="Développeurs" className={page === "developers" ? "active" : ""} onClick={() => setPage("developers")}><span className="nav-icon">⌘</span><span className="nav-label">Développeurs</span></button>
       {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <>
         <button aria-label="Centre du personnel" title="Centre du personnel" className={page === "staff" ? "active" : ""} onClick={() => setPage("staff")}><span className="nav-icon">♙</span><span className="nav-label">Personnel</span></button>
-        <button aria-label="Modération" title="Modération" className={page === "moderation" ? "active" : ""} onClick={() => setPage("moderation")}><span className="nav-icon">⚑</span><span className="nav-label">Modération</span></button>
-        <button aria-label="Assistance" title="Assistance" className={page === "support" ? "active" : ""} onClick={() => setPage("support")}><span className="nav-icon">?</span><span className="nav-label">Assistance</span></button>
-        {user.platform_roles.some((role) => ["admin", "founder"].includes(role)) && <button aria-label="Vérifications" title="Vérifications" className={page === "verification" ? "active" : ""} onClick={() => setPage("verification")}><span className="nav-icon">✓</span><span className="nav-label">Vérifications</span></button>}
+        {/* Modération, assistance et vérifications sont regroupées dans le Centre du personnel. */}
       </>}
     </nav><small>AGORA · {user.handle}</small></aside>
     <section className="content">
