@@ -92,6 +92,7 @@ def create_account(client: TestClient, factory: sessionmaker[Session], email: st
                 )
                 db.add(classroom)
                 db.flush()
+            user.school_establishment = classroom.establishment
             db.add(ClassEnrollment(
                 classroom_id=classroom.id,
                 user_id=user.id,
@@ -780,6 +781,7 @@ def test_class_enrollment_and_admin_appointed_delegate(test_client) -> None:
         student_user = db.scalar(select(User).where(User.email == "delegate@example.test"))
         assert student_user is not None
         student_user.verification_status = "verified"
+        student_user.school_establishment = "Établissement AGORA"
         admin_user = db.scalar(select(User).where(User.email == "classadmin@example.test"))
         assert admin_user is not None
         db.add(PlatformRole(user_id=admin_user.id, role="admin"))
