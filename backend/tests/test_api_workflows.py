@@ -1104,8 +1104,11 @@ def test_public_profile_exposes_only_public_identity_badges_and_stats(test_clien
     with factory() as db:
         user = db.scalar(select(User).where(User.handle == "public_profile"))
         assert user is not None
+        user.account_type = "teacher"
         db.add(UserProfile(user_id=user.id, bio="J'aime aider les autres à réviser.", pronouns="iel"))
         db.add(UserBadge(user_id=user.id, badge_key="helpful", reason="Aide régulière", awarded_by=user.id))
+        db.add(PlatformRole(user_id=user.id, role="founder"))
+        db.add(PlatformRole(user_id=user.id, role="moderator"))
         db.commit()
 
     response = client.get("/api/v1/profiles/public_profile/public", headers=headers)
@@ -1115,6 +1118,9 @@ def test_public_profile_exposes_only_public_identity_badges_and_stats(test_clien
     assert profile["bio"] == "J'aime aider les autres à réviser."
     assert profile["pronouns"] == "iel"
     assert profile["badges"][0]["key"] == "helpful"
+    assert {badge["key"] for badge in profile["role_badges"]} == {"teacher", "founder", "moderator"}
+    assert {badge["label"] for badge in profile["role_badges"]} == {"Professeur", "Fondateur AGORA", "Modérateur AGORA"}
+    assert all(badge["kind"] in {"account", "platform"} for badge in profile["role_badges"])
     assert profile["stats"] == {"messages": 0, "forum_topics": 0, "forum_replies": 0, "servers": 0}
     assert "email" not in profile
     assert "status" not in profile
