@@ -14,11 +14,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
+    and_,
     ForeignKey,
     Integer,
     String,
     UniqueConstraint,
     func,
+    or_,
     select,
 )
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -539,7 +541,19 @@ def premium_status(user: User = VERIFIED, db: Session = DB):
 def request_appointment(payload: AppointmentInput, user: User = VERIFIED, db: Session = DB):
     if payload.plan not in PLANS:
         raise HTTPException(status_code=422, detail="Formule inconnue.")
-    pending = db.scalar(select(Subscription.id).where(Subscription.user_id == user.id, Subscription.status.in_({"pending_payment", "active"})))
+    now = datetime.now(UTC)
+    pending = db.scalar(
+        select(Subscription.id).where(
+            Subscription.user_id == user.id,
+            or_(
+                Subscription.status == "pending_payment",
+                and_(
+                    Subscription.status == "active",
+                    or_(Subscription.expires_at.is_(None), Subscription.expires_at > now),
+                ),
+            ),
+        )
+    )
     if pending:
         raise HTTPException(status_code=409, detail="Tu as déjà un abonnement actif ou une demande en attente.")
     sub = Subscription(user_id=user.id, plan=payload.plan, status="pending_payment")
