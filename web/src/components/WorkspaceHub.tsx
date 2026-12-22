@@ -80,13 +80,15 @@ export function WorkspaceHub({ token }: Props) {
     catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}
   }
   const tabs=[["calendar","Calendrier"],["timetable","Emploi du temps"],["resources","Bibliothèque"],["quizzes","Quiz"],["groups","Groupes de travail"],["events","Événements"],["badges","Badges"]];
+  const [query,setQuery]=useState("");
+  const visibleRows=rows.filter(row=>[row.title,row.name,row.subject,row.description,row.location,row.badge_key].some(value=>String(value??"").toLocaleLowerCase("fr").includes(query.trim().toLocaleLowerCase("fr"))));
   return <section className="workspace-hub">
     <header className="workspace-head"><p className="eyebrow">ESPACE COMMUNAUTAIRE</p><h1>École & communauté</h1><p>Organise tes révisions, retrouve les ressources et participe à la vie du lycée.</p></header>
-    <nav className="workspace-tabs">{tabs.map(([key,label])=><button key={key} className={tab===key?"active":""} onClick={()=>setTab(key)}>{label}</button>)}</nav>
+    <nav className="workspace-tabs" aria-label="Outils scolaires">{tabs.map(([key,label])=><button key={key} className={tab===key?"active":""} aria-current={tab===key?"page":undefined} onClick={()=>{setTab(key);setQuery("");}}>{label}</button>)}</nav>
     {error&&<p className="workspace-error" role="alert">{error}</p>}{notice&&<p className="workspace-notice">{notice}</p>}
-    <div className="workspace-layout">
+    <div className="workspace-overview"><div><span>ESPACE DE TRAVAIL</span><strong>{rows.length}</strong><small>{rows.length===1?"élément disponible":"éléments disponibles"}</small></div><div><span>SECTION ACTIVE</span><strong>{tabs.find(([key])=>key===tab)?.[1]??"Espace"}</strong><small>Contenu de ton établissement</small></div><label className="workspace-search"><span>⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Filtrer cette section…" aria-label="Filtrer les éléments"/></label></div>\n    <div className="workspace-layout">
       <div className="workspace-list">
-        {rows.length===0?<div className="workspace-empty">Aucun élément pour le moment.</div>:rows.map((row)=><article className="workspace-item" key={row.id}>
+        {visibleRows.length===0?<div className="workspace-empty"><span className="workspace-empty-icon">⌕</span><strong>{query?"Aucun résultat":"Rien pour le moment"}</strong><p>{query?"Essaie un autre mot-clé.":"Les nouveaux éléments apparaîtront ici dès leur création."}</p></div>:visibleRows.map((row)=><article className="workspace-item" key={row.id}>
           <strong>{String(row.title??row.name??row.subject??row.badge_key??"Élément")}</strong>
           {typeof row.description === "string" && row.description &&<p>{String(row.description)}</p>}
           {typeof row.starts_at === "string" && row.starts_at &&<p>{new Date(String(row.starts_at)).toLocaleString("fr-FR")}</p>}
