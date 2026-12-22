@@ -26,7 +26,7 @@ from sqlalchemy.pool import StaticPool
 from agora_api import account_security
 from agora_api.database import get_db
 from agora_api.main import app
-from agora_api.models import Base, MembershipSnapshot, PlatformRole, Server, ServerMember, User
+from agora_api.models import Base, MembershipSnapshot, PlatformRole, Server, ServerMember, User, UserBadge, UserProfile
 from agora_api.settings import settings
 
 
@@ -1095,3 +1095,30 @@ def test_workspace_forum_topics_and_replies(test_client) -> None:
 
     invalid = client.post(f"/api/v1/workspace/forum/{topic_id}/replies", headers=headers, json={"content": " "})
     assert invalid.status_code == 422
+
+
+def test_public_profile_exposes_only_public_identity_badges_and_stats(test_client) -> None:
+    client, factory = test_client
+    token = create_account(client, factory, "public-profile@example.test", "public_profile")
+    headers = {"Authorization": f"Bearer {token}"}
+    with factory() as db:
+        user = db.scalar(select(User).where(User.handle == "public_profile"))
+        assert user is not None
+        db.add(UserProfile(user_id=user.id, bio="J'aime aider les autres à réviser.", pronouns="iel"))
+        db.add(UserBadge(user_id=user.id, badge_key="helpful", reason="Aide régulière", awarded_by=user.id))
+        db.commit()
+
+    response = client.get("/api/v1/profiles/public_profile/public", headers=headers)
+    assert response.status_code == 200
+    profile = response.json()
+    assert profile["username"] == "public_profile"
+    assert profile["bio"] == "J'aime aider les autres à réviser."
+    assert profile["pronouns"] == "iel"
+    assert profile["badges"][0]["key"] == "helpful"
+    assert profile["stats"] == {"messages": 0, "forum_topics": 0, "forum_replies": 0, "servers": 0}
+    assert "email" not in profile
+    assert "status" not in profile
+    assert "verification_status" not in profile
+
+    missing = client.get("/api/v1/profiles/unknown_profile/public", headers=headers)
+    assert missing.status_code == 404
