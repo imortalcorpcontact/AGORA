@@ -109,6 +109,25 @@ export function ModerationQueue({ token }: Props) {
     else setError("Le signalement lié à cette alerte n’est plus disponible.");
   }
 
+  async function takeForReview(report: Report) {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}/api/v1/moderation/reports/${report.id}/review`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.detail ?? "Impossible de prendre ce dossier en charge.");
+      await load();
+      setSelected(current => current?.id === report.id ? { ...current, status: "reviewing" } : current);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Erreur réseau.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submitDecision() {
     if (!selected || reason.trim().length < 5) {
       setError("Ajoute une justification d'au moins 5 caractères.");
@@ -204,6 +223,8 @@ export function ModerationQueue({ token }: Props) {
         {selected && (
           <article className="report-detail">
             <h2>Dossier {selected.id.slice(0, 8)}</h2>
+            <p><strong>État :</strong> {selected.status === "received" ? "À traiter" : selected.status === "reviewing" ? "En cours d’examen" : selected.status}</p>
+            {selected.status === "received" && <button type="button" disabled={busy} onClick={() => void takeForReview(selected)}>{busy ? "Prise en charge…" : "Prendre en charge"}</button>}
             <p><strong>Motif :</strong> {selected.reason}</p>
             <p><strong>Précisions :</strong> {selected.description || "Aucune"}</p>
             {evidenceUrl && <img className="report-evidence" src={evidenceUrl} alt="Capture jointe au signalement" />}
