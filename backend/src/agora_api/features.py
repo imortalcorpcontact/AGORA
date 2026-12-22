@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import os
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from uuid import UUID, uuid4
 
@@ -71,7 +71,7 @@ def sanitize_animated_gif(data: bytes) -> bytes:
 
 
 PLANS = {
-    "plus": {"name": "AGORA Plus", "features": ["Couleur de profil personnalisée", "Bannière et avatar animés", "Limites de fichiers étendues", "Options de personnalisation avancées"]},
+    "plus": {"name": "AGORA Plus", "features": ["Couleur de profil personnalisée", "Bannière et avatar animés", "Limites de fichiers étendues", "Options de personnalisation avancées"], "duration_days": 30},
 }
 
 
@@ -589,6 +589,7 @@ def decide_appointment(appointment_id: UUID, payload: AppointmentDecision, user:
         item.payment_status = "paid"
         sub.status = "active"
         sub.starts_at = datetime.now(UTC)
+        sub.expires_at = sub.starts_at + timedelta(days=PLANS[sub.plan]["duration_days"])
     elif payload.status == "cancelled":
         sub.status = "cancelled"
     db.commit()
