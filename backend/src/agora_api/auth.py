@@ -402,8 +402,8 @@ def login(payload: LoginInput, request: Request, db: Session = DB) -> dict[str, 
         db.commit()
         raise HTTPException(status_code=401, detail="Identifiants incorrects.")
     db.execute(delete(LoginAttempt).where(LoginAttempt.fingerprint == attempt_key))
-    if user.account_type != "student":
-        raise HTTPException(status_code=403, detail="AGORA est réservée aux élèves et étudiants.")
+    if user.account_type not in {"student", "teacher"}:
+        raise HTTPException(status_code=403, detail="Type de compte non autorisé.")
     if user.verification_status == "rejected":
         raise HTTPException(status_code=403, detail="La vérification de ce compte a été refusée. Pour refaire une demande, choisis « Créer un compte » et utilise ton adresse e-mail et ton mot de passe précédents.")
     two_factor = db.get(TwoFactorSecret, user.id)
