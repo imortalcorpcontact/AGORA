@@ -62,7 +62,7 @@ Les tarifs, la durée, le renouvellement, les remboursements et les conditions d
 - Configuration TURN et infrastructure vocale adaptée à l'usage réel.
 - Limitation de débit, analyse antivirus, codes de secours 2FA et audit indépendant.
 - Tests réels de bout en bout, documents contractuels et politique de confidentialité adaptés au public visé.
-- Validation du modèle de paiement, de la facturation, des remboursements et de la structure habilitée à commercialiser AGORA.
+- Désignation d'un responsable adulte et validation du cadre juridique, de la confidentialité et de la modération avant toute bêta réelle.
 
 **Formulation à utiliser à l'oral :** « Nous avons développé un MVP technique avec les principales briques fonctionnelles. Nous préparons maintenant une bêta privée et les validations nécessaires avant une ouverture plus large. »
 
