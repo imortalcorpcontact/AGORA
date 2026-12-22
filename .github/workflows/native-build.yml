@@ -5,6 +5,7 @@ on:
       - feature/agora-functional-core
       - feature/agora-discord-layout
       - feature/agora-commercial-readiness
+      - feature/agora-free-donations
     paths:
       - "web/**"
       - "apps/android/**"
