@@ -4,7 +4,7 @@ import hashlib
 import hmac
 import ipaddress
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -921,7 +921,7 @@ def list_polls(classroom_id: UUID | None = None, user: User = VERIFIED, db: Sess
         options = json.loads(poll.options_json)
         ends_at = poll.ends_at
         if ends_at and ends_at.tzinfo is None:
-            ends_at = ends_at.replace(tzinfo=timezone.utc)
+            ends_at = ends_at.replace(tzinfo=UTC)
         counts = counts_by_poll[poll.id]
         result.append({
             "id": str(poll.id), "title": poll.title, "options": options, "counts": counts,
