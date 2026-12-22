@@ -28,18 +28,20 @@ Les projets Windows et Android disposent d'un workflow de compilation, mais les 
 
 ## État du projet
 
-Le dépôt contient un **MVP technique en développement**, pas encore un service public prêt à accueillir des utilisateurs réels.
+Le dépôt contient un **MVP technique en préparation de démonstration**. Il peut servir à présenter le concept et les parcours déjà développés, mais il ne doit pas encore être présenté comme un service public ouvert aux inscriptions.
 
-La branche de travail actuelle `feature/agora-discord-layout` rassemble l’interface communautaire et les fonctionnalités sociales. Les tests automatisés du backend, le lint et le build Web sont exécutés en CI. Les validations CI ne remplacent pas des tests sur appareils réels ni un audit de sécurité.
+La branche `feature/agora-free-donations` prépare une version gratuite et une page d'information sur les dons (collecte désactivée). La branche n'est pas encore déployée en production. Les validations CI ne remplacent pas des tests sur appareils réels ni une revue de sécurité.
 
-### Avant une bêta privée
+### Avant toute bêta avec de vrais utilisateurs
 
 - Déployer l'API et PostgreSQL sur une infrastructure persistante.
 - Configurer un domaine HTTPS, l'envoi d'e-mails, les clés secrètes et TURN.
 - Compiler puis tester les clients Windows et Android.
 - Vérifier les parcours complets avec plusieurs comptes de test.
-- Terminer la limitation de débit, l'analyse antivirus, les codes de secours 2FA et les règles de conservation des données.
+- Vérifier la limitation de débit, l'analyse antivirus, les codes de secours 2FA et les règles de conservation des données.
 - Réaliser une revue de sécurité, de confidentialité et de conformité adaptée à un public potentiellement mineur.
+- Définir les responsables adultes de l'exploitation, de la modération, du support et de la gestion des signalements.
+- Préparer un environnement de démonstration avec des comptes et des données fictifs.
 
 ## Architecture
 
@@ -101,6 +103,7 @@ La procédure d'initialisation des deux comptes fondateurs est décrite dans la 
 ## Documentation
 
 - [Présentation commerciale et scénario de démonstration](docs/presentation-commerciale.md)
+- [Kit de présentation publique et démonstration](docs/kit-presentation-publique.md)
 - [Plan de préparation à la commercialisation](docs/plan-commercialisation.md)
 - [Discours de 3 minutes et guide de démonstration](docs/discours-presentation-3-minutes.md)
 - [Feuille de route](docs/roadmap.md)
