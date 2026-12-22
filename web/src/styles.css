@@ -2729,3 +2729,134 @@ body{background:var(--agora-bg)!important;color:var(--agora-text);background-ima
   .shell:has(.server-workspace)>.content .server-workspace{height:100dvh!important;min-height:0!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;overflow:hidden!important}
   .shell:has(.server-workspace) .server-list{max-height:38dvh!important}
 }
+
+
+/* Restore the compact, always-visible main navigation rail on the left. */
+.shell:not(.auth-shell) {
+  display: grid !important;
+  grid-template-columns: 68px minmax(0, 1fr) !important;
+  min-height: 100dvh;
+}
+.shell:not(.auth-shell) > .rail {
+  position: sticky !important;
+  top: 0 !important;
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  width: 68px !important;
+  height: 100dvh !important;
+  min-height: 100dvh !important;
+  max-height: 100dvh !important;
+  padding: 12px 6px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 8px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  background: #171820 !important;
+  border-right: 1px solid var(--ag-line, #303039) !important;
+  border-bottom: 0 !important;
+  z-index: 20;
+}
+.shell:not(.auth-shell) > .rail .brand-mark {
+  width: 44px !important;
+  height: 44px !important;
+  flex: 0 0 44px !important;
+  margin: 0 0 8px !important;
+}
+.shell:not(.auth-shell) > .rail nav {
+  display: flex !important;
+  flex: 1 0 auto !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 7px !important;
+  width: 100% !important;
+  overflow: visible !important;
+  padding: 4px 0 !important;
+}
+.shell:not(.auth-shell) > .rail nav button {
+  position: relative;
+  display: grid !important;
+  place-items: center !important;
+  width: 46px !important;
+  min-width: 46px !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  flex: 0 0 44px !important;
+  padding: 4px !important;
+  border-radius: 12px !important;
+  text-align: center !important;
+  background: transparent;
+}
+.shell:not(.auth-shell) > .rail nav button .nav-icon {
+  display: block !important;
+  font-size: 23px !important;
+  line-height: 1 !important;
+}
+.shell:not(.auth-shell) > .rail nav button .nav-label {
+  display: none !important;
+}
+.shell:not(.auth-shell) > .rail nav button.active {
+  background: var(--agora-surface-raised, #292832) !important;
+  color: #e4e0ff !important;
+}
+.shell:not(.auth-shell) > .rail nav button.active::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--ag-accent, #958be8);
+}
+.shell:not(.auth-shell) > .rail > small {
+  display: none !important;
+}
+.shell:not(.auth-shell) > .content {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+@media (max-width: 700px) {
+  .shell:not(.auth-shell) {
+    display: grid !important;
+    grid-template-columns: 60px minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    overflow: hidden !important;
+  }
+  .shell:not(.auth-shell) > .rail {
+    position: relative !important;
+    inset: auto !important;
+    width: 60px !important;
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    max-height: 100dvh !important;
+    padding: 9px 4px !important;
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+  }
+  .shell:not(.auth-shell) > .rail nav { gap: 5px !important; }
+  .shell:not(.auth-shell) > .rail nav button {
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    flex-basis: 42px !important;
+  }
+  .shell:not(.auth-shell) > .content {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    padding: 12px !important;
+  }
+  .shell:not(.auth-shell):has(.server-workspace) > .content {
+    overflow: hidden !important;
+    padding: 0 !important;
+  }
+}
