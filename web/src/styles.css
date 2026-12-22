@@ -2949,3 +2949,25 @@ html[data-theme="light"] .shell:not(.auth-shell) .directory-search input,html[da
  .shell:not(.auth-shell) .topbar-profile>span:last-child{display:none}
 }
 @media(prefers-reduced-motion:reduce){.shell:not(.auth-shell) *{scroll-behavior:auto!important;transition:none!important}}
+
+
+/* Conversation threads */
+.thread-panel{display:grid;gap:12px;margin:12px 0;padding:14px;border:1px solid rgba(149,133,255,.28);border-radius:14px;background:linear-gradient(145deg,rgba(42,39,65,.96),rgba(25,26,42,.98));box-shadow:0 12px 30px rgba(0,0,0,.14)}
+.thread-panel>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:10px;border-bottom:1px solid var(--ag-line)}
+.thread-panel>header>div{display:grid;gap:4px;min-width:0}
+.thread-panel>header span{font-size:9px;font-weight:800;letter-spacing:.16em;color:#b5aaff}
+.thread-panel>header strong{font-size:14px;color:var(--ag-text)}
+.thread-panel>header small{font-size:11px;color:var(--ag-muted);overflow-wrap:anywhere}
+.thread-panel>header button{width:30px;height:30px;flex:0 0 30px;border:1px solid var(--ag-line);border-radius:9px;background:rgba(255,255,255,.04);color:var(--ag-text);font-size:19px;cursor:pointer}
+.thread-replies{display:grid;gap:9px;max-height:230px;overflow:auto}
+.thread-replies article{padding:10px 12px;border:1px solid var(--ag-line);border-radius:10px;background:rgba(255,255,255,.025)}
+.thread-replies article strong{font-size:11px;color:var(--ag-text)}
+.thread-replies article small{margin-left:9px;color:var(--ag-muted);font-size:10px}
+.thread-replies article p{margin:6px 0 0;color:var(--ag-text);font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+.thread-empty{margin:0;padding:14px;color:var(--ag-muted);font-size:12px;text-align:center}
+.thread-reply-button{justify-self:start;padding:8px 11px;border:1px solid rgba(149,133,255,.3);border-radius:9px;background:rgba(149,133,255,.13);color:#e5dfff;font-size:11px;font-weight:650;cursor:pointer}
+.message-hover-actions button[title="Ouvrir le fil"]{min-width:36px}
+html[data-theme="light"] .thread-panel{background:linear-gradient(145deg,#fff,#f6f4ff)}
+html[data-theme="light"] .thread-panel>header strong,html[data-theme="light"] .thread-replies article strong,html[data-theme="light"] .thread-replies article p{color:#29263f}
+html[data-theme="light"] .thread-replies article{background:#faf9ff}
+@media(max-width:700px){.thread-panel{padding:11px;margin:8px 0}.thread-replies{max-height:180px}}
