@@ -110,6 +110,8 @@ La procédure d'initialisation des deux comptes fondateurs est décrite dans la 
 - [Architecture](docs/architecture.md)
 - [Fonctionnalités sociales et sécurité](docs/fonctionnalites-social-securite.md)
 - [Vérification des cartes scolaires et confidentialité](docs/verification-cartes-scolaires.md)
+- [Charte de modération et protection des mineurs](docs/charte-moderation-protection-mineurs.md)
+- [Responsabilités adultes et protection des mineurs](docs/responsabilites-adultes-protection-mineurs.md)
 - [Hébergement Raspberry Pi](docs/hebergement-raspberry-pi.md)
 
 ## Licence
