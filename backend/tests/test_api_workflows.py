@@ -775,8 +775,11 @@ def test_legacy_non_student_account_cannot_use_existing_session_or_login(test_cl
 def test_class_enrollment_and_admin_appointed_delegate(test_client) -> None:
     client, factory = test_client
     admin_token = create_account(client, factory, "classadmin@example.test", "class_admin")
-    student_token = create_account(client, factory, "delegate@example.test", "delegate_student")
+    student_token = create_account(client, factory, "delegate@example.test", "delegate_student", verified=False)
     with factory() as db:
+        student_user = db.scalar(select(User).where(User.email == "delegate@example.test"))
+        assert student_user is not None
+        student_user.verification_status = "verified"
         admin_user = db.scalar(select(User).where(User.email == "classadmin@example.test"))
         assert admin_user is not None
         db.add(PlatformRole(user_id=admin_user.id, role="admin"))
