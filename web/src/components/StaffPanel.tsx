@@ -5,7 +5,7 @@ import { SupportInbox } from "./SupportInbox";
 
 const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 type StaffUser = { id:string; email:string; username:string; handle:string; verification_status:string; created_at:string; roles:string[] };
-type EntitlementUser = {id:string;username:string;handle:string;email:string;premium:boolean};
+type EntitlementUser = {id:string;username:string;handle:string;email:string};
 type ManagedAccount = {id:string;username:string;handle:string;email:string;verification_status:string;roles:string[];suspended:boolean};
 type ManagedServer = {id:string;name:string;description:string;visibility:string;category:string;owner:string;owner_handle:string};
 type ManagedSuggestion = {id:string;title:string;category:string;description:string;status:string;staff_response:string;votes:number};
@@ -98,12 +98,6 @@ export function StaffPanel({token,roles,username}:Props) {
       const r=await fetch(`${API}/api/v1/admin/entitlements/users?${params}`,{headers:{Authorization:`Bearer ${token}`}});
       const data=await r.json();if(!r.ok)throw new Error(readableApiError(data.detail,"Chargement des membres impossible."));setEntitlementUsers(data);
     }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setLoading(false);}
-  }
-  async function setPremium(member:EntitlementUser,active:boolean){
-    setBusy(member.id+"premium");setError("");
-    try{const r=await fetch(`${API}/api/v1/admin/entitlements/premium`,{method:"PUT",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({user_id:member.id,active})});
-      const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(readableApiError(data.detail,"Action refusée."));await loadEntitlementUsers();
-    }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
   }
   async function setBoost(member:EntitlementUser){
     setBusy(member.id+"boost");setError("");
@@ -308,11 +302,11 @@ export function StaffPanel({token,roles,username}:Props) {
       {!loading&&filtered.length===0&&<p>Aucun compte correspondant.</p>}
     </div>}
     {tab==="entitlements"&&(admin||founder)&&<div className="staff-card entitlement-admin">
-      <div className="staff-card-head"><div><h2>Avantages des membres</h2><p>Attribue AGORA Plus sans paiement ou définis le nombre de boosts d'un membre sur un serveur. Ces actions sont réservées aux administrateurs et fondateurs.</p></div><button onClick={()=>void loadEntitlementUsers()}>Actualiser</button></div>
+      <div className="staff-card-head"><div><h2>Gestion des boosts</h2><p>Les administrateurs et fondateurs peuvent attribuer des boosts communautaires aux membres.</p></div><button onClick={()=>void loadEntitlementUsers()}>Actualiser</button></div>
       <input className="staff-search" value={entitlementQuery} onChange={e=>setEntitlementQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void loadEntitlementUsers();}} placeholder="Rechercher par nom, @identifiant ou e-mail…"/>
       <div className="entitlement-boost-config"><label>Identifiant du serveur pour les boosts</label><input value={serverId} onChange={e=>setServerId(e.target.value)} placeholder="UUID du serveur"/><label>Nombre de boosts à attribuer</label><input type="number" min="1" max="1000000" value={boostQuantity} onChange={e=>setBoostQuantity(e.target.value)}/></div>
       {loading?<p>Chargement…</p>:entitlementUsers.map(member=><article className="staff-user" key={member.id}>
-        <div><strong>{member.username} <small>@{member.handle}</small></strong><p>{member.email}</p><span>{member.premium?"AGORA Plus actif":"Sans AGORA Plus"}</span></div>
+        <div><strong>{member.username} <small>@{member.handle}</small></strong><p>{member.email}</p><span>Membre AGORA</span></div>
         <div className="staff-user-actions"><button disabled={!!busy} onClick={()=>void setPremium(member,!member.premium)}>{busy===member.id+"premium"?"…":member.premium?"Retirer Plus":"Offrir Plus"}</button><button disabled={!!busy||!serverId.trim()||!/^\d+$/.test(boostQuantity)||Number(boostQuantity)<1||Number(boostQuantity)>1000000} onClick={()=>void setBoost(member)}>{busy===member.id+"boost"?"…":"Attribuer les boosts"}</button></div>
       </article>)}
       {!loading&&entitlementUsers.length===0&&<p>Aucun membre trouvé.</p>}
