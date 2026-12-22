@@ -296,7 +296,8 @@ def ensure_class_server(classroom: Classroom, owner: User, db: Session) -> Serve
             id=uuid4(), owner_user_id=server_owner.id,
             name=f"{classroom.grade} {classroom.section} · {classroom.school_year}",
             description=f"Serveur privé de la classe {classroom.grade} {classroom.section}.",
-            visibility="private", category="Classes", subcategory=classroom.grade, tags=marker,
+            visibility="private", school_establishment=classroom.establishment,
+            category="Classes", subcategory=classroom.grade, tags=marker,
         )
         db.add(server)
         db.flush()
