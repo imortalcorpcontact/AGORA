@@ -14,11 +14,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
-    and_,
     ForeignKey,
     Integer,
     String,
     UniqueConstraint,
+    and_,
     func,
     or_,
     select,
