@@ -942,7 +942,7 @@ def create_poll(payload: PollInput, user: User = VERIFIED, db: Session = DB):
         raise HTTPException(status_code=422, detail="Les choix doivent être distincts et contenir entre 1 et 80 caractères.")
     ends_at = payload.ends_at
     if ends_at and ends_at.tzinfo is None:
-        ends_at = ends_at.replace(tzinfo=timezone.utc)
+        ends_at = ends_at.replace(tzinfo=UTC)
     if ends_at and ends_at <= utc_now():
         raise HTTPException(status_code=422, detail="La date de fin doit être dans le futur.")
     row = WorkspacePoll(creator_id=user.id, classroom_id=payload.classroom_id, title=payload.title,
@@ -959,7 +959,7 @@ def vote_poll(poll_id: UUID, payload: PollVoteInput, user: User = VERIFIED, db: 
     options = json.loads(poll.options_json)
     if payload.option_index >= len(options):
         raise HTTPException(status_code=422, detail="Ce choix n'existe pas.")
-    ends_at = poll.ends_at.replace(tzinfo=timezone.utc) if poll.ends_at and poll.ends_at.tzinfo is None else poll.ends_at
+    ends_at = poll.ends_at.replace(tzinfo=UTC) if poll.ends_at and poll.ends_at.tzinfo is None else poll.ends_at
     if ends_at and ends_at <= utc_now():
         raise HTTPException(status_code=409, detail="Ce sondage est terminé.")
     vote = db.scalar(select(WorkspacePollVote).where(
