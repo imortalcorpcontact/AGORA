@@ -4,6 +4,7 @@ on:
     branches:
       - feature/agora-functional-core
       - feature/agora-discord-layout
+      - feature/agora-commercial-readiness
     paths:
       - "web/**"
       - "apps/android/**"
