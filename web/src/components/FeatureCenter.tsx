@@ -20,7 +20,7 @@ export function FeatureCenter({token,roles}:{token:string;roles:string[]}){
   const [selected,setSelected]=useState("");const [members,setMembers]=useState<{id:string;username:string;handle:string;delegate:boolean}[]>([]);
   const [resources,setResources]=useState<Resource[]>([]);
   const [grade,setGrade]=useState("3e");const [section,setSection]=useState("1");const [year,setYear]=useState("2026-2027");
-  const [preferredAt,setPreferredAt]=useState("");const [title,setTitle]=useState("");const [subject,setSubject]=useState("Mathématiques");const [resourceGrade,setResourceGrade]=useState("3e");const [description,setDescription]=useState("");const [url,setUrl]=useState("");
+  const [title,setTitle]=useState("");const [subject,setSubject]=useState("Mathématiques");const [resourceGrade,setResourceGrade]=useState("3e");const [description,setDescription]=useState("");const [url,setUrl]=useState("");
   const [colors,setColors]=useState({accent_color:"#8275d8",background_color:"#17171c",text_color:"#ececf0"});
   const [notice,setNotice]=useState("");const [error,setError]=useState("");
   async function load(){
