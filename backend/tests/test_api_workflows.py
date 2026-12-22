@@ -902,6 +902,8 @@ def test_cash_appointment_only_activates_premium_after_staff_confirms_payment(te
     assert premium_status["subscription"]["expires_at"] is not None
     from datetime import UTC, datetime
     expires_at = datetime.fromisoformat(premium_status["subscription"]["expires_at"])
+    if expires_at.tzinfo is None:  # SQLite test databases may return naive datetimes.
+        expires_at = expires_at.replace(tzinfo=UTC)
     assert 29 <= (expires_at - datetime.now(UTC)).days <= 30
 
     duplicate = client.patch(f"/api/v1/features/admin/premium/appointments/{appointment_id}", headers=admin_headers,
