@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -641,6 +642,29 @@ class StudyTaskCompletion(Base):
     task_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("study_tasks.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class ForumTopic(Base):
+    __tablename__ = "forum_topics"
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    author_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    classroom_id: Mapped[UUID | None] = mapped_column(UUIDType(), ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    content: Mapped[str] = mapped_column(String(12000), nullable=False)
+    category: Mapped[str] = mapped_column(String(40), default="Général", nullable=False)
+    tags_json: Mapped[str] = mapped_column(String(1200), default="[]", nullable=False)
+    is_pinned: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+
+class ForumReply(Base):
+    __tablename__ = "forum_replies"
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    topic_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("forum_topics.id", ondelete="CASCADE"), nullable=False, index=True)
+    author_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    content: Mapped[str] = mapped_column(String(8000), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
 class StudyGroup(Base):
