@@ -4,6 +4,7 @@ const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 type PublicProfileData = {
   id:string; username:string; handle:string; account_type:string; bio:string; pronouns:string;
   avatar_url:string|null; banner_url:string|null; created_at:string|null; is_self:boolean;
+  role_badges:{key:string;label:string;reason:string;awarded_at:string|null;kind:"platform"|"account"}[];
   badges:{key:string;reason:string;awarded_at:string}[];
   stats:{messages:number;forum_topics:number;forum_replies:number;servers:number};
 };
@@ -23,7 +24,8 @@ export function PublicProfile({token,handle,onBack}:{token:string;handle:string;
   },[handle,token]);
   if(error)return <main className="public-profile-page"><button className="page-back" onClick={onBack}>← Retour</button><section className="feature-panel"><h1>Profil indisponible</h1><p>{error}</p></section></main>;
   if(!profile)return <main className="public-profile-page"><button className="page-back" onClick={onBack}>← Retour</button><section className="feature-panel"><p>Chargement du profil…</p></section></main>;
-  const accountLabel=profile.account_type==="teacher"?"Personnel éducatif":profile.account_type==="admin"?"Administration":"Élève";
+  const accountLabel=profile.account_type==="teacher"?"Professeur":profile.account_type==="admin"?"Personnel administratif":"Élève";
+  const roleIcons:Record<string,string>={founder:"♛",admin:"⚙",moderator:"⚑",teacher:"✎",student:"✦",school_admin:"▣"};
   return <main className="public-profile-page">
     <button className="page-back" onClick={onBack}>← Retour à AGORA</button>
     <section className="public-profile-card">
@@ -40,7 +42,8 @@ export function PublicProfile({token,handle,onBack}:{token:string;handle:string;
         <div><strong>{profile.stats.forum_replies}</strong><span>Réponses</span></div>
         <div><strong>{profile.stats.servers}</strong><span>Serveurs</span></div>
       </div>
-      <section className="public-profile-badges"><h2>Badges</h2>{profile.badges.length?<div className="public-profile-badge-list">{profile.badges.map((badge,index)=><article className="public-profile-badge" key={badge.key+index}><span>✦</span><div><strong>{BADGE_LABELS[badge.key]??badge.key.replaceAll("_"," ")}</strong>{badge.reason&&<small>{badge.reason}</small>}<small>Obtenu le {new Date(badge.awarded_at).toLocaleDateString("fr-FR")}</small></div></article>)}</div>:<p className="public-profile-empty">Aucun badge pour le moment.</p>}</section>
+      <section className="public-profile-badges"><h2>Badges de rôle</h2>{profile.role_badges?.length?<div className="public-profile-badge-list">{profile.role_badges.map((badge,index)=><article className={"public-profile-badge public-profile-role-badge role-"+badge.key} key={badge.key+index}><span>{roleIcons[badge.key]??"✦"}</span><div><strong>{badge.label}</strong><small>{badge.reason}</small>{badge.awarded_at&&<small>Depuis le {new Date(badge.awarded_at).toLocaleDateString("fr-FR")}</small>}</div></article>)}</div>:<p className="public-profile-empty">Aucun rôle public.</p>}</section>
+      <section className="public-profile-badges"><h2>Distinctions</h2>{profile.badges.length?<div className="public-profile-badge-list">{profile.badges.map((badge,index)=><article className="public-profile-badge" key={badge.key+index}><span>✦</span><div><strong>{BADGE_LABELS[badge.key]??badge.key.replaceAll("_"," ")}</strong>{badge.reason&&<small>{badge.reason}</small>}<small>Obtenu le {new Date(badge.awarded_at).toLocaleDateString("fr-FR")}</small></div></article>)}</div>:<p className="public-profile-empty">Aucune distinction pour le moment.</p>}</section>
       {profile.created_at&&<p className="public-profile-joined">Membre depuis le {new Date(profile.created_at).toLocaleDateString("fr-FR",{month:"long",year:"numeric"})}</p>}
     </section>
   </main>;
