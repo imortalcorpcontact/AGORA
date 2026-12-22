@@ -30,6 +30,13 @@ from agora_api.settings import settings
 router = APIRouter(tags=["social", "messaging", "files", "server-permissions"])
 DB = Depends(get_db)
 VERIFIED = Depends(require_verified)
+ROLE_BADGE_PRIORITY = {
+    "founder": 0, "admin": 10, "moderator": 20, "cpe": 30,
+    "teacher": 40, "school_admin": 50, "school_staff": 60,
+    "parent": 70, "student": 100,
+}
+
+
 MAX_UPLOAD = 25 * 1024 * 1024
 PREMIUM_MAX_UPLOAD = 100 * 1024 * 1024
 ALLOWED_MIME = {"image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf", "text/plain",
@@ -244,6 +251,7 @@ def get_public_profile(handle: str, user: User = VERIFIED, db: Session = DB):
             "awarded_at": target.created_at.isoformat() if target.created_at else None,
             "kind": "account",
         })
+    role_badges.sort(key=lambda badge: ROLE_BADGE_PRIORITY.get(badge["key"], 90))
     message_count = db.scalar(select(func.count()).select_from(Message).where(Message.author_user_id == target.id)) or 0
     topic_count = db.scalar(select(func.count()).select_from(ForumTopic).where(ForumTopic.author_id == target.id)) or 0
     reply_count = db.scalar(select(func.count()).select_from(ForumReply).where(ForumReply.author_id == target.id)) or 0
@@ -531,7 +539,10 @@ def list_server_members(server_id: UUID, user: User = VERIFIED, db: Session = DB
             result.append({"id": str(person.id), "username": person.username, "handle": person.handle,
                            "role": row.role, "role_ids": [str(role_id) for role_id in custom_role_ids],
                            "account_type": person.account_type,
-                           "role_badges": sorted(roles_by_user.get(person.id, [])) + [person.account_type]})
+                           "role_badges": sorted(
+                               roles_by_user.get(person.id, []) + [person.account_type],
+                               key=lambda role: ROLE_BADGE_PRIORITY.get(role, 90),
+                           )})
     can_manage_roles = member_role(server_id, user.id, db) == "owner"
     return [{**item, "can_manage_roles": can_manage_roles} for item in result]
 
