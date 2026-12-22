@@ -38,7 +38,7 @@ AGORA ne cherche pas à remplacer tous les outils scolaires officiels : elle vis
 
 ## 6. Modèle économique envisagé
 
-Le dépôt contient déjà une formule individuelle AGORA Plus, avec personnalisation avancée, et un parcours de demande de rendez-vous pour paiement en espèces. Le paiement n'active pas automatiquement l'abonnement : un responsable doit confirmer le rendez-vous, vérifier le paiement et clôturer la demande.
+AGORA adopte un modèle entièrement gratuit. Les dons facultatifs sont envisagés pour contribuer aux frais de fonctionnement, sans avantage ni fonctionnalité réservée aux donateurs. La collecte n'est pas encore ouverte.
 
 Les tarifs, la durée, le renouvellement, les remboursements et les conditions de résiliation ne sont pas encore validés. Une offre sous licence pour les établissements reste à concevoir. Aucune vente ne doit commencer avant la validation du cadre contractuel, de facturation et de protection des données.
 
@@ -90,7 +90,7 @@ Non. Le MVP technique est développé, mais AGORA n'est pas encore ouverte au pu
 Certains rôles de personnel existent dans le produit. Leur activation doit être limitée, vérifiée et définie par les règles de chaque établissement ; ils ne doivent pas disposer d'un accès général aux messages privés des élèves.
 
 **Comment AGORA gagnera-t-elle de l'argent ?**  
-Une formule individuelle AGORA Plus et un parcours de paiement en espèces sur rendez-vous existent techniquement. Les tarifs et conditions ne sont pas encore publiés. Une offre établissement reste à concevoir.
+AGORA est gratuit. Les dons ne sont pas encore ouverts et aucun paiement n'est accepté depuis l'application.
 
 **Comment les utilisateurs seront-ils protégés ?**  
 Le produit prévoit la vérification des comptes, des rôles et permissions, le signalement et des outils de modération. Avant l'ouverture, il reste à compléter les protections techniques, les règles de conservation et la conformité liée aux mineurs.
