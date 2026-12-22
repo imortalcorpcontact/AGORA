@@ -2714,3 +2714,18 @@ body{background:var(--agora-bg)!important;color:var(--agora-text);background-ima
 .shell:has(.server-workspace) .guild-user-settings,.shell:has(.server-workspace) .guild-user-logout{width:30px;height:30px;flex:0 0 30px;border:0;border-radius:8px;background:transparent;color:#aeb3c5;cursor:pointer}
 .shell:has(.server-workspace) .guild-user-settings:hover,.shell:has(.server-workspace) .guild-user-logout:hover{background:rgba(255,255,255,.08);color:#fff}
 @media(max-width:700px){.channel-sidebar-empty{padding:18px 12px 24px}.shell:has(.server-workspace) .guild-user-panel{min-height:58px}}
+
+
+/* Navigation principale : conserver la barre verticale sur le côté, même sur mobile */
+@media(max-width:680px){
+  .shell:has(.server-workspace){display:grid!important;grid-template-columns:68px minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;flex-direction:initial!important;min-height:100dvh!important;height:100dvh!important;overflow:hidden!important}
+  .shell:has(.server-workspace)>.rail{position:relative!important;inset:auto!important;grid-column:1!important;grid-row:1!important;width:68px!important;height:100dvh!important;min-height:0!important;max-height:100dvh!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:8px!important;padding:10px 5px!important;overflow-y:auto!important;overflow-x:hidden!important;border-right:1px solid var(--ag-line)!important;border-bottom:0!important;background:#171820!important;z-index:10!important}
+  .shell:has(.server-workspace)>.rail .brand-mark{width:44px!important;height:44px!important;flex:0 0 44px!important;margin:0 0 8px!important}
+  .shell:has(.server-workspace)>.rail nav{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;align-items:center!important;gap:7px!important;width:100%!important;overflow:visible!important;padding:4px 0!important}
+  .shell:has(.server-workspace)>.rail nav button,.shell:has(.server-workspace)>.rail nav a{display:grid!important;place-items:center!important;width:46px!important;min-width:46px!important;height:44px!important;min-height:44px!important;flex:0 0 44px!important;padding:4px!important;border-radius:12px!important;white-space:normal!important;text-align:center!important;font-size:10px!important}
+  .shell:has(.server-workspace)>.rail nav button span,.shell:has(.server-workspace)>.rail nav a span{display:none!important}
+  .shell:has(.server-workspace)>.rail>small{display:block!important;writing-mode:vertical-rl!important;font-size:9px!important;opacity:.65!important;margin:8px 0!important}
+  .shell:has(.server-workspace)>.content{grid-column:2!important;grid-row:1!important;width:100%!important;min-width:0!important;height:100dvh!important;max-height:100dvh!important;padding:0!important;overflow:hidden!important}
+  .shell:has(.server-workspace)>.content .server-workspace{height:100dvh!important;min-height:0!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;overflow:hidden!important}
+  .shell:has(.server-workspace) .server-list{max-height:38dvh!important}
+}
