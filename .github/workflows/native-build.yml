@@ -143,10 +143,12 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           AGORA_KEYSTORE_PATH: ${{ runner.temp }}/agora-release.jks
-        run: ./gradlew assembleRelease
+        run: ./gradlew assembleRelease bundleRelease
       - uses: actions/upload-artifact@v4
         with:
-          name: AGORA-Android-Signed-Release-APK
-          path: apps/android/android/app/build/outputs/apk/release/*.apk
+          name: AGORA-Android-Signed-Release
+          path: |
+            apps/android/android/app/build/outputs/apk/release/*.apk
+            apps/android/android/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
           retention-days: 30
