@@ -25,7 +25,7 @@ export function PublicProfile({token,handle,onBack}:{token:string;handle:string;
   if(error)return <main className="public-profile-page"><button className="page-back" onClick={onBack}>← Retour</button><section className="feature-panel"><h1>Profil indisponible</h1><p>{error}</p></section></main>;
   if(!profile)return <main className="public-profile-page"><button className="page-back" onClick={onBack}>← Retour</button><section className="feature-panel"><p>Chargement du profil…</p></section></main>;
   const accountLabel=profile.account_type==="teacher"?"Professeur":profile.account_type==="admin"?"Personnel administratif":"Élève";
-  const roleIcons:Record<string,string>={founder:"♛",admin:"⚙",moderator:"⚑",teacher:"✎",student:"✦",school_admin:"▣"};
+  const roleIcons:Record<string,string>={founder:"♛",admin:"⚙",moderator:"⚑",teacher:"✎",cpe:"♧",school_admin:"▣",school_staff:"▤",parent:"⌂",student:"✦"};
   return <main className="public-profile-page">
     <button className="page-back" onClick={onBack}>← Retour à AGORA</button>
     <section className="public-profile-card">
