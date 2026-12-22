@@ -202,6 +202,18 @@ def test_pending_user_can_only_use_support(test_client) -> None:
         pending_user = db.scalar(select(User).where(User.email == "pending@example.test"))
         assert admin is not None and pending_user is not None
         db.add(PlatformRole(user_id=admin.id, role="admin"))
+        classroom = db.scalar(select(Classroom).where(
+            Classroom.establishment == "Établissement de test",
+            Classroom.school_year == "2026-2027",
+            Classroom.grade == "Terminale",
+            Classroom.section == 1,
+        ))
+        assert classroom is not None
+        db.add(ClassEnrollment(
+            classroom_id=classroom.id,
+            user_id=pending_user.id,
+            school_year=classroom.school_year,
+        ))
         pending_id = str(pending_user.id)
         db.commit()
     admin_headers = {"Authorization": f"Bearer {admin_token}"}
@@ -730,6 +742,18 @@ def test_email_verification_and_password_recovery(test_client, monkeypatch) -> N
         target = db.scalar(select(User).where(User.email == "emailflow@example.test"))
         assert admin is not None and target is not None
         db.add(PlatformRole(user_id=admin.id, role="admin"))
+        classroom = db.scalar(select(Classroom).where(
+            Classroom.establishment == "Établissement de test",
+            Classroom.school_year == "2026-2027",
+            Classroom.grade == "Terminale",
+            Classroom.section == 1,
+        ))
+        assert classroom is not None
+        db.add(ClassEnrollment(
+            classroom_id=classroom.id,
+            user_id=target.id,
+            school_year=classroom.school_year,
+        ))
         target_id = str(target.id)
         db.commit()
     approved = client.post(f"/api/v1/auth/verification/{target_id}?status=verified",
