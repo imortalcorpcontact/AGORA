@@ -39,6 +39,12 @@ export function WorkspaceHub({ token }: Props) {
   const [quizJson,setQuizJson]=useState('[{"question":"Quelle est la capitale de la France ?","options":["Paris","Lyon","Marseille"],"answer":"Paris"}]');
   const [pollOptionsText,setPollOptionsText]=useState("Oui\nNon");
   const [pollBusy,setPollBusy]=useState("");
+  const [selectedTopicId,setSelectedTopicId]=useState("");
+  const [forumReplies,setForumReplies]=useState<Row[]>([]);
+  const [forumReplyText,setForumReplyText]=useState("");
+  const [forumBusy,setForumBusy]=useState(false);
+  const [forumCategory,setForumCategory]=useState("Général");
+  const [forumTagsText,setForumTagsText]=useState("");
   const headers = { Authorization: "Bearer " + token, "Content-Type":"application/json" };
 
   useEffect(()=>{
@@ -50,8 +56,8 @@ export function WorkspaceHub({ token }: Props) {
   async function load(next=tab) {
     setError("");
     try {
-      const paths:Record<string,string>={calendar:"calendar",timetable:"timetable",resources:"resources",quizzes:"quizzes",groups:"groups",events:"events",polls:"polls",tasks:"tasks",badges:"badges/me"};
-      const scoped=["calendar","resources","quizzes","polls","tasks"].includes(next)&&classroomId?"?classroom_id="+classroomId:"";
+      const paths:Record<string,string>={calendar:"calendar",timetable:"timetable",resources:"resources",quizzes:"quizzes",groups:"groups",events:"events",polls:"polls",tasks:"tasks",forum:"forum",badges:"badges/me"};
+      const scoped=["calendar","resources","quizzes","polls","tasks","forum"].includes(next)&&classroomId?"?classroom_id="+classroomId:"";
       const response=await fetch(API + "/api/v1/workspace/" + paths[next]+scoped,{headers});
       const data=await response.json();
       if(!response.ok) throw new Error(typeof data.detail==="string"?data.detail:"Chargement impossible.");
@@ -92,7 +98,7 @@ export function WorkspaceHub({ token }: Props) {
     try{const r=await fetch(API+"/api/v1/workspace/tasks/"+id+"/complete",{method:completed?"DELETE":"POST",headers});const d=await r.json();if(!r.ok)throw new Error(d.detail??"Mise à jour impossible.");setNotice(completed?"Tâche rouverte.":"Tâche terminée.");await load("tasks");}
     catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}
   }
-  const tabs=[["calendar","Calendrier"],["timetable","Emploi du temps"],["resources","Bibliothèque"],["quizzes","Quiz"],["polls","Sondages"],["tasks","Tâches"],["groups","Groupes de travail"],["events","Événements"],["badges","Badges"]];
+  const tabs=[["calendar","Calendrier"],["timetable","Emploi du temps"],["resources","Bibliothèque"],["quizzes","Quiz"],["polls","Sondages"],["tasks","Tâches"],["forum","Forum"],["groups","Groupes de travail"],["events","Événements"],["badges","Badges"]];
   const [query,setQuery]=useState("");
   const visibleRows=rows.filter(row=>[row.title,row.name,row.subject,row.description,row.location,row.badge_key].some(value=>String(value??"").toLocaleLowerCase("fr").includes(query.trim().toLocaleLowerCase("fr"))));
   return <section className="workspace-hub">
@@ -103,7 +109,8 @@ export function WorkspaceHub({ token }: Props) {
       <div className="workspace-list">
         {visibleRows.length===0?<div className="workspace-empty"><span className="workspace-empty-icon">⌕</span><strong>{query?"Aucun résultat":"Rien pour le moment"}</strong><p>{query?"Essaie un autre mot-clé.":"Les nouveaux éléments apparaîtront ici dès leur création."}</p></div>:visibleRows.map((row)=><article className="workspace-item" key={row.id}>
           <strong>{String(row.title??row.name??row.subject??row.badge_key??"Élément")}</strong>
-          {typeof row.description === "string" && row.description &&<p>{String(row.description)}</p>}
+          {tab==="forum"&&<div className="workspace-forum-meta"><span>{String(row.category??"Général")}</span><small>Par {String(row.author_name??"Membre")} · {Number(row.reply_count??0)} réponse(s)</small>{Array.isArray(row.tags)&&row.tags.map(tag=><em key={String(tag)}>#{String(tag)}</em>)}</div>}{typeof row.description === "string" && row.description &&<p>{String(row.description)}</p>}
+          {tab==="forum"&&<><button type="button" className="forum-open-button" onClick={async()=>{if(selectedTopicId===row.id){setSelectedTopicId("");setForumReplies([]);return;}setSelectedTopicId(row.id);setForumReplies([]);try{const response=await fetch(API+"/api/v1/workspace/forum/"+row.id+"/replies",{headers});const data=await response.json();if(!response.ok)throw new Error(data.detail??"Chargement des réponses impossible.");setForumReplies(Array.isArray(data)?data:[]);}catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}}}>{selectedTopicId===row.id?"Fermer la discussion":"Lire la discussion"} ↗</button>{selectedTopicId===row.id&&<div className="workspace-forum-thread">{forumReplies.length===0?<p className="workspace-hint">Aucune réponse pour le moment. Sois le premier à répondre.</p>:forumReplies.map(reply=><div className="workspace-forum-reply" key={reply.id}><strong>{String(reply.author_name??"Membre")}</strong><p>{String(reply.content??"")}</p><small>{typeof reply.created_at==="string"?new Date(reply.created_at).toLocaleString("fr-FR"):""}</small></div>)}<form onSubmit={async event=>{event.preventDefault();if(!forumReplyText.trim())return;setForumBusy(true);setError("");try{const response=await fetch(API+"/api/v1/workspace/forum/"+row.id+"/replies",{method:"POST",headers,body:JSON.stringify({content:forumReplyText})});const data=await response.json();if(!response.ok)throw new Error(data.detail??"Réponse impossible.");setForumReplyText("");const refreshed=await fetch(API+"/api/v1/workspace/forum/"+row.id+"/replies",{headers});const replies=await refreshed.json();setForumReplies(Array.isArray(replies)?replies:[]);await load("forum");}catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setForumBusy(false);}}}><textarea value={forumReplyText} onChange={event=>setForumReplyText(event.target.value)} placeholder="Écris une réponse constructive…" maxLength={8000}/><button type="submit" disabled={forumBusy||forumReplyText.trim().length<2}>{forumBusy?"Envoi…":"Répondre"}</button></form></div>}</>}
           {typeof row.starts_at === "string" && row.starts_at &&<p>{new Date(String(row.starts_at)).toLocaleString("fr-FR")}</p>}
           {typeof row.due_at === "string" && row.due_at &&<p>Échéance : {new Date(String(row.due_at)).toLocaleString("fr-FR")}</p>}
           {tab==="polls"&&Array.isArray(row.options)&&<div className="workspace-poll"><small>{Number(row.total_votes??0)} vote(s) {row.closed?"· Sondage terminé":"· Choisis une réponse"}</small>{(row.options as string[]).map((option,index)=>{const counts=Array.isArray(row.counts)?row.counts as number[]:[];const count=Number(counts[index]??0);const total=Number(row.total_votes??0);return <button type="button" key={option} disabled={Boolean(row.closed)||pollBusy===row.id} className={row.my_vote===index?"selected":""} onClick={()=>void votePoll(row.id,index)}><span>{option}</span><b>{count}</b><i style={{width:(total?count/total*100:0)+"%"}}/></button>;})}</div>}
@@ -118,7 +125,7 @@ export function WorkspaceHub({ token }: Props) {
         </article>)}
       </div>
       <aside className="workspace-form">
-        <h2>{tab==="calendar"?"Ajouter au calendrier":tab==="timetable"?"Ajouter un cours":tab==="resources"?"Partager une ressource":tab==="quizzes"?"Créer un quiz":tab==="groups"?"Créer un groupe":tab==="events"?"Créer un événement":tab==="polls"?"Créer un sondage":tab==="tasks"?"Ajouter une tâche":"Mes badges"}</h2>
+        <h2>{tab==="calendar"?"Ajouter au calendrier":tab==="timetable"?"Ajouter un cours":tab==="resources"?"Partager une ressource":tab==="quizzes"?"Créer un quiz":tab==="groups"?"Créer un groupe":tab==="events"?"Créer un événement":tab==="polls"?"Créer un sondage":tab==="tasks"?"Ajouter une tâche":tab==="forum"?"Nouvelle discussion":"Mes badges"}</h2>
         {tab==="calendar"&&<>
           <label>Titre<input value={title} onChange={e=>setTitle(e.target.value)} placeholder="Contrôle de maths"/></label>
           <label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)}/></label>
@@ -161,6 +168,7 @@ export function WorkspaceHub({ token }: Props) {
           <label>Places<input type="number" min="1" value={capacity} onChange={e=>setCapacity(e.target.value)}/></label>
           <button disabled={busy||!title.trim()||!date} onClick={()=>void create("events",{title,description,starts_at:new Date(date).toISOString(),location,capacity:Number(capacity)||null})}>Créer l'événement</button>
         </>}
+        {tab==="forum"&&<><label>Titre de la discussion<input value={title} onChange={e=>setTitle(e.target.value)} placeholder="Une question sur le chapitre…"/></label><label>Catégorie<select value={forumCategory} onChange={e=>setForumCategory(e.target.value)}>{["Général","Questions","Entraide","Révisions","Orientation","Projets"].map(value=><option key={value}>{value}</option>)}</select></label><label>Message<textarea rows={7} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Présente ton sujet, ta question ou ton idée…"/></label><label>Tags (séparés par des virgules)<input value={forumTagsText} onChange={e=>setForumTagsText(e.target.value)} placeholder="maths, brevet, entraide"/></label><button disabled={busy||title.trim().length<4||description.trim().length<10} onClick={()=>void create("forum",{title,content:description,category:forumCategory,tags:forumTagsText.split(",").map(tag=>tag.trim()).filter(Boolean),classroom_id:classroomId||null})}>Publier la discussion</button></>}
         {tab==="polls"&&<>
           <label>Question<input value={title} onChange={e=>setTitle(e.target.value)} placeholder="Quelle date pour la prochaine révision ?"/></label>
           <label>Choix (un par ligne)<textarea rows={5} value={pollOptionsText} onChange={e=>setPollOptionsText(e.target.value)}/></label>
