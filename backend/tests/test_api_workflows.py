@@ -85,16 +85,41 @@ def create_account(client: TestClient, factory: sessionmaker[Session], email: st
     return login.json()["access_token"]
 
 
-def test_registration_rejects_teacher_accounts_and_school_card_rejects_non_images(test_client) -> None:
+def test_teacher_registration_is_pending_and_school_card_rejects_non_images(test_client) -> None:
     client, factory = test_client
     teacher = client.post("/api/v1/auth/register", json={
         "email": "teacher@example.test",
         "username": "teacher_user",
         "handle": "teacher_user",
         "account_type": "teacher",
+        "requested_role": "teacher",
         "password": "Strong-Test-Password-123",
     })
-    assert teacher.status_code == 422
+    assert teacher.status_code == 201
+    assert teacher.json()["verification_status"] == "pending"
+    login = client.post("/api/v1/auth/login", json={
+        "email": "teacher@example.test", "password": "Strong-Test-Password-123",
+    })
+    assert login.status_code == 200
+    with factory() as db:
+        user = db.scalar(select(User).where(User.email == "teacher@example.test"))
+        assert user is not None
+        user.email_verified_at = datetime.now(UTC)
+        db.commit()
+    admin_token = create_account(client, factory, "staffverifyadmin@example.test", "staff_verify_admin")
+    with factory() as db:
+        admin = db.scalar(select(User).where(User.email == "staffverifyadmin@example.test"))
+        assert admin is not None
+        db.add(PlatformRole(user_id=admin.id, role="admin"))
+        db.commit()
+    approved = client.post(
+        f"/api/v1/auth/verification/{teacher.json()['id']}?status=verified",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert approved.status_code == 200
+    assert "teacher" in client.get(
+        "/api/v1/auth/me", headers={"Authorization": f"Bearer {login.json()['access_token']}"}
+    ).json()["platform_roles"]
 
     token = create_account(client, factory, "cardtest@example.test", "card_test", verified=False)
     headers = {"Authorization": f"Bearer {token}"}
