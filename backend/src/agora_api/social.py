@@ -18,7 +18,7 @@ from agora_api.auth import require_verified
 from agora_api.database import get_db
 from agora_api.models import (
     AppNotification, Attachment, DirectConversation, DirectMessage, FriendRequest, Message,
-    ServerInvite, ServerMember, ServerPermission, ServerMemberRole, ServerRole, ServerChannelPermission, User, UserBadge, UserProfile, VoiceRoom,
+    ForumReply, ForumTopic, ServerInvite, ServerMember, ServerPermission, ServerMemberRole, ServerRole, ServerChannelPermission, User, UserBadge, UserProfile, VoiceRoom,
 )
 from agora_api.file_validation import (
     FileValidationError,
@@ -205,12 +205,10 @@ def get_public_profile(handle: str, user: User = VERIFIED, db: Session = DB):
     badges = db.scalars(
         select(UserBadge).where(UserBadge.user_id == target.id).order_by(UserBadge.created_at.desc()).limit(20)
     ).all()
-    message_count = db.scalar(select(func.count()).select_from(Message).where(Message.author_id == target.id)) or 0
+    message_count = db.scalar(select(func.count()).select_from(Message).where(Message.author_user_id == target.id)) or 0
     topic_count = db.scalar(select(func.count()).select_from(ForumTopic).where(ForumTopic.author_id == target.id)) or 0
     reply_count = db.scalar(select(func.count()).select_from(ForumReply).where(ForumReply.author_id == target.id)) or 0
-    server_count = db.scalar(select(func.count()).select_from(ServerMember).where(
-        ServerMember.user_id == target.id, ServerMember.status == "accepted"
-    )) or 0
+    server_count = db.scalar(select(func.count()).select_from(ServerMember).where(ServerMember.user_id == target.id)) or 0
     return {
         "id": str(target.id), "username": target.username, "handle": target.handle,
         "account_type": target.account_type, "bio": profile.bio if profile else "",
