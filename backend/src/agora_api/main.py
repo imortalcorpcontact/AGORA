@@ -14,6 +14,7 @@ from agora_api.server_settings import router as server_settings_router
 from agora_api.account_security import router as security_router
 from agora_api.realtime import router as realtime_router
 from agora_api.workspace import router as workspace_router, admin_router as workspace_admin_router
+from agora_api.mobile_updates import router as mobile_updates_router
 from agora_api.routes import router
 from agora_api.settings import settings
 
@@ -50,6 +51,7 @@ app.include_router(security_router, prefix=settings.api_prefix)
 app.include_router(realtime_router, prefix=settings.api_prefix)
 app.include_router(workspace_router, prefix=settings.api_prefix)
 app.include_router(workspace_admin_router, prefix=settings.api_prefix)
+app.include_router(mobile_updates_router, prefix=settings.api_prefix)
 
 
 @app.get("/", tags=["meta"])
