@@ -30,14 +30,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: |
-            web/package-lock.json
-            apps/desktop/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
       - name: Install Web dependencies
         working-directory: web
-        run: npm ci
+        run: npm install
       - name: Install Tauri dependencies
         working-directory: apps/desktop
         run: npm install
@@ -62,10 +58,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: |
-            web/package-lock.json
-            apps/android/package-lock.json
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
