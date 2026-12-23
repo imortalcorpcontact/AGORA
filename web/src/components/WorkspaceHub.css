@@ -147,3 +147,11 @@ html[data-theme="light"] .workspace-forum-thread textarea{background:#fff;color:
 @media(prefers-reduced-motion:reduce){.workspace-item{transition:none}.workspace-item:hover{transform:none}}
 html[data-theme="light"] .workspace-tabs{background:color-mix(in srgb,#f7f5ff 94%,transparent)}
 html[data-theme="light"] .workspace-item,html[data-theme="light"] .workspace-form,html[data-theme="light"] .workspace-empty{border-color:#e3def0;box-shadow:0 8px 24px #33285c0b}
+
+
+.workspace-overview{grid-template-columns:minmax(135px,.75fr) minmax(180px,1fr) minmax(210px,1.5fr) auto}
+.workspace-refresh{align-self:stretch;white-space:nowrap;border:1px solid rgba(149,133,255,.3);border-radius:11px;background:rgba(149,133,255,.12);color:#e5e0ff;padding:10px 13px;font-size:11px;font-weight:700;cursor:pointer}
+.workspace-refresh:hover:not(:disabled){background:rgba(149,133,255,.2)}
+.workspace-refresh:disabled{opacity:.55;cursor:wait}
+@media(max-width:900px){.workspace-overview{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-search{grid-column:1/-1}.workspace-refresh{min-height:44px}}
+@media(max-width:560px){.workspace-overview{grid-template-columns:1fr 1fr}.workspace-search,.workspace-refresh{grid-column:1/-1}.workspace-refresh{width:100%}}
