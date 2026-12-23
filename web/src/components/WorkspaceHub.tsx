@@ -23,6 +23,8 @@ export function WorkspaceHub({ token }: Props) {
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
   const [busy,setBusy]=useState(false);
+  const [lastUpdated,setLastUpdated]=useState<Date|null>(null);
+  const [refreshing,setRefreshing]=useState(false);
   const [title,setTitle]=useState("");
   const [description,setDescription]=useState("");
   const [subject,setSubject]=useState("");
@@ -53,18 +55,28 @@ export function WorkspaceHub({ token }: Props) {
     return()=>{active=false;};
   },[token]);
 
-  async function load(next=tab) {
-    setError("");
+  async function load(next=tab,silent=false) {
+    if(!silent)setError("");
+    if(silent)setRefreshing(true);
     try {
       const paths:Record<string,string>={calendar:"calendar",timetable:"timetable",resources:"resources",quizzes:"quizzes",groups:"groups",events:"events",polls:"polls",tasks:"tasks",forum:"forum",badges:"badges/me"};
       const scoped=["calendar","resources","quizzes","polls","tasks","forum"].includes(next)&&classroomId?"?classroom_id="+classroomId:"";
-      const response=await fetch(API + "/api/v1/workspace/" + paths[next]+scoped,{headers});
+      const response=await fetch(API + "/api/v1/workspace/" + paths[next]+scoped,{headers,cache:"no-store"});
       const data=await response.json();
       if(!response.ok) throw new Error(typeof data.detail==="string"?data.detail:"Chargement impossible.");
       setRows(Array.isArray(data)?data:[]);
-    } catch(e) { setError(e instanceof Error?e.message:"Erreur réseau."); }
+      setLastUpdated(new Date());
+    } catch(e) { if(!silent)setError(e instanceof Error?e.message:"Erreur réseau."); }
+    finally { if(silent)setRefreshing(false); }
   }
   useEffect(()=>{void load();},[tab,token,classroomId]);
+  useEffect(()=>{
+    let timer:number|undefined;
+    const refresh=()=>{if(document.visibilityState==="visible")void load(tab,true);};
+    timer=window.setInterval(refresh,30000);
+    document.addEventListener("visibilitychange",refresh);
+    return()=>{if(timer!==undefined)window.clearInterval(timer);document.removeEventListener("visibilitychange",refresh);};
+  },[tab,token,classroomId]);
 
   async function create(path:string,payload:unknown) {
     setBusy(true);setError("");setNotice("");
@@ -105,7 +117,7 @@ export function WorkspaceHub({ token }: Props) {
     <header className="workspace-head"><p className="eyebrow">ESPACE COMMUNAUTAIRE</p><h1>École & communauté</h1><p>Organise tes révisions, retrouve les ressources et participe à la vie du lycée.</p></header>
     <nav className="workspace-tabs" aria-label="Outils scolaires">{tabs.map(([key,label])=><button key={key} className={tab===key?"active":""} aria-current={tab===key?"page":undefined} onClick={()=>{setTab(key);setQuery("");}}>{label}</button>)}</nav>
     {error&&<p className="workspace-error" role="alert">{error}</p>}{notice&&<p className="workspace-notice">{notice}</p>}
-    <div className="workspace-overview"><div><span>ESPACE DE TRAVAIL</span><strong>{rows.length}</strong><small>{rows.length===1?"élément disponible":"éléments disponibles"}</small></div><div><span>SECTION ACTIVE</span><strong>{tabs.find(([key])=>key===tab)?.[1]??"Espace"}</strong><small>Contenu de ton établissement</small></div><label className="workspace-search"><span>⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Filtrer cette section…" aria-label="Filtrer les éléments"/></label></div>\n    <div className="workspace-layout">
+    <div className="workspace-overview"><div><span>ESPACE DE TRAVAIL</span><strong>{rows.length}</strong><small>{rows.length===1?"élément disponible":"éléments disponibles"}</small></div><div><span>SECTION ACTIVE</span><strong>{tabs.find(([key])=>key===tab)?.[1]??"Espace"}</strong><small>{lastUpdated?`Actualisé à ${lastUpdated.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}`:"Contenu de ton établissement"}</small></div><label className="workspace-search"><span>⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Filtrer cette section…" aria-label="Filtrer les éléments"/></label><button className="workspace-refresh" type="button" onClick={()=>void load(tab,true)} disabled={refreshing}>{refreshing?"Actualisation…":"↻ Actualiser"}</button></div>\n    <div className="workspace-layout">
       <div className="workspace-list">
         {visibleRows.length===0?<div className="workspace-empty"><span className="workspace-empty-icon">⌕</span><strong>{query?"Aucun résultat":"Rien pour le moment"}</strong><p>{query?"Essaie un autre mot-clé.":"Les nouveaux éléments apparaîtront ici dès leur création."}</p></div>:visibleRows.map((row)=><article className="workspace-item" key={row.id}>
           <strong>{String(row.title??row.name??row.subject??row.badge_key??"Élément")}</strong>
