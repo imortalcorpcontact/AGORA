@@ -220,7 +220,7 @@ export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseC
           {dmFile&&<button type="button" onClick={()=>setDmFile(null)} aria-label="Retirer la pièce jointe">×</button>}
           <button type="submit" disabled={!dmText.trim()&&!dmFile}>Envoyer</button>
         </form>
-      </section>>
+      </section>
     </main>;
   }
 
