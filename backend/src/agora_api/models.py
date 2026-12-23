@@ -782,7 +782,14 @@ class ServerEmoji(Base):
     __table_args__ = (
         UniqueConstraint("server_id", "name", name="uq_server_emoji_name"),
         CheckConstraint(
-            "name ~ '^[a-z0-9_]{2,32}
+            "name ~ '^[a-z0-9_]{2,32}$'",
+            name="ck_server_emoji_name",
+        ).ddl_if(dialect="postgresql"),
+        CheckConstraint(
+            "length(name) BETWEEN 2 AND 32 AND name NOT GLOB '*[^a-z0-9_]*'",
+            name="ck_server_emoji_name_sqlite",
+        ).ddl_if(dialect="sqlite"),
+    )
     id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
     server_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), nullable=False, index=True)
     attachment_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("attachments.id", ondelete="CASCADE"), nullable=False, unique=True)
