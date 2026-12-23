@@ -796,17 +796,3 @@ class ServerEmoji(Base):
     name: Mapped[str] = mapped_column(String(32), nullable=False)
     creator_user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
-",
-            name="ck_server_emoji_name",
-        ).ddl_if(dialect="postgresql"),
-        CheckConstraint(
-            "length(name) BETWEEN 2 AND 32 AND name NOT GLOB '*[^a-z0-9_]*'",
-            name="ck_server_emoji_name_sqlite",
-        ).ddl_if(dialect="sqlite"),
-    )
-    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
-    server_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), nullable=False, index=True)
-    attachment_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("attachments.id", ondelete="CASCADE"), nullable=False, unique=True)
-    name: Mapped[str] = mapped_column(String(32), nullable=False)
-    creator_user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
