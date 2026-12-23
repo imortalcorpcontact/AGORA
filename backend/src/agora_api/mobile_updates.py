@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import stat
 import tempfile
 import zipfile
 from io import BytesIO
@@ -21,7 +22,7 @@ from agora_api.settings import settings
 router = APIRouter(prefix="/mobile-updates", tags=["mobile updates"])
 MAX_BUNDLE_BYTES = 100 * 1024 * 1024
 MAX_UNPACKED_BYTES = 300 * 1024 * 1024
-VERSION_PATTERN = re.compile(r"^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(?:[-+][0-9A-Za-z.-]+)?$")
+VERSION_PATTERN = re.compile(r"^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$")
 
 
 class UpdateCheck(BaseModel):
@@ -37,7 +38,7 @@ class UpdateCheck(BaseModel):
 def _version_key(value: str) -> tuple[int, int, int]:
     if not VERSION_PATTERN.fullmatch(value):
         raise HTTPException(status_code=422, detail="Version mobile invalide.")
-    return tuple(int(part) for part in value.split("-", 1)[0].split("+", 1)[0].split("."))
+    return tuple(int(part) for part in value.split("."))
 
 
 def _metadata_path() -> Path:
@@ -127,7 +128,8 @@ def publish_bundle(
             unpacked = 0
             for entry in entries:
                 member = PurePosixPath(entry.filename.replace(chr(92), "/"))
-                if member.is_absolute() or ".." in member.parts or (member.parts and ":" in member.parts[0]):
+                mode = entry.external_attr >> 16
+                if (member.is_absolute() or ".." in member.parts or (member.parts and ":" in member.parts[0])\n                        or stat.S_ISLNK(mode)):
                     raise HTTPException(status_code=422, detail="Archive invalide : chemin interdit.")
                 unpacked += entry.file_size
                 if unpacked > MAX_UNPACKED_BYTES:
