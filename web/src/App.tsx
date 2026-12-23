@@ -335,11 +335,13 @@ export default function App() {
     let active = true;
     let timer: number | undefined;
     let loading = false;
+    let hasLoaded = false;
     const refresh = async () => {
       if (!active || document.visibilityState === "hidden" || loading) return;
       loading = true;
       try {
         const latest = await request<Message[]>(`/servers/${selectedServer}/channels/${selectedChannel}/messages`, token);
+        hasLoaded = true;
         if (active) setMessages(current => {
           if (current.length === latest.length && current.every((item, index) =>
             item.id === latest[index]?.id &&
@@ -349,7 +351,7 @@ export default function App() {
           return latest;
         });
       } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : "Chargement des messages impossible.");
+        if (active && !hasLoaded) setError(cause instanceof Error ? cause.message : "Chargement des messages impossible.");
       } finally {
         loading = false;
         if (active) timer = window.setTimeout(() => void refresh(), 5000);
