@@ -15,7 +15,8 @@
     "react-dom": "^18.3.1",
     "@capacitor/core": "^6.2.0",
     "@capgo/capacitor-updater": "lts-v6",
-    "@capacitor/camera": "^6.0.0"
+    "@capacitor/camera": "^6.0.0",
+    "@capacitor/app": "^6.0.0"
   },
   "devDependencies": {
     "typescript": "~5.7.2",
