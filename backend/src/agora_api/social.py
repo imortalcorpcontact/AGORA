@@ -18,7 +18,7 @@ from agora_api.auth import require_verified
 from agora_api.database import get_db
 from agora_api.models import (
     AppNotification, Attachment, DirectConversation, DirectMessage, FriendRequest, Message,
-    ForumReply, ForumTopic, ServerInvite, ServerMember, ServerPermission, ServerMemberRole, ServerRole, ServerChannelPermission, PlatformRole, User, UserBadge, UserProfile, VoiceRoom,
+    ForumReply, ForumTopic, ServerInvite, ServerMember, ServerPermission, ServerMemberRole, ServerRole, ServerChannelPermission, PlatformRole, PlatformSetting, User, UserBadge, UserProfile, VoiceRoom,
 )
 from agora_api.file_validation import (
     FileValidationError,
@@ -570,6 +570,11 @@ def kick_server_member(server_id: UUID, member_id: UUID, user: User = VERIFIED, 
     target = db.get(ServerMember, (server_id, member_id))
     if target is None or target.role == "owner":
         raise HTTPException(status_code=404, detail="Membre introuvable ou protégé.")
+    help_setting = db.get(PlatformSetting, "official_help_server_id")
+    if help_setting is not None and help_setting.value == str(server_id):
+        actor_roles = platform_roles(user.id, db)
+        if "founder" not in actor_roles:
+            raise HTTPException(status_code=403, detail="Le serveur d'aide officiel est obligatoire : seul un fondateur peut retirer un membre.")
     db.delete(target)
     db.commit()
     return {"removed": True}
