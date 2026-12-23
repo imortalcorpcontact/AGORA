@@ -3487,3 +3487,190 @@ html[data-theme="light"] .community-filter input{color:#29263f!important}
     font-size: 10px !important;
   }
 }
+
+
+/* AGORA Android/mobile app shell — native-feeling bottom navigation. */
+@media (max-width: 700px) {
+  html, body, #root {
+    width: 100%;
+    min-width: 320px;
+    min-height: 100%;
+    margin: 0;
+    overflow-x: hidden;
+  }
+  .shell:not(.auth-shell) {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    min-height: 100dvh !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 0 env(safe-area-inset-bottom, 0) !important;
+  }
+  .shell:not(.auth-shell) > .content {
+    order: 1 !important;
+    flex: 1 0 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: calc(100dvh - 76px) !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: max(14px, env(safe-area-inset-top, 0px)) 14px 28px !important;
+    overflow: visible !important;
+  }
+  .shell:not(.auth-shell) > .rail {
+    order: 2 !important;
+    position: fixed !important;
+    inset: auto 0 0 0 !important;
+    z-index: 100 !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
+    min-height: 70px !important;
+    max-height: 88px !important;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    background: rgba(17, 18, 30, .96) !important;
+    border: 0 !important;
+    border-top: 1px solid var(--ag-line, rgba(160,150,220,.2)) !important;
+    box-shadow: 0 -12px 32px rgba(0,0,0,.22) !important;
+    backdrop-filter: blur(22px) saturate(145%) !important;
+  }
+  html[data-theme="light"] .shell:not(.auth-shell) > .rail {
+    background: rgba(248,247,255,.97) !important;
+    box-shadow: 0 -10px 28px rgba(30,25,60,.10) !important;
+  }
+  .shell:not(.auth-shell) > .rail .brand-mark,
+  .shell:not(.auth-shell) > .rail > small {
+    display: none !important;
+  }
+  .shell:not(.auth-shell) > .rail nav {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-direction: row !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    gap: 4px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 100% !important;
+    padding: 0 0 2px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .shell:not(.auth-shell) > .rail nav::-webkit-scrollbar { display: none !important; }
+  .shell:not(.auth-shell) > .rail nav button {
+    display: flex !important;
+    flex: 0 0 68px !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    width: 68px !important;
+    min-width: 68px !important;
+    max-width: 92px !important;
+    height: 56px !important;
+    min-height: 56px !important;
+    padding: 5px 3px !important;
+    margin: 0 !important;
+    border: 1px solid transparent !important;
+    border-radius: 13px !important;
+    background: transparent !important;
+    color: var(--ag-muted, #aaa8b8) !important;
+    text-align: center !important;
+    white-space: normal !important;
+    transform: none !important;
+  }
+  .shell:not(.auth-shell) > .rail nav button .nav-icon {
+    display: block !important;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    height: auto !important;
+    font-size: 19px !important;
+    line-height: 1 !important;
+  }
+  .shell:not(.auth-shell) > .rail nav button .nav-label {
+    display: block !important;
+    flex: 0 1 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    font-size: 9px !important;
+    font-weight: 650 !important;
+    line-height: 1.15 !important;
+    text-align: center !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+  .shell:not(.auth-shell) > .rail nav button.active {
+    color: var(--ag-text, #f1efff) !important;
+    background: rgba(149,133,255,.16) !important;
+    border-color: rgba(149,133,255,.2) !important;
+    box-shadow: none !important;
+  }
+  .shell:not(.auth-shell) > .content > .topbar {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 20 !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    margin: -14px -14px 16px !important;
+    padding: max(12px, env(safe-area-inset-top, 0px)) 14px 12px !important;
+    border-bottom: 1px solid var(--ag-line, rgba(160,150,220,.2)) !important;
+    background: rgba(17,18,30,.9) !important;
+    backdrop-filter: blur(18px) !important;
+  }
+  html[data-theme="light"] .shell:not(.auth-shell) > .content > .topbar {
+    background: rgba(248,247,255,.92) !important;
+  }
+  .shell:not(.auth-shell) .topbar-kicker { font-size: 8px !important; }
+  .shell:not(.auth-shell) .topbar-greeting { font-size: 17px !important; }
+  .shell:not(.auth-shell) .topbar-actions {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    flex-wrap: nowrap !important;
+    width: auto !important;
+    max-width: 58% !important;
+    margin-left: auto !important;
+    gap: 5px !important;
+  }
+  .shell:not(.auth-shell) .theme-toggle {
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    overflow: hidden !important;
+    padding: 0 !important;
+    font-size: 0 !important;
+  }
+  .shell:not(.auth-shell) .theme-toggle::first-letter { font-size: 17px !important; }
+  .shell:not(.auth-shell) .topbar-profile { padding: 3px !important; }
+  .shell:not(.auth-shell) .topbar-profile > span:last-child { display: none !important; }
+  .shell:not(.auth-shell) .topbar-logout { width: 34px !important; min-width: 34px !important; }
+  .shell:not(.auth-shell) .realtime-notices { display: none !important; }
+  .shell:not(.auth-shell) .server-workspace {
+    grid-template-columns: minmax(0,1fr) !important;
+    min-height: 0 !important;
+    height: calc(100dvh - 150px) !important;
+  }
+  .shell:not(.auth-shell):has(.server-workspace) > .content {
+    overflow: hidden !important;
+    min-height: calc(100dvh - 70px) !important;
+  }
+}
