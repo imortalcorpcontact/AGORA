@@ -3320,3 +3320,74 @@ html[data-theme="light"] .community-filter input{color:#29263f!important}
     padding:12px 9px 20px !important;
   }
 }
+
+
+/* Final navigation cascade fix: override legacy icon-only selectors. */
+.shell:not(.auth-shell) > .rail {
+  width:232px !important;
+  min-width:232px !important;
+  align-items:stretch !important;
+  padding:22px 14px 18px !important;
+}
+.shell:not(.auth-shell) > .rail nav {
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:stretch !important;
+  justify-content:flex-start !important;
+  width:100% !important;
+  overflow:visible !important;
+}
+.shell:not(.auth-shell) > .rail nav button,
+.shell:not(.auth-shell) > .rail nav a {
+  display:flex !important;
+  flex-direction:row !important;
+  align-items:center !important;
+  justify-content:flex-start !important;
+  gap:11px !important;
+  box-sizing:border-box !important;
+  width:100% !important;
+  min-width:0 !important;
+  min-height:42px !important;
+  height:auto !important;
+  flex:0 0 auto !important;
+  padding:9px 11px !important;
+  text-align:left !important;
+  font-size:12px !important;
+}
+.shell:not(.auth-shell) > .rail nav button .nav-icon,
+.shell:not(.auth-shell) > .rail nav a .nav-icon {
+  display:inline-flex !important;
+  flex:0 0 21px !important;
+  width:21px !important;
+  height:21px !important;
+}
+.shell:not(.auth-shell) > .rail nav button .nav-label,
+.shell:not(.auth-shell) > .rail nav a .nav-label {
+  position:static !important;
+  display:block !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  width:auto !important;
+  max-width:none !important;
+  min-width:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  background:transparent !important;
+  overflow:visible !important;
+  white-space:normal !important;
+  text-overflow:clip !important;
+  font-size:12px !important;
+  line-height:1.35 !important;
+}
+@media(max-width:900px) {
+  .shell:not(.auth-shell) { grid-template-columns:190px minmax(0,1fr) !important; }
+  .shell:not(.auth-shell) > .rail { width:190px !important; min-width:190px !important; padding:14px 9px !important; }
+}
+@media(max-width:680px) {
+  .shell:not(.auth-shell) { grid-template-columns:154px minmax(0,1fr) !important; }
+  .shell:not(.auth-shell) > .rail { width:154px !important; min-width:154px !important; padding:12px 6px !important; }
+  .shell:not(.auth-shell) > .rail nav button,
+  .shell:not(.auth-shell) > .rail nav a { gap:6px !important; padding:7px 5px !important; }
+  .shell:not(.auth-shell) > .rail nav button .nav-label,
+  .shell:not(.auth-shell) > .rail nav a .nav-label { font-size:10px !important; }
+}
