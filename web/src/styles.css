@@ -3674,3 +3674,74 @@ html[data-theme="light"] .community-filter input{color:#29263f!important}
     min-height: calc(100dvh - 70px) !important;
   }
 }
+
+
+/* Sidebar navigation groups: compact, readable and keyboard accessible. */
+.shell:not(.auth-shell) > .rail .rail-navigation {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 4px 2px 12px;
+}
+.shell:not(.auth-shell) > .rail .rail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.shell:not(.auth-shell) > .rail .rail-section-title,
+.shell:not(.auth-shell) > .rail .rail-section > summary {
+  list-style: none;
+  margin: 0;
+  padding: 7px 11px 5px;
+  color: var(--ag-muted, #9692ad);
+  font-size: 10px;
+  line-height: 1.3;
+  font-weight: 750;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+  cursor: pointer;
+  user-select: none;
+}
+.shell:not(.auth-shell) > .rail .rail-section > summary::-webkit-details-marker { display: none; }
+.shell:not(.auth-shell) > .rail .rail-section > summary::after {
+  content: "⌄";
+  float: right;
+  font-size: 13px;
+  transition: transform .18s ease;
+}
+.shell:not(.auth-shell) > .rail .rail-section[open] > summary::after { transform: rotate(180deg); }
+.shell:not(.auth-shell) > .rail .rail-section > button { flex: 0 0 auto; }
+@media (max-width: 700px) {
+  .shell:not(.auth-shell) > .rail .rail-navigation {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0 2px;
+  }
+  .shell:not(.auth-shell) > .rail .rail-section {
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+  }
+  .shell:not(.auth-shell) > .rail .rail-section > summary,
+  .shell:not(.auth-shell) > .rail .rail-section-title {
+    align-self: center;
+    padding: 5px 7px;
+    font-size: 9px;
+    letter-spacing: .04em;
+    white-space: nowrap;
+  }
+  .shell:not(.auth-shell) > .rail .rail-section > summary::after { display: none; }
+}
