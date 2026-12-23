@@ -509,3 +509,12 @@ footer{margin-top:42px;padding-top:18px;line-height:1.6}
  .public-profile-badge-list{grid-template-columns:1fr}
 }
 @media(max-width:420px){.public-profile-stats strong{font-size:17px}.public-profile-stats span{font-size:8px}.staff-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+.message-search-result{display:block;width:100%;margin-top:5px;padding:8px 10px;border:1px solid #403c4b;border-radius:8px;background:#282631;color:#d9d4e4;text-align:left;font-size:11px;cursor:pointer}
+.message-search-result:hover{border-color:#8175b6;background:#302c3c}
+.pinned-message-strip{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.pinned-message-strip strong{color:#d8d1ee;font-size:10px}
+.pinned-message-strip button{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 8px;border:1px solid #49445a;border-radius:7px;background:#302c3d;color:#d4cee4;font-size:10px;cursor:pointer}
+.message-file-preview{display:flex;align-items:center;gap:8px;grid-column:1/-1;min-width:0;padding:6px 9px;border:1px solid #4b465a;border-radius:8px;background:#302d3b;color:#d8d2e7;font-size:11px;overflow-wrap:anywhere}
+.message-file-preview button{margin-left:auto;border:0;background:transparent;color:#ddd;font-size:17px;cursor:pointer}
