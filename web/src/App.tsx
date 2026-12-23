@@ -333,10 +333,41 @@ export default function App() {
     const channel = channels.find(item => item.id === selectedChannel);
     if (!token || !selectedServer || !channel || channel.type !== "text") { setMessages([]); return; }
     let active = true;
-    void request<Message[]>(`/servers/${selectedServer}/channels/${selectedChannel}/messages`, token)
-      .then(items => { if (active) setMessages(items); })
-      .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : "Chargement des messages impossible."); });
-    return () => { active = false; };
+    let timer: number | undefined;
+    let loading = false;
+    const refresh = async () => {
+      if (!active || document.visibilityState === "hidden" || loading) return;
+      loading = true;
+      try {
+        const latest = await request<Message[]>(`/servers/${selectedServer}/channels/${selectedChannel}/messages`, token);
+        if (active) setMessages(current => {
+          if (current.length === latest.length && current.every((item, index) =>
+            item.id === latest[index]?.id &&
+            item.content === latest[index]?.content &&
+            item.attachments?.length === latest[index]?.attachments?.length
+          )) return current;
+          return latest;
+        });
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : "Chargement des messages impossible.");
+      } finally {
+        loading = false;
+        if (active) timer = window.setTimeout(() => void refresh(), 5000);
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        if (timer !== undefined) window.clearTimeout(timer);
+        void refresh();
+      }
+    };
+    void refresh();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      active = false;
+      if (timer !== undefined) window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, [token, selectedServer, selectedChannel, channels, channelsServerId]);
   useEffect(()=>{
     if(!token||!selectedChannel||!selectedServer)return;
