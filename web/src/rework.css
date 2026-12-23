@@ -524,3 +524,114 @@ footer{margin-top:42px;padding-top:18px;line-height:1.6}
 .message-reaction-picker{display:inline-flex;align-items:center;gap:3px;padding:4px 6px;border:1px solid var(--border-color,rgba(255,255,255,.14));border-radius:12px;background:var(--panel-bg,#202027);box-shadow:0 8px 24px rgba(0,0,0,.22)}
 .message-reaction-picker button{min-width:30px;min-height:30px;padding:3px;border:0;border-radius:8px;background:transparent;font-size:17px;cursor:pointer}
 .message-reaction-picker button:hover,.message-reaction-picker button:focus-visible{background:rgba(130,117,216,.2);outline:none}
+
+
+/* Navigation restoration: labels stay visible beside icons on desktop and mobile. */
+.rail nav button,
+.rail nav a{
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:12px;
+  min-width:0;
+  text-align:left;
+}
+.rail nav .nav-icon{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 22px;
+  width:22px;
+  line-height:1;
+}
+.rail nav .nav-label{
+  display:block;
+  min-width:0;
+  overflow-wrap:anywhere;
+  line-height:1.35;
+}
+@media(max-width:760px){
+  .shell{
+    display:grid;
+    grid-template-columns:188px minmax(0,1fr);
+    align-items:stretch;
+    min-height:100dvh;
+  }
+  .rail{
+    position:sticky;
+    top:0;
+    display:flex;
+    flex-direction:column;
+    align-items:stretch;
+    width:188px;
+    height:100dvh;
+    min-height:100dvh;
+    max-height:100dvh;
+    overflow-x:hidden;
+    overflow-y:auto;
+    padding:12px 9px 10px;
+    border-right:1px solid var(--agora-border,#3a3745);
+    border-bottom:0;
+  }
+  .brand-mark{
+    flex:0 0 36px;
+    width:36px;
+    height:36px;
+    margin:0 0 14px 5px;
+  }
+  .rail nav{
+    display:flex;
+    flex:1;
+    flex-direction:column;
+    align-items:stretch;
+    gap:5px;
+    width:100%;
+    padding:0 0 8px;
+    overflow:visible;
+  }
+  .rail nav button,
+  .rail nav a{
+    display:flex;
+    align-items:center;
+    justify-content:flex-start;
+    gap:9px;
+    width:100%;
+    min-width:0;
+    min-height:40px;
+    padding:8px 9px;
+    border-radius:10px;
+    white-space:normal;
+    text-align:left;
+  }
+  .rail nav .nav-label{
+    display:block;
+    font-size:11px;
+    line-height:1.3;
+  }
+  .rail nav .nav-icon{
+    display:inline-flex;
+    flex:0 0 19px;
+    width:19px;
+    font-size:16px;
+  }
+  .rail small{
+    display:block;
+    margin:12px 5px 0;
+    overflow-wrap:anywhere;
+    font-size:9px;
+  }
+  .content{
+    grid-column:2;
+    min-width:0;
+    width:100%;
+    padding:12px 11px 22px;
+  }
+}
+@media(max-width:420px){
+  .shell{grid-template-columns:150px minmax(0,1fr)}
+  .rail{width:150px;padding-inline:6px}
+  .rail nav button,.rail nav a{gap:7px;padding:7px 6px}
+  .rail nav .nav-label{font-size:10px}
+  .rail nav .nav-icon{flex-basis:17px;width:17px;font-size:15px}
+  .content{padding-inline:8px}
+}
