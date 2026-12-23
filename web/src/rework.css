@@ -518,3 +518,9 @@ footer{margin-top:42px;padding-top:18px;line-height:1.6}
 .pinned-message-strip button{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 8px;border:1px solid #49445a;border-radius:7px;background:#302c3d;color:#d4cee4;font-size:10px;cursor:pointer}
 .message-file-preview{display:flex;align-items:center;gap:8px;grid-column:1/-1;min-width:0;padding:6px 9px;border:1px solid #4b465a;border-radius:8px;background:#302d3b;color:#d8d2e7;font-size:11px;overflow-wrap:anywhere}
 .message-file-preview button{margin-left:auto;border:0;background:transparent;color:#ddd;font-size:17px;cursor:pointer}
+
+
+/* Message reaction picker */
+.message-reaction-picker{display:inline-flex;align-items:center;gap:3px;padding:4px 6px;border:1px solid var(--border-color,rgba(255,255,255,.14));border-radius:12px;background:var(--panel-bg,#202027);box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.message-reaction-picker button{min-width:30px;min-height:30px;padding:3px;border:0;border-radius:8px;background:transparent;font-size:17px;cursor:pointer}
+.message-reaction-picker button:hover,.message-reaction-picker button:focus-visible{background:rgba(130,117,216,.2);outline:none}
