@@ -145,6 +145,7 @@ export default function App() {
   const [messageSearchResults,setMessageSearchResults]=useState<{id:string;content:string;created_at:string}[]>([]);
   const [pinnedMessageIds,setPinnedMessageIds]=useState<{message_id:string;content:string}[]>([]);
   const [reactionCounts,setReactionCounts]=useState<Record<string,{emoji:string;count:number}[]>>({});
+  const [reactionPickerFor,setReactionPickerFor]=useState<string|null>(null);
   const [messageContextMenu,setMessageContextMenu]=useState<{message:Message;x:number;y:number}|null>(null);
   const [forwardMessage,setForwardMessage]=useState<Message|null>(null);
   const [forwardChannelId,setForwardChannelId]=useState("");
@@ -853,7 +854,7 @@ export default function App() {
                    {(reactionCounts[message.id]?.length??0)>0&&<div className="message-reaction-counts">{reactionCounts[message.id].map(item=><span key={item.emoji}>{item.emoji} {item.count}</span>)}</div>}
                   {message.attachments?.map(a=><ChatAttachmentView key={a.id} token={token} attachment={a} onError={setError}/>)}
                   {message.author_id !== user.id && <button className="report-link" onClick={() => setReportMessage(message.id)}>Signaler</button>}</div>
-                  <div className="message-hover-actions"><button type="button" title="Réagir 👍" onClick={()=>void reactToMessage(message.id,"👍")}>👍</button><button type="button" title="Répondre" onClick={()=>setReplyTarget(message)}>↩</button><button type="button" title="Ouvrir le fil" onClick={()=>setThreadTarget(message)}>☷ {messages.filter(item=>item.reply_to?.id===message.id).length||""}</button><button type="button" title="Épingler" onClick={()=>void pinMessage(message.id)}>⌑</button><button type="button" title="Plus d’options" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();setMessageContextMenu({message,x:Math.min(rect.right-210,window.innerWidth-225),y:Math.min(rect.bottom,window.innerHeight-245)});}}>⋯</button></div>
+                  <div className="message-hover-actions"><button type="button" title="Choisir une réaction" aria-expanded={reactionPickerFor===message.id} onClick={()=>setReactionPickerFor(current=>current===message.id?null:message.id)}>☺</button>{reactionPickerFor===message.id&&<span className="message-reaction-picker" role="group" aria-label="Choisir une réaction">{["👍","❤️","😂","🎉","😮","👏"].map(emoji=><button type="button" key={emoji} aria-label={`Réagir ${emoji}`} onClick={()=>{void reactToMessage(message.id,emoji);setReactionPickerFor(null);}}>{emoji}</button>)}</span>}<button type="button" title="Répondre" onClick={()=>setReplyTarget(message)}>↩</button><button type="button" title="Ouvrir le fil" onClick={()=>setThreadTarget(message)}>☷ {messages.filter(item=>item.reply_to?.id===message.id).length||""}</button><button type="button" title="Épingler" onClick={()=>void pinMessage(message.id)}>⌑</button><button type="button" title="Plus d’options" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();setMessageContextMenu({message,x:Math.min(rect.right-210,window.innerWidth-225),y:Math.min(rect.bottom,window.innerHeight-245)});}}>⋯</button></div>
                 </article>;
               })}</div>
               {threadTarget&&<section className="thread-panel" aria-label="Fil de discussion">
