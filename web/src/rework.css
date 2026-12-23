@@ -1,3 +1,30 @@
+
+/* Functional rework: channel groups, message tools, workspace refresh and staff controls. */
+.channel-group-title{
+ display:flex;align-items:center;justify-content:space-between;width:100%;padding:7px 8px;
+ border:0;border-radius:7px;background:transparent;color:#9e9aaa;text-align:left;
+ font-size:10px;font-weight:800;letter-spacing:.08em;cursor:pointer
+}
+.channel-group-title:hover{background:#ffffff0b;color:#e5e0f3}
+.channel-group-title span{font-size:14px;letter-spacing:0}
+.dm-search{margin:0 0 12px}
+.dm-search>button{padding:5px 9px;border:0;border-radius:7px;background:#393447;color:#ddd7f1;font-size:11px;cursor:pointer}
+.dm-file-picker{display:inline-flex;align-items:center;gap:7px;max-width:210px;padding:8px 10px;border:1px solid #494456;border-radius:9px;background:#292733;color:#c9c4d5;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.dm-file-picker input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.workspace-refresh,.moderation-header-actions button{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 12px;
+ border:1px solid #514b65;border-radius:9px;background:#302c3d;color:#e5e0f2;
+ font-size:11px;font-weight:700;cursor:pointer
+}
+.workspace-refresh:disabled,.moderation-header-actions button:disabled{opacity:.55;cursor:wait}
+.moderation-header-actions{display:flex;justify-content:flex-end;margin-bottom:8px}
+.notification-open-link{display:inline-flex;margin-top:7px;padding:4px 0;border:0;background:transparent;color:#c8baff;font-size:11px;font-weight:700;cursor:pointer}
+@media(max-width:760px){
+ .workspace-refresh{width:100%}
+ .dm-file-picker{max-width:130px}
+ .moderation-header-actions{justify-content:flex-start}
+}
+
 /* AGORA visual refresh — preserves the existing palette and left navigation. */
 :root{--agora-bg:#17171c;--agora-panel:#202027;--agora-panel-2:#25242d;--agora-border:#383642;--agora-muted:#a5a2b0;--agora-accent:#9187d0;--agora-radius:14px}
 html,body,#root{min-height:100%;background:var(--agora-bg)}
