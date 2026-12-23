@@ -284,6 +284,8 @@ export function RealtimeNotifications({token,onNavigate}:{token:string;onNavigat
   const [items,setItems]=useState<{id:string;kind:string;title:string;body:string;created_at:string}[]>([]);
   const [open,setOpen]=useState(false);
   const openRef=useRef(false);
+  const seenNotificationIds=useRef(new Set<string>());
+  const initialNotificationBatchSeen=useRef(false);
   const [unread,setUnread]=useState(0);
   const [permission,setPermission]=useState<NotificationPermission>(()=>"Notification" in window?Notification.permission:"denied");
   const [quietMode,setQuietMode]=useState(()=>localStorage.getItem("agora-notifications-quiet")==="true");
@@ -301,9 +303,16 @@ export function RealtimeNotifications({token,onNavigate}:{token:string;onNavigat
           try{
             const data=JSON.parse(event.data) as {items:{id:string;kind:string;title:string;body:string;created_at:string}[]};
             if(!Array.isArray(data.items)||!data.items.length)return;
-            setItems(old=>[...data.items,...old.filter(item=>!data.items.some(next=>next.id===item.id))].slice(0,20));
-            setUnread(old=>openRef.current?old:Math.min(old+data.items.length,99));
-            if(!quietMode && "Notification" in window && Notification.permission==="granted")data.items.forEach(n=>new Notification(n.title,{body:n.body}));
+            const freshItems=data.items.filter(item=>!seenNotificationIds.current.has(item.id));
+            if(!freshItems.length)return;
+            freshItems.forEach(item=>seenNotificationIds.current.add(item.id));
+            setItems(old=>[...freshItems,...old.filter(item=>!freshItems.some(next=>next.id===item.id))].slice(0,20));
+            const isInitialBatch=!initialNotificationBatchSeen.current;
+            initialNotificationBatchSeen.current=true;
+            if(!isInitialBatch){
+              setUnread(old=>openRef.current?old:Math.min(old+freshItems.length,99));
+              if(!quietMode && "Notification" in window && Notification.permission==="granted")freshItems.forEach(n=>new Notification(n.title,{body:n.body}));
+            }
           }catch{/* Ignore malformed realtime payloads. */}
         };
         current.onclose=()=>{
