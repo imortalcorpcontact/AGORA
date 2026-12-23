@@ -28,21 +28,18 @@ export function ModerationQueue({ token }: Props) {
   const [query,setQuery]=useState("");
   const [filter,setFilter]=useState<"all"|"open"|"closed">("open");
 
-  async function load() {
-    setLoading(true);
-    const [response, notificationResponse] = await Promise.all([
-      fetch(`${API}/api/v1/moderation/reports`, {
-        headers: { Authorization: `Bearer ${token}` },
-      }),
-      fetch(`${API}/api/v1/moderation/notifications`, {
-        headers: { Authorization: `Bearer ${token}` },
-      }),
-    ]);
-    if (!response.ok) throw new Error("Accès à la modération refusé ou indisponible.");
-    if (!notificationResponse.ok) throw new Error("Impossible de charger les alertes de modération.");
-    setReports(await response.json());
-    setNotifications(await notificationResponse.json());
-    setLoading(false);
+  async function load(silent=false) {
+    if(!silent)setLoading(true);
+    try {
+      const [response, notificationResponse] = await Promise.all([
+        fetch(`${API}/api/v1/moderation/reports`, { headers: { Authorization: `Bearer ${token}` }, cache:"no-store" }),
+        fetch(`${API}/api/v1/moderation/notifications`, { headers: { Authorization: `Bearer ${token}` }, cache:"no-store" }),
+      ]);
+      if (!response.ok) throw new Error("Accès à la modération refusé ou indisponible.");
+      if (!notificationResponse.ok) throw new Error("Impossible de charger les alertes de modération.");
+      setReports(await response.json());
+      setNotifications(await notificationResponse.json());
+    } finally { if(!silent)setLoading(false); }
   }
 
   useEffect(() => {
@@ -51,6 +48,13 @@ export function ModerationQueue({ token }: Props) {
       setLoading(false);
     });
   }, [token]);
+
+  useEffect(()=>{
+    const refresh=()=>{if(document.visibilityState==="visible")void load(true).catch(()=>{});};
+    const timer=window.setInterval(refresh,20000);
+    document.addEventListener("visibilitychange",refresh);
+    return()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",refresh);};
+  },[token]);
 
   useEffect(() => () => {
     if (evidenceUrl) URL.revokeObjectURL(evidenceUrl);
@@ -172,6 +176,7 @@ export function ModerationQueue({ token }: Props) {
   return (
     <section className="moderation-queue">
       <header>
+        <div className="moderation-header-actions"><button type="button" onClick={()=>void load(true).catch(cause=>setError(cause instanceof Error?cause.message:"Actualisation impossible."))} disabled={loading}>↻ Actualiser</button></div>
         <p className="eyebrow">ÉQUIPE AGORA</p>
         <h1>Signalements</h1>
         <p>Les dossiers sont confidentiels. Examine le contexte avant de prendre une décision.</p>
