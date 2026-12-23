@@ -12,6 +12,7 @@ from agora_api.reporting import router as reporting_router
 from agora_api.social import router as social_router
 from agora_api.server_settings import router as server_settings_router
 from agora_api.server_emojis import router as server_emojis_router
+from agora_api.help_server import router as help_server_router
 from agora_api.account_security import router as security_router
 from agora_api.realtime import router as realtime_router
 from agora_api.workspace import router as workspace_router, admin_router as workspace_admin_router
@@ -67,6 +68,7 @@ app.include_router(reporting_router, prefix=settings.api_prefix)
 app.include_router(social_router, prefix=settings.api_prefix)
 app.include_router(server_settings_router, prefix=settings.api_prefix)
 app.include_router(server_emojis_router, prefix=settings.api_prefix)
+app.include_router(help_server_router, prefix=settings.api_prefix)
 app.include_router(security_router, prefix=settings.api_prefix)
 app.include_router(realtime_router, prefix=settings.api_prefix)
 app.include_router(workspace_router, prefix=settings.api_prefix)
