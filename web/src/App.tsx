@@ -717,24 +717,34 @@ export default function App() {
   }
 
   return <main className={`shell theme-${theme}${serverSidebarVisible ? "" : " server-sidebar-hidden"}`}>
-    <aside className="rail"><div className="brand-mark" aria-label="AGORA">A</div><nav aria-label="Navigation principale">
-      <button aria-label="Annuaire" title="Annuaire" className={page === "directory" ? "active" : ""} onClick={() => setPage("directory")}><span className="nav-icon">⌕</span><span className="nav-label">Annuaire</span></button>
-      <button aria-label="Mes serveurs" title="Mes serveurs" className={page === "servers" ? "active" : ""} onClick={() => setPage("servers")}><span className="nav-icon">▦</span><span className="nav-label">Serveurs</span></button>
-      <button aria-label="Suggestions" title="Suggestions" className={page === "suggestions" ? "active" : ""} onClick={() => setPage("suggestions")}><span className="nav-icon">✧</span><span className="nav-label">Suggestions</span></button>
-      <button aria-label="Profil" title="Profil" className={page === "profile" ? "active" : ""} onClick={() => setPage("profile")}><span className="nav-icon">◎</span><span className="nav-label">Profil</span></button>
-      <button aria-label="Amis" title="Amis" className={page === "friends" ? "active" : ""} onClick={() => setPage("friends")}><span className="nav-icon">♧</span><span className="nav-label">Amis</span></button>
-      <button aria-label="Messages" title="Messages" className={page === "messages" ? "active" : ""} onClick={() => setPage("messages")}><span className="nav-icon">▤</span><span className="nav-label">Messages</span></button>
-      <button aria-label="Paramètres" title="Paramètres" className={page === "settings" ? "active" : ""} onClick={() => setPage("settings")}><span className="nav-icon">⚙</span><span className="nav-label">Paramètres</span></button>
-      <button aria-label="Classes et plus" title="Classes & Plus" className={page === "features" ? "active" : ""} onClick={() => setPage("features")}><span className="nav-icon">▧</span><span className="nav-label">Classes & Plus</span></button>
-      <button aria-label="Espace scolaire" title="École & communauté" className={page === "school" ? "active" : ""} onClick={() => setPage("school")}><span className="nav-icon">▤</span><span className="nav-label">École & communauté</span></button>
-      <button aria-label="Mes recours" title="Mes recours" className={page === "appeal" ? "active" : ""} onClick={() => setPage("appeal")}><span className="nav-icon">⚖</span><span className="nav-label">Mes recours</span></button>
-      <button aria-label="Développeurs" title="Développeurs" className={page === "developers" ? "active" : ""} onClick={() => setPage("developers")}><span className="nav-icon">⌘</span><span className="nav-label">Développeurs</span></button>
-      {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <>
+    <aside className="rail"><div className="brand-mark" aria-label="AGORA">A</div><nav aria-label="Navigation principale" className="rail-navigation">
+      <div className="rail-section">
+        <p className="rail-section-title">Découvrir</p>
+        <button aria-label="Annuaire" title="Annuaire" className={page === "directory" ? "active" : ""} onClick={() => setPage("directory")}><span className="nav-icon">⌕</span><span className="nav-label">Annuaire</span></button>
+        <button aria-label="Mes serveurs" title="Mes serveurs" className={page === "servers" ? "active" : ""} onClick={() => setPage("servers")}><span className="nav-icon">▦</span><span className="nav-label">Serveurs</span></button>
+        <button aria-label="Suggestions" title="Suggestions" className={page === "suggestions" ? "active" : ""} onClick={() => setPage("suggestions")}><span className="nav-icon">✧</span><span className="nav-label">Suggestions</span></button>
+      </div>
+      <details className="rail-section" open={["profile","friends","messages","settings"].includes(page)}>
+        <summary>Mon espace</summary>
+        <button aria-label="Profil" title="Profil" className={page === "profile" ? "active" : ""} onClick={() => setPage("profile")}><span className="nav-icon">◎</span><span className="nav-label">Profil</span></button>
+        <button aria-label="Amis" title="Amis" className={page === "friends" ? "active" : ""} onClick={() => setPage("friends")}><span className="nav-icon">♧</span><span className="nav-label">Amis</span></button>
+        <button aria-label="Messages" title="Messages" className={page === "messages" ? "active" : ""} onClick={() => setPage("messages")}><span className="nav-icon">▤</span><span className="nav-label">Messages</span></button>
+        <button aria-label="Paramètres" title="Paramètres" className={page === "settings" ? "active" : ""} onClick={() => setPage("settings")}><span className="nav-icon">⚙</span><span className="nav-label">Paramètres</span></button>
+      </details>
+      <details className="rail-section" open={["features","school","appeal","developers"].includes(page)}>
+        <summary>Établissement & outils</summary>
+        <button aria-label="Classes et plus" title="Classes & Plus" className={page === "features" ? "active" : ""} onClick={() => setPage("features")}><span className="nav-icon">▧</span><span className="nav-label">Classes & Plus</span></button>
+        <button aria-label="Espace scolaire" title="École & communauté" className={page === "school" ? "active" : ""} onClick={() => setPage("school")}><span className="nav-icon">▤</span><span className="nav-label">École & communauté</span></button>
+        <button aria-label="Mes recours" title="Mes recours" className={page === "appeal" ? "active" : ""} onClick={() => setPage("appeal")}><span className="nav-icon">⚖</span><span className="nav-label">Mes recours</span></button>
+        <button aria-label="Développeurs" title="Développeurs" className={page === "developers" ? "active" : ""} onClick={() => setPage("developers")}><span className="nav-icon">⌘</span><span className="nav-label">Développeurs</span></button>
+      </details>
+      {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <details className="rail-section" open={["staff","moderation","support","verification"].includes(page)}>
+        <summary>Administration</summary>
         <button aria-label="Centre du personnel" title="Centre du personnel" className={page === "staff" ? "active" : ""} onClick={() => setPage("staff")}><span className="nav-icon">♙</span><span className="nav-label">Personnel</span></button>
         <button aria-label="Modération" title="Modération" className={page === "moderation" ? "active" : ""} onClick={() => setPage("moderation")}><span className="nav-icon">⚑</span><span className="nav-label">Modération</span></button>
         <button aria-label="Assistance" title="Assistance" className={page === "support" ? "active" : ""} onClick={() => setPage("support")}><span className="nav-icon">?</span><span className="nav-label">Assistance</span></button>
         {user.platform_roles.some((role) => ["admin", "founder"].includes(role)) && <button aria-label="Vérifications" title="Vérifications" className={page === "verification" ? "active" : ""} onClick={() => setPage("verification")}><span className="nav-icon">✓</span><span className="nav-label">Vérifications</span></button>}
-      </>}
+      </details>}
     </nav><small>AGORA · {user.handle}</small></aside>
     <section className="content">
       <header className="topbar"><div><span className="topbar-kicker">ESPACE COMMUNAUTAIRE</span><strong className="topbar-greeting">Bonjour, {user.username}</strong></div><div className="topbar-actions">{page === "servers" && <button className="sidebar-toggle" type="button" onClick={()=>setServerSidebarVisible(value=>{const next=!value;localStorage.setItem("agora-server-sidebar",next?"visible":"hidden");return next;})} aria-expanded={serverSidebarVisible} aria-controls="agora-server-sidebar">{serverSidebarVisible?"Masquer les salons":"Afficher les salons"}</button>}<button className="theme-toggle" type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Activer le thème clair" : "Activer le thème sombre"}>{theme === "dark" ? "☀︎ Thème clair" : "☾ Thème sombre"}</button><RealtimeNotifications token={token}/><button type="button" className="topbar-profile" onClick={()=>setPage("profile")} aria-label={`Ouvrir le profil de ${user.username}`}><span className="rail-avatar">{user.username.trim().slice(0,1).toUpperCase()}</span><span>{user.username}</span></button><button type="button" className="topbar-logout" onClick={logout} aria-label="Se déconnecter" title="Se déconnecter">↪</button></div></header>
