@@ -126,8 +126,8 @@ def publish_bundle(
                 raise HTTPException(status_code=422, detail="Archive invalide : index.html doit être à la racine.")
             unpacked = 0
             for entry in entries:
-                member = PurePosixPath(entry.filename)
-                if member.is_absolute() or ".." in member.parts or entry.filename.startswith("\\\\"):
+                member = PurePosixPath(entry.filename.replace(chr(92), "/"))
+                if member.is_absolute() or ".." in member.parts or (member.parts and ":" in member.parts[0]):
                     raise HTTPException(status_code=422, detail="Archive invalide : chemin interdit.")
                 unpacked += entry.file_size
                 if unpacked > MAX_UNPACKED_BYTES:
