@@ -17,7 +17,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("version", help="New semantic version, e.g. 1.0.1")
     args = parser.parse_args()
-    if not re.fullmatch(r"(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(?:[-+][0-9A-Za-z.-]+)?", args.version):
+    if not re.fullmatch(r"(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)", args.version):
         raise SystemExit("Version invalide : utilise x.y.z.")
     if not (WEB_DIST / "index.html").is_file():
         raise SystemExit("web/dist/index.html absent : lance d'abord le build Web.")
