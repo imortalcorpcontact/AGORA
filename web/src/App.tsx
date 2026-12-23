@@ -619,7 +619,7 @@ export default function App() {
               <label htmlFor="registration-class">Ta classe</label>
               <select id="registration-class" value={registrationClassId} onChange={e=>setRegistrationClassId(e.target.value)} required><option value="">Choisir ta classe</option>{registrationClasses.map(item=><option key={item.id} value={item.id}>{item.name} · {item.school_year}</option>)}</select>
               <label htmlFor="school-card">Photo de ta carte scolaire</label>
-              <input id="school-card" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setSchoolCardFile(event.target.files?.[0] ?? null)} required />{Capacitor.isNativePlatform() && <button type="button" onClick={() => void captureNativePhoto().then(setSchoolCardFile).catch(cause => setError(cause instanceof Error ? cause.message : "Ouverture de la caméra impossible."))}>Prendre une photo</button>}
+              <input id="school-card" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setSchoolCardFile(event.target.files?.[0] ?? null)} />{Capacitor.isNativePlatform() && <button type="button" onClick={() => void captureNativePhoto().then(setSchoolCardFile).catch(cause => setError(cause instanceof Error ? cause.message : "Ouverture de la caméra impossible."))}>Prendre une photo</button>}
               <small>JPEG, PNG ou WebP · 5 Mo maximum. Masque les informations inutiles avant l'envoi.</small>
             </> : <>
               <label htmlFor="requested-role">Ta fonction</label>
@@ -686,7 +686,7 @@ export default function App() {
       {user.account_type === "student" && <>
         <form className="support-composer" onSubmit={submitSchoolCard}>
           <label htmlFor="pending-school-card">Carte scolaire (JPEG, PNG ou WebP · 5 Mo maximum)</label>
-          <input id="pending-school-card" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setSchoolCardFile(event.target.files?.[0] ?? null)} required />{Capacitor.isNativePlatform() && <button type="button" onClick={() => void captureNativePhoto().then(setSchoolCardFile).catch(cause => setError(cause instanceof Error ? cause.message : "Ouverture de la caméra impossible."))}>Prendre une photo</button>}
+          <input id="pending-school-card" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setSchoolCardFile(event.target.files?.[0] ?? null)} />{Capacitor.isNativePlatform() && <button type="button" onClick={() => void captureNativePhoto().then(setSchoolCardFile).catch(cause => setError(cause instanceof Error ? cause.message : "Ouverture de la caméra impossible."))}>Prendre une photo</button>}
           <button type="submit">Envoyer la carte scolaire</button>
         </form>
         <small>La carte est privée, consultable uniquement par les administrateurs et supprimée après leur décision. Masque les informations inutiles.</small>
