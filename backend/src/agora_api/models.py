@@ -775,3 +775,17 @@ class LoginAttempt(Base):
     id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
     fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
     attempted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class ServerEmoji(Base):
+    __tablename__ = "server_emojis"
+    __table_args__ = (
+        UniqueConstraint("server_id", "name", name="uq_server_emoji_name"),
+        CheckConstraint("name ~ '^[a-z0-9_]{2,32}$'", name="ck_server_emoji_name"),
+    )
+    id: Mapped[UUID] = mapped_column(UUIDType(), primary_key=True, default=uuid4)
+    server_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("servers.id", ondelete="CASCADE"), nullable=False, index=True)
+    attachment_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("attachments.id", ondelete="CASCADE"), nullable=False, unique=True)
+    name: Mapped[str] = mapped_column(String(32), nullable=False)
+    creator_user_id: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
