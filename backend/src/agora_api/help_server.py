@@ -7,12 +7,13 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora_api.auth import platform_roles
+from agora_api.auth import platform_roles, require_verified
 from agora_api.database import get_db
 from agora_api.models import PlatformAuditEvent, PlatformSetting, Server, ServerMember, User
 
 router = APIRouter(tags=["official-help-server"])
 DB = Depends(get_db)
+VERIFIED = Depends(require_verified)
 
 
 class HelpServerInput(BaseModel):
@@ -31,7 +32,7 @@ def get_help_server(db: Session) -> Server | None:
 
 
 @router.get("/platform/help-server")
-def read_help_server(user: User, db: Session = DB):
+def read_help_server(user: User = VERIFIED, db: Session = DB):
     server = get_help_server(db)
     return {
         "configured": server is not None,
@@ -42,7 +43,7 @@ def read_help_server(user: User, db: Session = DB):
 
 
 @router.put("/platform/help-server")
-def set_help_server(payload: HelpServerInput, user: User, db: Session = DB):
+def set_help_server(payload: HelpServerInput, user: User = VERIFIED, db: Session = DB):
     if "founder" not in platform_roles(user.id, db):
         raise HTTPException(status_code=403, detail="Action réservée aux fondateurs AGORA.")
     server = db.get(Server, payload.server_id) if payload.server_id else None
