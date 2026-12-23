@@ -60,3 +60,7 @@ La version doit être supérieure à la dernière version publiée. La publicati
 - Tester les mises à jour sur un appareil de test avant diffusion aux utilisateurs.
 - Une mise à jour OTA modifie le code exécuté dans l'application : seuls les fondateurs autorisés peuvent publier.
 - Les notifications push nécessitent encore un projet Firebase/FCM et sa configuration native ; elles ne sont pas déclarées opérationnelles sans ces identifiants.
+
+### Reverse proxy
+
+Si Nginx est placé devant l'API, autorise les archives OTA jusqu'à 110 Mo dans le bloc `server` HTTPS avec `client_max_body_size 110m;`. Le répertoire `/var/lib/agora/mobile-updates` doit être accessible en écriture au compte système qui exécute `agora-api` (le service fourni dans ce dépôt utilise `agora:agora`). Vérifie aussi que `AGORA_PUBLIC_WEB_URL` contient l'URL HTTPS publique utilisée par les téléphones : l'API s'en sert pour annoncer l'URL de téléchargement.
