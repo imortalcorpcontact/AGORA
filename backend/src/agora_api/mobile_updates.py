@@ -148,7 +148,6 @@ def publish_bundle(
     metadata = {"version": version, "checksum": checksum}
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=root, prefix=".latest-", delete=False) as temp:
         json.dump(metadata, temp, separators=(",", ":"))
-        temp.write("\\n")
         metadata_temp = Path(temp.name)
     metadata_temp.replace(_metadata_path())
     return {"published": True, **metadata}
