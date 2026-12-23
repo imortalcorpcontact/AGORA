@@ -62,9 +62,11 @@ def set_help_server(payload: HelpServerInput, user: User = VERIFIED, db: Session
             setting.value = str(server.id)
             setting.updated_by = user.id
         event = "official_help_server_changed"
-        # Ensure the configuring founder is immediately a member.
-        if db.get(ServerMember, (server.id, user.id)) is None:
-            db.add(ServerMember(server_id=server.id, user_id=user.id, role="member"))
+        # Enroll every already-verified account immediately, not only on next login.
+        verified_users = db.scalars(select(User).where(User.verification_status == "verified")).all()
+        for member in verified_users:
+            if db.get(ServerMember, (server.id, member.id)) is None:
+                db.add(ServerMember(server_id=server.id, user_id=member.id, role="member"))
     db.add(PlatformAuditEvent(
         actor_user_id=user.id, event_type=event, reason="Configuration du serveur d'aide officiel",
         details='{"server_id":' + ('null' if server is None else '"' + str(server.id) + '"') + '}',
