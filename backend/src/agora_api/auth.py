@@ -21,6 +21,8 @@ from agora_api.models import (
     LoginChallenge,
     PlatformRole,
     PlatformSetting,
+    Server,
+    ServerMember,
     SchoolCardEvidence,
     TwoFactorSecret,
     User,
@@ -128,6 +130,17 @@ def require_verified(user: User = CURRENT_USER_DEPENDENCY, db: Session = DB) -> 
     ))
     if active_ban is not None:
         raise HTTPException(status_code=403, detail="Ton compte est suspendu. Contacte l'assistance AGORA.")
+    # Keep every verified, non-suspended account in the configured official help server.
+    help_setting = db.get(PlatformSetting, "official_help_server_id")
+    if help_setting is not None and help_setting.value:
+        try:
+            help_server_id = UUID(help_setting.value)
+        except ValueError:
+            help_server_id = None
+        if help_server_id is not None and db.get(Server, help_server_id) is not None:
+            if db.get(ServerMember, (help_server_id, user.id)) is None:
+                db.add(ServerMember(server_id=help_server_id, user_id=user.id, role="member"))
+                db.commit()
     return user
 
 
