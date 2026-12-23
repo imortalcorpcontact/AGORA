@@ -1,4 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
+import { Capacitor } from "@capacitor/core";
+import { Camera, CameraResultType, CameraSource } from "@capacitor/camera";
 import { ModerationQueue } from "./components/ModerationQueue";
 import { StaffPanel } from "./components/StaffPanel";
 import { ReportMessageDialog } from "./components/ReportMessageDialog";
@@ -11,6 +13,23 @@ import { WorkspaceHub } from "./components/WorkspaceHub";
 import { AppealCenter } from "./components/AppealCenter";
 import { DevelopersPage } from "./components/DevelopersPage";
 import { PublicProfile } from "./components/PublicProfile";
+
+
+async function captureNativePhoto(): Promise<File> {
+  const photo = await Camera.getPhoto({
+    quality: 86,
+    allowEditing: true,
+    resultType: CameraResultType.Uri,
+    source: CameraSource.Camera,
+  });
+  if (!photo.webPath) throw new Error("La photo n'a pas pu être récupérée.");
+  const response = await fetch(photo.webPath);
+  if (!response.ok) throw new Error("Impossible de lire la photo prise.");
+  const blob = await response.blob();
+  const mime = blob.type || "image/jpeg";
+  const extension = mime.includes("png") ? "png" : "jpg";
+  return new File([blob], `agora-photo-${Date.now()}.${extension}`, { type: mime, lastModified: Date.now() });
+}
 
 const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 const CHARTER_VERSION = "2026-12-20";
@@ -600,7 +619,7 @@ export default function App() {
               <label htmlFor="registration-class">Ta classe</label>
               <select id="registration-class" value={registrationClassId} onChange={e=>setRegistrationClassId(e.target.value)} required><option value="">Choisir ta classe</option>{registrationClasses.map(item=><option key={item.id} value={item.id}>{item.name} · {item.school_year}</option>)}</select>
               <label htmlFor="school-card">Photo de ta carte scolaire</label>
-              <input id="school-card" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setSchoolCardFile(event.target.files?.[0] ?? null)} required />
+              <input id="school-card" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setSchoolCardFile(event.target.files?.[0] ?? null)} required />{Capacitor.isNativePlatform() && <button type="button" onClick={() => void captureNativePhoto().then(setSchoolCardFile).catch(cause => setError(cause instanceof Error ? cause.message : "Ouverture de la caméra impossible."))}>Prendre une photo</button>}
               <small>JPEG, PNG ou WebP · 5 Mo maximum. Masque les informations inutiles avant l'envoi.</small>
             </> : <>
               <label htmlFor="requested-role">Ta fonction</label>
@@ -667,7 +686,7 @@ export default function App() {
       {user.account_type === "student" && <>
         <form className="support-composer" onSubmit={submitSchoolCard}>
           <label htmlFor="pending-school-card">Carte scolaire (JPEG, PNG ou WebP · 5 Mo maximum)</label>
-          <input id="pending-school-card" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setSchoolCardFile(event.target.files?.[0] ?? null)} required />
+          <input id="pending-school-card" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setSchoolCardFile(event.target.files?.[0] ?? null)} required />{Capacitor.isNativePlatform() && <button type="button" onClick={() => void captureNativePhoto().then(setSchoolCardFile).catch(cause => setError(cause instanceof Error ? cause.message : "Ouverture de la caméra impossible."))}>Prendre une photo</button>}
           <button type="submit">Envoyer la carte scolaire</button>
         </form>
         <small>La carte est privée, consultable uniquement par les administrateurs et supprimée après leur décision. Masque les informations inutiles.</small>
@@ -827,7 +846,7 @@ export default function App() {
                 <button className="danger" type="button" role="menuitem" onClick={()=>void deleteMessage(messageContextMenu.message)}>⌫ Supprimer le message</button>
               </div>}
               {forwardMessage&&<div className="message-forward-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setForwardMessage(null);}}><section className="message-forward-dialog" role="dialog" aria-modal="true" aria-labelledby="forward-title"><h3 id="forward-title">Transférer le message</h3><p>{forwardMessage.content.slice(0,180)}</p><label>Salon de destination</label><select value={forwardChannelId} onChange={event=>setForwardChannelId(event.target.value)}>{channels.filter(channel=>channel.type==="text").map(channel=><option key={channel.id} value={channel.id}># {channel.name}</option>)}</select><div><button type="button" onClick={()=>setForwardMessage(null)}>Annuler</button><button type="button" disabled={!forwardChannelId} onClick={()=>void forwardMessageToChannel()}>Transférer</button></div></section></div>}
-              <form className="message-composer" onSubmit={sendMessage}>{replyTarget&&<div className="reply-preview">Réponse à : {replyTarget.content.slice(0,90)} <button type="button" onClick={()=>setReplyTarget(null)}>×</button></div>}<button type="button" className="composer-add" title="Joindre un fichier" onClick={()=>document.getElementById("server-message-file")?.click()}>＋</button><input value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder={`Envoyer un message dans #${channels.find(item=>item.id===selectedChannel)?.name??"salon"}`} maxLength={10000} /><input id="server-message-file" className="composer-file" type="file" aria-label="Joindre un fichier" onChange={e=>setMessageFile(e.target.files?.[0]??null)}/><button type="submit" title="Envoyer">➤</button></form>
+              <form className="message-composer" onSubmit={sendMessage}>{replyTarget&&<div className="reply-preview">Réponse à : {replyTarget.content.slice(0,90)} <button type="button" onClick={()=>setReplyTarget(null)}>×</button></div>}<button type="button" className="composer-add" title="Joindre un fichier" onClick={()=>document.getElementById("server-message-file")?.click()}>＋</button>{Capacitor.isNativePlatform() && <button type="button" className="composer-add" title="Prendre une photo" onClick={() => void captureNativePhoto().then(setMessageFile).catch(cause => setError(cause instanceof Error ? cause.message : "Ouverture de la caméra impossible."))}>📷</button>}<input value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder={`Envoyer un message dans #${channels.find(item=>item.id===selectedChannel)?.name??"salon"}`} maxLength={10000} /><input id="server-message-file" className="composer-file" type="file" aria-label="Joindre un fichier" onChange={e=>setMessageFile(e.target.files?.[0]??null)}/><button type="submit" title="Envoyer">➤</button></form>
               <button type="button" className="server-settings-entry" onClick={()=>{setServerSettingsOpen(true);window.history.pushState({agora:true},"",`/servers/${selectedServer}/settings`);}}><span className="server-settings-entry-icon">⚙</span><span><strong>Paramètres du serveur</strong><small>Rôles, membres, salons et permissions</small></span><span className="server-settings-entry-arrow">›</span></button>
               </>}
             </>) : <div className="server-home">
