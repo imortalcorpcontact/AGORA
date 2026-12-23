@@ -20,6 +20,10 @@ from agora_api.models import User
 from agora_api.settings import settings
 
 router = APIRouter(prefix="/mobile-updates", tags=["mobile updates"])
+DB = Depends(get_db)
+CURRENT_USER_DEPENDENCY = Depends(current_user)
+BUNDLE_FILE = File(...)
+VERSION_FORM = Form(...)
 MAX_BUNDLE_BYTES = 100 * 1024 * 1024
 MAX_UNPACKED_BYTES = 300 * 1024 * 1024
 VERSION_PATTERN = re.compile(r"^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$")
@@ -105,10 +109,10 @@ def download_bundle(version: str):
 
 @router.post("/publish", status_code=201)
 def publish_bundle(
-    version: str = Form(...),
-    bundle: UploadFile = File(...),
-    actor: User = Depends(current_user),
-    db: Session = Depends(get_db),
+    version: str = VERSION_FORM,
+    bundle: UploadFile = BUNDLE_FILE,
+    actor: User = CURRENT_USER_DEPENDENCY,
+    db: Session = DB,
 ):
     roles = require_staff(actor, db)
     if "founder" not in roles:
