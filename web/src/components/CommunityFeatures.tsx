@@ -288,14 +288,16 @@ export function RealtimeNotifications({token}:{token:string}){
   const [permission,setPermission]=useState<NotificationPermission>(()=>"Notification" in window?Notification.permission:"denied");
   const [quietMode,setQuietMode]=useState(()=>localStorage.getItem("agora-notifications-quiet")==="true");
   useEffect(()=>{
-    let socket:WebSocket|undefined;let active=true;
-    async function start(){
+    let socket:WebSocket|undefined;let active=true;let retryTimer:number|undefined;let attempts=0;
+    const connect=async()=>{
       try{
         const response=await api<{ticket:string}>("/realtime/ticket",token,{method:"POST"});
         if(!active)return;
         const wsBase=API.replace(/^http/,"ws");
-        socket=new WebSocket(`${wsBase}/api/v1/realtime/notifications?ticket=${encodeURIComponent(response.ticket)}`);
-        socket.onmessage=event=>{
+        const current=new WebSocket(`${wsBase}/api/v1/realtime/notifications?ticket=${encodeURIComponent(response.ticket)}`);
+        socket=current;
+        current.onopen=()=>{attempts=0;};
+        current.onmessage=event=>{
           try{
             const data=JSON.parse(event.data) as {items:{id:string;title:string;body:string;created_at:string}[]};
             if(!Array.isArray(data.items)||!data.items.length)return;
@@ -304,9 +306,21 @@ export function RealtimeNotifications({token}:{token:string}){
             if(!quietMode && "Notification" in window && Notification.permission==="granted")data.items.forEach(n=>new Notification(n.title,{body:n.body}));
           }catch{/* Ignore malformed realtime payloads. */}
         };
-      }catch{/* Notifications remain available from the inbox endpoint. */}
-    }
-    void start();return()=>{active=false;socket?.close();};
+        current.onclose=()=>{
+          if(!active)return;
+          attempts=Math.min(attempts+1,6);
+          const delay=Math.min(30000,1000*2**attempts);
+          retryTimer=window.setTimeout(()=>void connect(),delay);
+        };
+        current.onerror=()=>current.close();
+      }catch{
+        if(!active)return;
+        attempts=Math.min(attempts+1,6);
+        retryTimer=window.setTimeout(()=>void connect(),Math.min(30000,1000*2**attempts));
+      }
+    };
+    void connect();
+    return()=>{active=false;if(retryTimer!==undefined)window.clearTimeout(retryTimer);socket?.close();};
   },[token,quietMode]);
   async function enableNotifications(){
     if(!("Notification" in window))return;
