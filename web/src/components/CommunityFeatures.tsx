@@ -110,11 +110,13 @@ export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseC
     let active = true;
     let timer: number | undefined;
     let loading = false;
+    let hasLoaded = false;
     const refresh = async () => {
       if (!active || document.visibilityState === "hidden" || loading) return;
       loading = true;
       try {
         const latest = await api<ChatMessage[]>(`/dm/${selected}/messages`, token);
+        hasLoaded = true;
         if (active) setMessages(current => {
           // Keep the existing array when nothing changed to avoid needless re-renders.
           if (current.length === latest.length && current.every((item, index) =>
@@ -125,7 +127,7 @@ export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseC
           return latest;
         });
       } catch (cause) {
-        if (active && messages.length === 0) {
+        if (active && !hasLoaded) {
           setError(cause instanceof Error ? cause.message : "Messages indisponibles.");
         }
       } finally {
