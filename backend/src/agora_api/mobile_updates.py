@@ -129,7 +129,8 @@ def publish_bundle(
             for entry in entries:
                 member = PurePosixPath(entry.filename.replace(chr(92), "/"))
                 mode = entry.external_attr >> 16
-                if (member.is_absolute() or ".." in member.parts or (member.parts and ":" in member.parts[0])\n                        or stat.S_ISLNK(mode)):
+                if (member.is_absolute() or ".." in member.parts or (member.parts and ":" in member.parts[0])
+                        or stat.S_ISLNK(mode)):
                     raise HTTPException(status_code=422, detail="Archive invalide : chemin interdit.")
                 unpacked += entry.file_size
                 if unpacked > MAX_UNPACKED_BYTES:
