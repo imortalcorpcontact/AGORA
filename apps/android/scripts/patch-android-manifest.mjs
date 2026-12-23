@@ -25,17 +25,17 @@ console.log("Permissions Android AGORA configurées.");
 // version used by the Capacitor OTA updater.
 const variablesPath = resolve("android/variables.gradle");
 let variables = await readFile(variablesPath, "utf8");
-if (!/compileSdkVersion\\s*=\\s*\\d+/.test(variables)) {
+if (!/compileSdkVersion\s*=\s*\d+/.test(variables)) {
   throw new Error("compileSdkVersion not found in android/variables.gradle");
 }
-variables = variables.replace(/compileSdkVersion\\s*=\\s*\\d+/, "compileSdkVersion = 35");
-variables = variables.replace(/targetSdkVersion\\s*=\\s*\\d+/, "targetSdkVersion = 35");
+variables = variables.replace(/compileSdkVersion\s*=\s*\d+/, "compileSdkVersion = 35");
+variables = variables.replace(/targetSdkVersion\s*=\s*\d+/, "targetSdkVersion = 35");
 await writeFile(variablesPath, variables, "utf8");
 
 const rootGradlePath = resolve("android/build.gradle");
 let rootGradle = await readFile(rootGradlePath, "utf8");
 rootGradle = rootGradle.replace(
-  /com\\.android\\.tools\\.build:gradle:[0-9.]+/g,
+  /com\.android\.tools\.build:gradle:[0-9.]+/g,
   "com.android.tools.build:gradle:8.6.1"
 );
 if (!rootGradle.includes("com.android.tools.build:gradle:8.6.1")) {
@@ -45,7 +45,7 @@ await writeFile(rootGradlePath, rootGradle, "utf8");
 
 const wrapperPath = resolve("android/gradle/wrapper/gradle-wrapper.properties");
 let wrapper = await readFile(wrapperPath, "utf8");
-wrapper = wrapper.replace(/gradle-[0-9.]+-all\\.zip/, "gradle-8.7-all.zip");
+wrapper = wrapper.replace(/gradle-[0-9.]+-all\.zip/, "gradle-8.7-all.zip");
 if (!wrapper.includes("gradle-8.7-all.zip")) {
   throw new Error("Unable to set Gradle 8.7 wrapper");
 }
