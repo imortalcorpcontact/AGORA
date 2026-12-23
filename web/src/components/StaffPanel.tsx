@@ -55,6 +55,8 @@ export function StaffPanel({token,roles,username}:Props) {
   const [selectedRole,setSelectedRole]=useState("moderator");
   const [managedAccounts,setManagedAccounts]=useState<ManagedAccount[]>([]);
   const [managedServers,setManagedServers]=useState<ManagedServer[]>([]);
+  const [officialHelpServerId,setOfficialHelpServerId]=useState("");
+  const [officialHelpServerName,setOfficialHelpServerName]=useState("");
   const [managedSuggestions,setManagedSuggestions]=useState<ManagedSuggestion[]>([]);
   const [managementQuery,setManagementQuery]=useState("");
   const [auditEvents,setAuditEvents]=useState<AuditEvent[]>([]);
@@ -200,6 +202,25 @@ export function StaffPanel({token,roles,username}:Props) {
     }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
   }
 
+  async function loadOfficialHelpServer(){
+    try{
+      const r=await fetch(`${API}/api/v1/platform/help-server`,{headers:{Authorization:`Bearer ${token}`}});
+      const data=await r.json();if(!r.ok)throw new Error(readableApiError(data.detail,"Chargement du serveur d'aide impossible."));
+      setOfficialHelpServerId(data.server?.id??"");setOfficialHelpServerName(data.server?.name??"");
+    }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}
+  }
+  async function designateHelpServer(server:ManagedServer|null){
+    const label=server?server.name:"aucun serveur";
+    if(!window.confirm(server?`Définir « ${label} » comme serveur d'aide obligatoire pour tous les comptes vérifiés ?`:"Désactiver le serveur d'aide obligatoire ?"))return;
+    setBusy("help-server");setError("");
+    try{
+      const r=await fetch(`${API}/api/v1/platform/help-server`,{method:"PUT",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({server_id:server?.id??null})});
+      const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(readableApiError(data.detail,"Configuration refusée."));
+      setOfficialHelpServerId(data.server_id??"");setOfficialHelpServerName(server?.name??"");
+      setNotice(server?`« ${label} » est maintenant le serveur d'aide officiel. Les membres vérifiés y sont ajoutés.`:"Serveur d'aide obligatoire désactivé.");
+    }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setBusy("");}
+  }
+
   async function removeServer(server:ManagedServer){
     if(!window.confirm(`Supprimer définitivement le serveur « ${server.name} » et son contenu ?`))return;
     setBusy(server.id);setError("");
@@ -228,7 +249,7 @@ export function StaffPanel({token,roles,username}:Props) {
       {founder&&<button className={tab==="safety"?"active":""} onClick={()=>{setTab("safety");void loadSafety();}}>Sécurité & sanctions</button>}
       {(admin||founder)&&<button className={tab==="verification"?"active":""} onClick={()=>setTab("verification")}>Comptes</button>}
       {(admin||founder)&&<button className={tab==="accounts"?"active":""} onClick={()=>{setTab("accounts");void loadManagement("accounts");}}>Gestion des comptes</button>}
-      {(admin||founder)&&<button className={tab==="servers"?"active":""} onClick={()=>{setTab("servers");void loadManagement("servers");}}>Serveurs</button>}
+      {(admin||founder)&&<button className={tab==="servers"?"active":""} onClick={()=>{setTab("servers");void loadManagement("servers");void loadOfficialHelpServer();}}>Serveurs</button>}
       {(admin||founder)&&<button className={tab==="suggestions"?"active":""} onClick={()=>{setTab("suggestions");void loadManagement("suggestions");}}>Suggestions</button>}
       <button className={tab==="reports"?"active":""} onClick={()=>setTab("reports")}>Signalements</button>
       <button className={tab==="support"?"active":""} onClick={()=>setTab("support")}>Assistance</button>
@@ -283,7 +304,7 @@ export function StaffPanel({token,roles,username}:Props) {
       {!loading&&filtered.length===0&&<p>Aucun compte correspondant.</p>}
     </div>}
     {tab==="accounts"&&(admin||founder)&&<div className="staff-card"><div className="staff-card-head"><div><h2>Gestion des comptes</h2><p>Recherche, consultation et suspension des comptes. Les fondateurs sont protégés.</p></div><button onClick={()=>void loadManagement("accounts")}>Actualiser</button></div><input className="staff-search" value={managementQuery} onChange={e=>setManagementQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void loadManagement("accounts");}} placeholder="Nom, identifiant ou e-mail…"/>{loading?<p>Chargement…</p>:managedAccounts.map(member=><article className="staff-user" key={member.id}><div><strong>{member.username} <small>@{member.handle}</small></strong><p>{member.email}</p><span>{member.roles.join(", ")||"Membre"} · {member.verification_status} · {member.suspended?"Suspendu":"Actif"}</span></div><div className="staff-user-actions"><button disabled={!!busy||member.roles.includes("founder")} onClick={()=>void accountAction(member,member.suspended?"restore":"suspend")}>{busy===member.id?"…":member.suspended?"Réactiver":"Suspendre"}</button><button className="danger-button" disabled={!!busy||member.roles.includes("founder")} onClick={()=>void deleteAccount(member)}>{busy===member.id?"…":"Supprimer"}</button></div></article>)}</div>}
-    {tab==="servers"&&(admin||founder)&&<div className="staff-card"><div className="staff-card-head"><div><h2>Gestion des serveurs</h2><p>Consulte les communautés et supprime celles qui enfreignent les règles.</p></div><button onClick={()=>void loadManagement("servers")}>Actualiser</button></div><input className="staff-search" value={managementQuery} onChange={e=>setManagementQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void loadManagement("servers");}} placeholder="Nom du serveur ou propriétaire…"/>{loading?<p>Chargement…</p>:managedServers.map(server=><article className="staff-user" key={server.id}><div><strong>{server.name}</strong><p>{server.category||"Sans catégorie"} · {server.visibility} · créé par @{server.owner_handle}</p><span>{server.description||"Aucune description"}</span></div><div className="staff-user-actions"><button className="danger-button" disabled={!!busy} onClick={()=>void removeServer(server)}>{busy===server.id?"Suppression…":"Supprimer"}</button></div></article>)}</div>}
+    {tab==="servers"&&(admin||founder)&&<div className="staff-card"><div className="staff-card-head"><div><h2>Gestion des serveurs</h2><p>Consulte les communautés et configure le serveur d’aide officiel.</p></div><button onClick={()=>{void loadManagement("servers");void loadOfficialHelpServer();}}>Actualiser</button></div><section className="staff-user"><div><strong>Serveur d’aide obligatoire</strong><p>{officialHelpServerId?`Actuellement : ${officialHelpServerName||officialHelpServerId}`:"Aucun serveur désigné."}</p><span>Tous les comptes vérifiés seront membres de ce serveur. Les membres ne pourront pas le quitter ni être expulsés par l’équipe locale.</span></div><div className="staff-user-actions"><button disabled={!!busy||!officialHelpServerId} onClick={()=>void designateHelpServer(null)}>Désactiver</button></div></section><input className="staff-search" value={managementQuery} onChange={e=>setManagementQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void loadManagement("servers");}} placeholder="Nom du serveur ou propriétaire…"/>{loading?<p>Chargement…</p>:managedServers.map(server=><article className="staff-user" key={server.id}><div><strong>{server.name}</strong><p>{server.category||"Sans catégorie"} · {server.visibility} · créé par @{server.owner_handle}</p><span>{server.description||"Aucune description"}</span></div><div className="staff-user-actions"><button disabled={!!busy||officialHelpServerId===server.id} onClick={()=>void designateHelpServer(server)}>{officialHelpServerId===server.id?"Serveur d’aide officiel":"Définir comme serveur d’aide"}</button><button className="danger-button" disabled={!!busy||officialHelpServerId===server.id} onClick={()=>void removeServer(server)}>{busy===server.id?"Suppression…":"Supprimer"}</button></div></article>)}</div>}
     {tab==="suggestions"&&(admin||founder)&&<div className="staff-card"><div className="staff-card-head"><div><h2>Gestion des suggestions</h2><p>Consulte les idées proposées et supprime les doublons ou contenus inappropriés.</p></div><button onClick={()=>void loadManagement("suggestions")}>Actualiser</button></div>{loading?<p>Chargement…</p>:managedSuggestions.map(item=><article className="staff-user" key={item.id}><div><strong>{item.title}</strong><p>{item.category} · {item.status} · {item.votes} vote(s)</p><span>{item.description}</span></div><div className="staff-user-actions"><button className="danger-button" disabled={!!busy} onClick={()=>void removeSuggestion(item)}>{busy===item.id?"Suppression…":"Supprimer"}</button></div></article>)}{!loading&&managedSuggestions.length===0&&<p>Aucune suggestion.</p>}</div>}
     {tab==="verification"&&(admin||founder)&&<VerificationQueue token={token}/>} 
     {tab==="reports"&&(moderator||admin||founder)&&<ModerationQueue token={token}/>}
