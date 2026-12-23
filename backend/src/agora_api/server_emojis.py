@@ -7,7 +7,8 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from sqlalchemy import select
+from fastapi.responses import FileResponse
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agora_api.auth import require_verified
@@ -60,7 +61,7 @@ async def create_server_emoji(
         raise HTTPException(status_code=422, detail="Le nom doit contenir au moins 2 caractères.")
     if db.scalar(select(ServerEmoji.id).where(ServerEmoji.server_id == server_id, ServerEmoji.name == normalized)):
         raise HTTPException(status_code=409, detail="Un émoji porte déjà ce nom dans ce serveur.")
-    count = db.scalar(select(__import__("sqlalchemy").func.count()).select_from(ServerEmoji).where(ServerEmoji.server_id == server_id)) or 0
+    count = db.scalar(select(func.count()).select_from(ServerEmoji).where(ServerEmoji.server_id == server_id)) or 0
     if count >= MAX_EMOJIS_PER_SERVER:
         raise HTTPException(status_code=409, detail=f"Limite de {MAX_EMOJIS_PER_SERVER} émojis personnalisés par serveur atteinte.")
     mime = (file.content_type or "").lower()
