@@ -106,9 +106,47 @@ export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseC
   }, [mode]);
 
   useEffect(() => {
-    if (selected) void api<ChatMessage[]>(`/dm/${selected}/messages`, token).then(setMessages)
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Messages indisponibles."));
-  }, [selected, token]);
+    if (!selected || (mode !== "friends" && mode !== "messages")) return;
+    let active = true;
+    let timer: number | undefined;
+    let loading = false;
+    const refresh = async () => {
+      if (!active || document.visibilityState === "hidden" || loading) return;
+      loading = true;
+      try {
+        const latest = await api<ChatMessage[]>(`/dm/${selected}/messages`, token);
+        if (active) setMessages(current => {
+          // Keep the existing array when nothing changed to avoid needless re-renders.
+          if (current.length === latest.length && current.every((item, index) =>
+            item.id === latest[index]?.id &&
+            item.content === latest[index]?.content &&
+            item.attachments?.length === latest[index]?.attachments?.length
+          )) return current;
+          return latest;
+        });
+      } catch (cause) {
+        if (active && messages.length === 0) {
+          setError(cause instanceof Error ? cause.message : "Messages indisponibles.");
+        }
+      } finally {
+        loading = false;
+        if (active) timer = window.setTimeout(() => void refresh(), 4000);
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        if (timer !== undefined) window.clearTimeout(timer);
+        void refresh();
+      }
+    };
+    void refresh();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      active = false;
+      if (timer !== undefined) window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [selected, token, mode]);
 
   async function uploadProfileAsset(kind:"avatar"|"banner", file:File) {
     const form=new FormData();form.append("file",file);
