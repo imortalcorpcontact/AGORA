@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from agora_api.auth import platform_roles, require_verified
@@ -28,7 +28,7 @@ def enforce_server_membership_limit(user: User, db: Session) -> None:
     # Platform staff retain access for moderation and support duties.
     if platform_roles(user.id, db).intersection({"founder", "admin"}):
         return
-    joined = db.scalar(select(__import__("sqlalchemy").func.count()).select_from(ServerMember).where(
+    joined = db.scalar(select(func.count()).select_from(ServerMember).where(
         ServerMember.user_id == user.id,
     )) or 0
     if joined >= MAX_JOINED_SERVERS:
