@@ -21,6 +21,22 @@ router = APIRouter(tags=["community"])
 DB = Depends(get_db)
 VERIFIED_USER_DEPENDENCY = Depends(require_verified)
 
+MAX_JOINED_SERVERS = 100
+
+
+def enforce_server_membership_limit(user: User, db: Session) -> None:
+    # Platform staff retain access for moderation and support duties.
+    if platform_roles(user.id, db).intersection({"founder", "admin"}):
+        return
+    joined = db.scalar(select(__import__("sqlalchemy").func.count()).select_from(ServerMember).where(
+        ServerMember.user_id == user.id,
+    )) or 0
+    if joined >= MAX_JOINED_SERVERS:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Tu as atteint la limite de {MAX_JOINED_SERVERS} serveurs. Quitte un serveur avant d'en rejoindre un autre.",
+        )
+
 
 def active_sanctions(user_id: UUID, db: Session) -> list[UserSanction]:
     now = datetime.now(UTC)
@@ -76,6 +92,7 @@ class ChannelInput(BaseModel):
 @router.post("/servers", status_code=201)
 def create_server(payload: ServerInput, user: User = VERIFIED_USER_DEPENDENCY, db: Session = DB):
     enforce_not_banned(user, db)
+    enforce_server_membership_limit(user, db)
     if payload.visibility not in {"public", "private", "request"}:
         raise HTTPException(status_code=422, detail="Visibilité invalide.")
     enrollment = db.scalar(
@@ -145,6 +162,7 @@ def join_server(server_id: UUID, payload: JoinRequestInput | None = None, user: 
         db.add(ServerMember(server_id=server_id, user_id=user.id, role="member"))
         db.commit()
         return {"server_id": str(server_id), "joined": True, "staff_bypass": True}
+    enforce_server_membership_limit(user, db)
     if server.visibility == "private":
         raise HTTPException(status_code=404, detail="Serveur introuvable ou privé.")
     if server.visibility == "request":
@@ -209,6 +227,9 @@ def decide_join_request(
     if item is None or item.server_id != server_id or item.status != "pending":
         raise HTTPException(status_code=404, detail="Demande introuvable ou déjà traitée.")
     if decision == "approve":
+        applicant = db.get(User, item.user_id)
+        if applicant is not None:
+            enforce_server_membership_limit(applicant, db)
         if db.get(ServerMember, (server_id, item.user_id)) is None:
             db.add(ServerMember(server_id=server_id, user_id=item.user_id, role="member"))
         item.status = "approved"
