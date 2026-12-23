@@ -54,8 +54,8 @@ console.log("Android compile/target SDK 35, AGP 8.6.1 et Gradle 8.7 configurés.
 
 const appGradlePath = resolve("android/app/build.gradle");
 let appGradle = await readFile(appGradlePath, "utf8");
-appGradle = appGradle.replace(/versionCode\\s+\\d+/, "versionCode 2");
-appGradle = appGradle.replace(/versionName\\s+["'][^"']+["']/, 'versionName "1.0.0"');
+appGradle = appGradle.replace(/versionCode\s+\d+/, "versionCode 2");
+appGradle = appGradle.replace(/versionName\s+["'][^"']+["']/, 'versionName "1.0.0"');
 if (!appGradle.includes("versionCode 2") || !appGradle.includes('versionName "1.0.0"')) {
   throw new Error("Unable to set AGORA Android version 1.0.0 (code 2)");
 }
