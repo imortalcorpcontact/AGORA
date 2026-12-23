@@ -382,6 +382,15 @@ export default function App() {
     return()=>{active=false;};
   },[token,selectedChannel,selectedServer]);
   useEffect(()=>{
+    const hash=window.location.hash;
+    if(!hash.startsWith("#message-"))return;
+    const messageId=hash.slice("#message-".length);
+    if(!messageId||!messages.some(item=>item.id===messageId))return;
+    const timer=window.setTimeout(()=>document.getElementById(`message-${messageId}`)?.scrollIntoView({behavior:"smooth",block:"center"}),80);
+    return()=>window.clearTimeout(timer);
+  },[messages,selectedServer,selectedChannel]);
+
+  useEffect(()=>{
     if(!token||!selectedChannel||!messageText.trim())return;
     const timer=window.setTimeout(()=>{void fetch(`${API}/api/v1/workspace/channels/${selectedChannel}/draft`,{
       method:"PUT",headers:{"Authorization":`Bearer ${token}`,"Content-Type":"application/json"},
@@ -527,6 +536,13 @@ export default function App() {
     try{await request(`/workspace/messages/${messageId}/pin`,token,{method:"POST"});setNotice("Message épinglé.");await loadPins();}
     catch(cause){setError(cause instanceof Error?cause.message:"Épinglage impossible.");}
   }
+  async function copyMessageLink(messageId:string){
+    const url=new URL(`/servers/${selectedServer}/channels/${selectedChannel}#message-${messageId}`,window.location.origin).toString();
+    try{await navigator.clipboard.writeText(url);setNotice("Lien du message copié.");}
+    catch{setNotice("Impossible de copier le lien. Vérifie les autorisations du navigateur.");}
+    setMessageContextMenu(null);
+  }
+
   async function deleteMessage(message:Message){
     if(!window.confirm("Supprimer définitivement ce message ?"))return;
     try{await request(`/messages/${message.id}`,token,{method:"DELETE"});setMessages(current=>current.filter(item=>item.id!==message.id));setMessageContextMenu(null);setNotice("Message supprimé.");}
@@ -850,6 +866,7 @@ export default function App() {
                 <button type="button" role="menuitem" onClick={()=>{void pinMessage(messageContextMenu.message.id);setMessageContextMenu(null);}}>⌑ Épingler le message</button>
                 <button type="button" role="menuitem" onClick={()=>{setForwardMessage(messageContextMenu.message);setForwardChannelId(selectedChannel);setMessageContextMenu(null);}}>➦ Transférer</button>
                 <button type="button" role="menuitem" onClick={()=>{void navigator.clipboard?.writeText(messageContextMenu.message.content);setMessageContextMenu(null);setNotice("Message copié.");}}>▢ Copier le texte</button>
+                <button type="button" role="menuitem" onClick={()=>void copyMessageLink(messageContextMenu.message.id)}>🔗 Copier le lien du message</button>
                 <button className="danger" type="button" role="menuitem" onClick={()=>void deleteMessage(messageContextMenu.message)}>⌫ Supprimer le message</button>
               </div>}
               {forwardMessage&&<div className="message-forward-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setForwardMessage(null);}}><section className="message-forward-dialog" role="dialog" aria-modal="true" aria-labelledby="forward-title"><h3 id="forward-title">Transférer le message</h3><p>{forwardMessage.content.slice(0,180)}</p><label>Salon de destination</label><select value={forwardChannelId} onChange={event=>setForwardChannelId(event.target.value)}>{channels.filter(channel=>channel.type==="text").map(channel=><option key={channel.id} value={channel.id}># {channel.name}</option>)}</select><div><button type="button" onClick={()=>setForwardMessage(null)}>Annuler</button><button type="button" disabled={!forwardChannelId} onClick={()=>void forwardMessageToChannel()}>Transférer</button></div></section></div>}
