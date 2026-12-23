@@ -12,7 +12,9 @@
     "@vitejs/plugin-react": "^4.3.4",
     "vite": "^6.0.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "@capacitor/core": "^6.2.0",
+    "@capgo/capacitor-updater": "lts-v6"
   },
   "devDependencies": {
     "typescript": "~5.7.2",
