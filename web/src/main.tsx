@@ -1,4 +1,5 @@
 import { Capacitor } from "@capacitor/core";
+import { App as NativeApp } from "@capacitor/app";
 import { CapacitorUpdater } from "@capgo/capacitor-updater";
 import React from "react";
 import ReactDOM from "react-dom/client";
@@ -16,6 +17,10 @@ if ("serviceWorker" in navigator && import.meta.env.PROD && !Capacitor.isNativeP
 }
 
 if (Capacitor.isNativePlatform()) {
+  void NativeApp.addListener("backButton", ({ canGoBack }) => {
+    if (canGoBack) window.history.back();
+    else void NativeApp.exitApp();
+  });
   void CapacitorUpdater.notifyAppReady().catch((error) => {
     console.error("AGORA native bundle readiness check failed", error);
   });
