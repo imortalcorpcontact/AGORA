@@ -78,6 +78,8 @@ export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseC
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [dmText, setDmText] = useState("");
   const [dmFile, setDmFile] = useState<File | null>(null);
+  const [dmSearch,setDmSearch]=useState("");
+  const visibleDmMessages=messages.filter(item=>!dmSearch.trim()||[item.content,...(item.attachments??[]).map(file=>file.filename)].some(value=>value.toLocaleLowerCase("fr").includes(dmSearch.trim().toLocaleLowerCase("fr"))));
   const [friendQuery,setFriendQuery]=useState("");
   const visibleFriends=friends.filter(friend=>`${friend.username} ${friend.handle}`.toLocaleLowerCase("fr").includes(friendQuery.trim().toLocaleLowerCase("fr")));
 
@@ -206,17 +208,19 @@ export function ProfileFriends({ token, user, mode, onOpenConversation, onCloseC
       </header>
       {error && <p className="form-error" role="alert">{error}</p>}
       <section className="feature-panel dm-panel dm-full-page">
-        <div className="dm-history">{messages.map(item => <article key={item.id} className={item.sender_id === user.id ? "mine" : ""}>
+        <label className="community-filter dm-search"><span>⌕</span><input type="search" value={dmSearch} onChange={event=>setDmSearch(event.target.value)} placeholder="Rechercher dans cette conversation…" aria-label="Rechercher dans cette conversation"/>{dmSearch&&<button type="button" onClick={()=>setDmSearch("")}>Effacer</button>}</label>
+        <div className="dm-history" aria-live="polite">{visibleDmMessages.length===0?<p className="quiet">{dmSearch?"Aucun message ne correspond à cette recherche.":"Aucun message pour le moment. Lance la conversation !"}</p>:visibleDmMessages.map(item => <article key={item.id} className={item.sender_id === user.id ? "mine" : ""}>
           <p>{item.content}</p>
           {item.attachments?.map(attachment => <ChatAttachmentView key={attachment.id} token={token} attachment={attachment} onError={setError}/>)}
           <small>{new Date(item.created_at).toLocaleString("fr-FR")}</small>
         </article>)}</div>
         <form className="inline-form" onSubmit={sendDm}>
           <input value={dmText} onChange={e => setDmText(e.target.value)} placeholder="Écrire un message privé…" maxLength={10000}/>
-          <input type="file" onChange={e => setDmFile(e.target.files?.[0] ?? null)}/>
-          <button type="submit">Envoyer</button>
+          <label className="dm-file-picker"><input type="file" onChange={e => setDmFile(e.target.files?.[0] ?? null)}/>{dmFile?`📎 ${dmFile.name}`:"Joindre un fichier"}</label>
+          {dmFile&&<button type="button" onClick={()=>setDmFile(null)} aria-label="Retirer la pièce jointe">×</button>}
+          <button type="submit" disabled={!dmText.trim()&&!dmFile}>Envoyer</button>
         </form>
-      </section>
+      </section>>
     </main>;
   }
 
