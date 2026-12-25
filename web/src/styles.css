@@ -4278,3 +4278,474 @@ button:disabled { cursor:not-allowed;filter:saturate(.45); }
   html { scroll-behavior:auto; }
   *,*::before,*::after { animation-duration:.01ms !important;transition-duration:.01ms !important; }
 }
+/* AGORA server workspace — focused redesign, isolated from every other page. */
+@media (min-width: 701px) {
+  .server-workspace {
+    display: grid !important;
+    grid-template-columns: minmax(292px, 326px) minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    gap: 0 !important;
+    height: calc(100dvh - 150px) !important;
+    min-height: 520px !important;
+    max-height: calc(100dvh - 150px) !important;
+    overflow: hidden !important;
+    border: 1px solid rgba(160,150,220,.16) !important;
+    border-radius: 18px !important;
+    background: var(--ag-surface, #111522) !important;
+    box-shadow: 0 18px 54px rgba(0,0,0,.18) !important;
+  }
+  .server-workspace:has(.member-sidebar) {
+    grid-template-columns: minmax(292px, 326px) minmax(0,1fr) !important;
+  }
+  .server-workspace .server-list {
+    display: grid !important;
+    grid-template-columns: 76px minmax(0,1fr) !important;
+    grid-template-rows: minmax(0,1fr) auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: none !important;
+    overflow: hidden !important;
+    border-right: 1px solid rgba(160,150,220,.14) !important;
+    background: rgba(18,21,34,.96) !important;
+  }
+  .server-workspace .server-icon-rail {
+    grid-column: 1 !important;
+    grid-row: 1 / 3 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 14px !important;
+    width: 76px !important;
+    min-width: 76px !important;
+    padding: 16px 7px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    border-right: 1px solid rgba(160,150,220,.12) !important;
+    background: rgba(10,13,23,.5) !important;
+  }
+  .server-workspace .server-list-heading {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: 100% !important;
+    padding: 0 !important;
+  }
+  .server-workspace .server-list-heading > span,
+  .server-workspace .channel-server-picker > small {
+    display: block !important;
+    color: var(--ag-muted, #9896ad) !important;
+    font-size: 8px !important;
+    font-weight: 800 !important;
+    letter-spacing: .12em !important;
+    text-align: center !important;
+  }
+  .server-workspace .server-list-heading > button,
+  .server-workspace .channel-server-picker > button {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 5px !important;
+    width: 60px !important;
+    min-width: 60px !important;
+    min-height: 66px !important;
+    padding: 7px 3px !important;
+    border: 1px solid transparent !important;
+    border-radius: 13px !important;
+    background: transparent !important;
+    color: var(--ag-text, #f3f1ff) !important;
+    font-size: 9px !important;
+    line-height: 1.15 !important;
+    text-align: center !important;
+    white-space: normal !important;
+    overflow: hidden !important;
+  }
+  .server-workspace .server-list-heading > button {
+    width: 42px !important;
+    min-width: 42px !important;
+    min-height: 42px !important;
+    border-radius: 14px !important;
+    background: rgba(149,133,255,.13) !important;
+    color: #c9bdff !important;
+    font-size: 21px !important;
+  }
+  .server-workspace .channel-server-picker {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 7px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+  }
+  .server-workspace .server-guild-avatar {
+    display: grid !important;
+    place-items: center !important;
+    width: 42px !important;
+    height: 42px !important;
+    min-width: 42px !important;
+    border-radius: 14px !important;
+    font-size: 12px !important;
+    font-weight: 800 !important;
+    background: linear-gradient(145deg, rgba(160,145,255,.3), rgba(90,190,190,.18)) !important;
+    border: 1px solid rgba(190,178,255,.22) !important;
+  }
+  .server-workspace .server-guild-name {
+    display: block !important;
+    width: 100% !important;
+    max-width: 64px !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    font-size: 9px !important;
+    color: var(--ag-muted, #aaa7bb) !important;
+  }
+  .server-workspace .channel-server-picker > button.selected {
+    background: rgba(149,133,255,.14) !important;
+    border-color: rgba(169,151,255,.38) !important;
+    box-shadow: inset 3px 0 #a995ff !important;
+  }
+  .server-workspace .channel-sidebar {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 14px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    padding: 18px 13px 12px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    background: linear-gradient(180deg, rgba(29,31,48,.94), rgba(20,23,37,.98)) !important;
+  }
+  .server-workspace .channel-server-title {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    min-height: 58px !important;
+    margin: -4px -2px 3px !important;
+    padding: 0 2px 13px !important;
+    border-bottom: 1px solid rgba(160,150,220,.14) !important;
+  }
+  .server-workspace .channel-server-identity {
+    display: grid !important;
+    gap: 5px !important;
+    min-width: 0 !important;
+  }
+  .server-workspace .channel-server-kicker {
+    color: #a99aff !important;
+    font-size: 8px !important;
+    font-weight: 800 !important;
+    letter-spacing: .14em !important;
+  }
+  .server-workspace .channel-server-identity strong {
+    overflow: hidden !important;
+    color: var(--ag-text, #f5f2ff) !important;
+    font-size: 13px !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+  .server-workspace .channel-server-actions {
+    display: flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+  }
+  .server-workspace .channel-server-actions button {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 5px !important;
+    min-width: 32px !important;
+    height: 32px !important;
+    padding: 0 8px !important;
+    border: 1px solid rgba(160,150,220,.17) !important;
+    border-radius: 9px !important;
+    background: rgba(149,133,255,.1) !important;
+    color: #d3caff !important;
+    cursor: pointer !important;
+  }
+  .server-workspace .channel-server-actions .channel-server-manage span {
+    font-size: 10px !important;
+    font-weight: 700 !important;
+  }
+  .server-workspace .server-channel-category {
+    display: grid !important;
+    gap: 4px !important;
+    margin: 0 !important;
+  }
+  .server-workspace .channel-group-title {
+    display: flex !important;
+    justify-content: space-between !important;
+    padding: 4px 5px !important;
+    color: var(--ag-muted, #a19db2) !important;
+    font-size: 9px !important;
+    font-weight: 800 !important;
+    letter-spacing: .12em !important;
+  }
+  .server-workspace .server-channel-category > button {
+    display: flex !important;
+    align-items: center !important;
+    gap: 9px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 36px !important;
+    padding: 7px 9px !important;
+    border: 1px solid transparent !important;
+    border-radius: 9px !important;
+    background: transparent !important;
+    color: #b7b6c8 !important;
+    font-size: 11px !important;
+    text-align: left !important;
+  }
+  .server-workspace .server-channel-category > button.selected {
+    border-color: rgba(169,151,255,.28) !important;
+    background: rgba(149,133,255,.14) !important;
+    color: #f3efff !important;
+    box-shadow: inset 2px 0 #a995ff !important;
+  }
+  .server-workspace .channel-kind {
+    color: #a99aff !important;
+    font-size: 14px !important;
+  }
+  .server-workspace .channel-create-form {
+    display: grid !important;
+    grid-template-columns: minmax(0,1fr) 66px 32px !important;
+    gap: 5px !important;
+    margin-top: auto !important;
+    padding-top: 12px !important;
+    border-top: 1px solid rgba(160,150,220,.13) !important;
+  }
+  .server-workspace .channel-create-form input,
+  .server-workspace .channel-create-form select {
+    min-width: 0 !important;
+    height: 34px !important;
+    padding: 0 7px !important;
+    border: 1px solid rgba(160,150,220,.18) !important;
+    border-radius: 8px !important;
+    background: rgba(8,11,20,.42) !important;
+    color: var(--ag-text, #f2efff) !important;
+    font-size: 9px !important;
+  }
+  .server-workspace .channel-create-form button {
+    border: 0 !important;
+    border-radius: 9px !important;
+    background: linear-gradient(135deg,#9c8bff,#7dc9c2) !important;
+    color: #171526 !important;
+    font-size: 18px !important;
+  }
+  .server-workspace .guild-user-panel {
+    grid-column: 2 !important;
+    grid-row: 2 !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 7px !important;
+    min-width: 0 !important;
+    padding: 10px 11px !important;
+    border-top: 1px solid rgba(160,150,220,.15) !important;
+    background: rgba(10,13,23,.58) !important;
+  }
+  .server-workspace .guild-user-profile {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    align-items: center !important;
+    gap: 8px !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    text-align: left !important;
+  }
+  .server-workspace .guild-user-avatar {
+    display: grid !important;
+    place-items: center !important;
+    width: 32px !important;
+    height: 32px !important;
+    flex: 0 0 32px !important;
+    border-radius: 11px !important;
+    background: rgba(149,133,255,.22) !important;
+  }
+  .server-workspace .guild-user-identity {
+    display: grid !important;
+    min-width: 0 !important;
+    gap: 2px !important;
+  }
+  .server-workspace .guild-user-identity strong {
+    overflow: hidden !important;
+    font-size: 10px !important;
+    text-overflow: ellipsis !important;
+  }
+  .server-workspace .guild-user-identity small {
+    color: #7bc9b7 !important;
+    font-size: 9px !important;
+  }
+  .server-workspace .chat-panel {
+    display: flex !important;
+    flex-direction: column !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: none !important;
+    overflow: hidden !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: radial-gradient(ellipse at 50% 0%, rgba(108,91,178,.08), transparent 46%), var(--ag-surface, #111522) !important;
+  }
+  .server-workspace .channel-heading {
+    flex: 0 0 auto !important;
+    min-height: 62px !important;
+    padding: 13px 20px !important;
+    border-bottom: 1px solid rgba(160,150,220,.14) !important;
+    background: rgba(17,20,33,.8) !important;
+  }
+  .server-workspace .channel-title-group {
+    min-width: 0 !important;
+    gap: 8px !important;
+  }
+  .server-workspace .channel-title-group strong {
+    font-size: 13px !important;
+  }
+  .server-workspace .channel-title-group small {
+    overflow: hidden !important;
+    color: var(--ag-muted, #aaa7bb) !important;
+    font-size: 10px !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+  .server-workspace .channel-toolbar button {
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 9px !important;
+    background: rgba(149,133,255,.08) !important;
+  }
+  .server-workspace .message-list {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    padding: 20px clamp(16px,3vw,34px) !important;
+    overflow-y: auto !important;
+  }
+  .server-workspace .message-composer {
+    flex: 0 0 auto !important;
+    margin: 10px 18px 18px !important;
+    padding: 6px !important;
+    border: 1px solid rgba(160,150,220,.19) !important;
+    border-radius: 13px !important;
+    background: rgba(35,40,58,.8) !important;
+    box-shadow: 0 8px 26px rgba(0,0,0,.12) !important;
+  }
+  .server-workspace .message-composer input:not([type="file"]) {
+    min-width: 0 !important;
+    min-height: 38px !important;
+    background: transparent !important;
+  }
+  .server-workspace .server-settings-entry { display: none !important; }
+  .server-workspace .member-sidebar {
+    position: absolute !important;
+    z-index: 4 !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 204px !important;
+    max-width: 204px !important;
+    padding: 18px 13px !important;
+    overflow-y: auto !important;
+    border-left: 1px solid rgba(160,150,220,.15) !important;
+    background: rgba(22,25,39,.97) !important;
+  }
+  .server-workspace:has(.member-sidebar) {
+    position: relative !important;
+    padding-right: 204px !important;
+  }
+  .server-workspace .member-sidebar-heading {
+    margin-bottom: 18px !important;
+    color: #b9b0ee !important;
+    font-size: 9px !important;
+    font-weight: 800 !important;
+    letter-spacing: .12em !important;
+  }
+  .server-workspace .member-role-group {
+    margin: 0 0 18px !important;
+  }
+  .server-workspace .member-role-group h3 {
+    margin: 0 0 9px !important;
+    color: var(--ag-muted, #9e9bad) !important;
+    font-size: 8px !important;
+    letter-spacing: .1em !important;
+  }
+  .server-workspace .member-row {
+    display: flex !important;
+    align-items: flex-start !important;
+    gap: 8px !important;
+    width: 100% !important;
+    padding: 8px 6px !important;
+    border-radius: 10px !important;
+    background: transparent !important;
+    text-align: left !important;
+  }
+  .server-workspace .member-avatar {
+    width: 29px !important;
+    height: 29px !important;
+    flex: 0 0 29px !important;
+    border-radius: 10px !important;
+  }
+  .server-workspace .member-profile-copy {
+    display: grid !important;
+    min-width: 0 !important;
+    gap: 3px !important;
+  }
+  .server-workspace .member-profile-copy strong { font-size: 10px !important; }
+  .server-workspace .member-profile-copy small { color: var(--ag-muted,#aaa7bb) !important; font-size: 9px !important; }
+}
+@media (max-width: 700px) {
+  .server-workspace {
+    height: calc(100dvh - 142px) !important;
+    min-height: 420px !important;
+    max-height: none !important;
+    border-radius: 14px !important;
+  }
+  .server-workspace .server-list {
+    grid-template-columns: minmax(0,1fr) !important;
+    grid-template-rows: auto minmax(0,1fr) auto !important;
+    min-height: 0 !important;
+  }
+  .server-workspace .server-icon-rail {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 8px 10px !important;
+    border-right: 0 !important;
+    border-bottom: 1px solid rgba(160,150,220,.13) !important;
+  }
+  .server-workspace .channel-server-picker {
+    flex-direction: row !important;
+    justify-content: flex-start !important;
+    overflow-x: auto !important;
+  }
+  .server-workspace .channel-server-picker > button {
+    flex: 0 0 62px !important;
+  }
+  .server-workspace .channel-sidebar {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+    max-height: 32dvh !important;
+    padding: 10px !important;
+  }
+  .server-workspace .guild-user-panel {
+    grid-column: 1 !important;
+    grid-row: 3 !important;
+  }
+  .server-workspace .member-sidebar {
+    display: none !important;
+  }
+  .server-workspace:has(.member-sidebar) { padding-right: 0 !important; }
+  .server-workspace .chat-panel {
+    min-height: 260px !important;
+  }
+}
