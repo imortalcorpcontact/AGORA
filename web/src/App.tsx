@@ -826,6 +826,7 @@ export default function App() {
         <button aria-label="Assistance" title="Assistance" className={page === "support" ? "active" : ""} onClick={() => setPage("support")}><span className="nav-icon">?</span><span className="nav-label">Assistance</span></button>
         {user.platform_roles.some((role) => ["admin", "founder"].includes(role)) && <button aria-label="Vérifications" title="Vérifications" className={page === "verification" ? "active" : ""} onClick={() => setPage("verification")}><span className="nav-icon">✓</span><span className="nav-label">Vérifications</span></button>}
       </details>}
+      </nav>
     </aside>
     <nav className="mobile-bottom-nav" aria-label="Navigation mobile">
       <button type="button" className={page==="directory"?"active":""} onClick={()=>{setPage("directory");setMobileMoreOpen(false);}}><span>⌕</span><small>Annuaire</small></button>
