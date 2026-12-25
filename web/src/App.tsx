@@ -108,6 +108,7 @@ export default function App() {
   const [charterConfirmed, setCharterConfirmed] = useState(false);
   const [charterSubmitting, setCharterSubmitting] = useState(false);
   const [serverSidebarVisible, setServerSidebarVisible] = useState(() => localStorage.getItem("agora-server-sidebar") !== "hidden");
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   useEffect(() => {
     if (!token || user?.verification_status !== "verified") {
       document.documentElement.style.removeProperty("--agora-profile-accent");
@@ -825,7 +826,25 @@ export default function App() {
         <button aria-label="Assistance" title="Assistance" className={page === "support" ? "active" : ""} onClick={() => setPage("support")}><span className="nav-icon">?</span><span className="nav-label">Assistance</span></button>
         {user.platform_roles.some((role) => ["admin", "founder"].includes(role)) && <button aria-label="Vérifications" title="Vérifications" className={page === "verification" ? "active" : ""} onClick={() => setPage("verification")}><span className="nav-icon">✓</span><span className="nav-label">Vérifications</span></button>}
       </details>}
-    </nav><small>AGORA · {user.handle}</small></aside>
+    </aside>
+    <nav className="mobile-bottom-nav" aria-label="Navigation mobile">
+      <button type="button" className={page==="directory"?"active":""} onClick={()=>{setPage("directory");setMobileMoreOpen(false);}}><span>⌕</span><small>Annuaire</small></button>
+      <button type="button" className={page==="servers"?"active":""} onClick={()=>{setPage("servers");setMobileMoreOpen(false);}}><span>▦</span><small>Serveurs</small></button>
+      <button type="button" className={page==="messages"?"active":""} onClick={()=>{setPage("messages");setMobileMoreOpen(false);}}><span>▤</span><small>Messages</small></button>
+      <button type="button" className={page==="profile"?"active":""} onClick={()=>{setPage("profile");setMobileMoreOpen(false);}}><span>◎</span><small>Profil</small></button>
+      <button type="button" className={mobileMoreOpen?"active":""} aria-expanded={mobileMoreOpen} onClick={()=>setMobileMoreOpen(value=>!value)}><span>•••</span><small>Plus</small></button>
+    </nav>
+    {mobileMoreOpen && <div className="mobile-more-backdrop" onClick={()=>setMobileMoreOpen(false)}>
+      <nav className="mobile-more-menu" aria-label="Toutes les rubriques" onClick={event=>event.stopPropagation()}>
+        <strong>Tout AGORA</strong>
+        {[
+          ["friends","Amis","♧"],["suggestions","Suggestions","✧"],["settings","Paramètres","⚙"],
+          ["features","Classes & Plus","▧"],["school","École & communauté","▤"],
+          ["myreports","Mes signalements","⚑"],["appeal","Mes recours","⚖"],["developers","Développeurs","⌘"],
+          ...(user.platform_roles.some(role=>["moderator","admin","founder"].includes(role))?[["staff","Personnel","♙"],["moderation","Modération","⚑"],["support","Assistance","?"],...(user.platform_roles.some(role=>["admin","founder"].includes(role))?[["verification","Vérifications","✓"]]:[])]:[])
+        ].map(([target,label,icon])=><button type="button" key={target} className={page===target?"active":""} onClick={()=>{setPage(target as typeof page);setMobileMoreOpen(false);}}><span>{icon}</span>{label}</button>)}
+      </nav>
+    </div>}
     <section className="content">
       <header className="topbar"><div><span className="topbar-kicker">ESPACE COMMUNAUTAIRE</span><strong className="topbar-greeting">Bonjour, {user.username}</strong></div><div className="topbar-actions">{page === "servers" && <button className="sidebar-toggle" type="button" onClick={()=>setServerSidebarVisible(value=>{const next=!value;localStorage.setItem("agora-server-sidebar",next?"visible":"hidden");return next;})} aria-expanded={serverSidebarVisible} aria-controls="agora-server-sidebar">{serverSidebarVisible?"Masquer les salons":"Afficher les salons"}</button>}<button className="theme-toggle" type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Activer le thème clair" : "Activer le thème sombre"}>{theme === "dark" ? "☀︎ Thème clair" : "☾ Thème sombre"}</button><RealtimeNotifications token={token} onNavigate={next=>setPage(next)}/><button type="button" className="topbar-profile" onClick={()=>setPage("profile")} aria-label={`Ouvrir le profil de ${user.username}`}><span className="rail-avatar">{user.username.trim().slice(0,1).toUpperCase()}</span><span>{user.username}</span></button><button type="button" className="topbar-logout" onClick={logout} aria-label="Se déconnecter" title="Se déconnecter">↪</button></div></header>
       {joinQuestionnaire && <div className="join-questionnaire-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setJoinQuestionnaire(null);}}><section className="join-questionnaire-dialog" role="dialog" aria-modal="true" aria-labelledby="join-questionnaire-title"><p className="eyebrow">DEMANDE D’ACCÈS</p><h2 id="join-questionnaire-title">Rejoindre {joinQuestionnaire.server.name}</h2><p>Le créateur demande quelques réponses avant d’examiner ta demande.</p>{joinQuestionnaire.questions.map((question,index)=><label className="join-question" key={index}><span>{index+1}. {question}</span><textarea value={joinQuestionnaire.answers[index] ?? ""} maxLength={1000} rows={3} onChange={event=>setJoinQuestionnaire(current=>current?({...current,answers:current.answers.map((answer,i)=>i===index?event.target.value:answer)}):current)} placeholder="Ta réponse…" /></label>)}<footer><button type="button" onClick={()=>setJoinQuestionnaire(null)}>Annuler</button><button type="button" disabled={joinQuestionnaire.answers.some(answer=>!answer.trim())} onClick={async()=>{const current=joinQuestionnaire;if(!current)return;try{await request(`/servers/${current.server.id}/join`,token,{method:"POST",body:JSON.stringify({answers:current.answers})});setJoinQuestionnaire(null);setNotice("Ta demande et tes réponses ont été envoyées aux responsables du serveur.");}catch(cause){setError(cause instanceof Error?cause.message:"Envoi de la demande impossible.");}}}>Envoyer ma demande</button></footer></section></div>}
