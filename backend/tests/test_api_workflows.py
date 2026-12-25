@@ -1266,9 +1266,7 @@ def test_account_deletion_purges_messages_and_private_conversations(test_client,
     assert response.json()["attachments_deleted"] == 1
     assert not attachment_path.exists()
     with factory() as db:
-        assert db.scalar(select(DirectConversation).where(
-            DirectConversation.user_low_id == target.id
-        ).limit(1)) is None
+        assert db.scalar(select(DirectConversation.id)) is None
         assert db.scalar(select(DirectMessage).where(
             DirectMessage.content.in_(["Message personnel à supprimer", "Réponse privée"])
         ).limit(1)) is None
