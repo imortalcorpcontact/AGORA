@@ -1,6 +1,6 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
-const agoraOrigin = "https://agora-pi.tail122df4.ts.net";
+const agoraOrigin = "https://agora-pi.tail122df5.ts.net";
 
 const config: CapacitorConfig = {
   appId: "fr.agora.mobile",
