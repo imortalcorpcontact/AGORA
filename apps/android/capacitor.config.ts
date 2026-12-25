@@ -7,17 +7,27 @@ const config: CapacitorConfig = {
   appName: "AGORA",
   webDir: "../../web/dist",
   bundledWebRuntime: false,
-  // Load the live AGORA website so web releases appear in the APK without
-  // rebuilding or reinstalling it. Capacitor keeps local assets available
-  // for the offline error page configured below.
-  server: {
-    url: agoraOrigin,
-    cleartext: false,
-    errorPath: "offline.html",
-    allowNavigation: ["agora-pi.tail122df4.ts.net"]
-  },
   android: {
     allowMixedContent: false
+  },
+  plugins: {
+    CapacitorUpdater: {
+      appId: "fr.agora.mobile",
+      updateUrl: `${agoraOrigin}/api/v1/mobile-updates/check`,
+      statsUrl: "",
+      autoUpdate: "atBackground",
+      version: "1.0.0"
+    },
+    SplashScreen: {
+      launchShowDuration: 1800,
+      launchAutoHide: true,
+      backgroundColor: "#11121e",
+      androidScaleType: "CENTER_CROP"
+    },
+    StatusBar: {
+      style: "LIGHT",
+      backgroundColor: "#11121e"
+    }
   }
 };
 

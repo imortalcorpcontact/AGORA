@@ -16,6 +16,7 @@ from agora_api.help_server import router as help_server_router
 from agora_api.account_security import router as security_router
 from agora_api.realtime import router as realtime_router
 from agora_api.workspace import router as workspace_router, admin_router as workspace_admin_router
+from agora_api.mobile_updates import router as mobile_updates_router
 from agora_api.routes import router
 from agora_api.settings import settings
 
@@ -51,7 +52,7 @@ async def security_headers(request, call_next):
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.allowed_origins,
+    allow_origins=list(dict.fromkeys([*settings.allowed_origins, "capacitor://localhost", "http://localhost", "https://localhost"])),
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
@@ -73,6 +74,7 @@ app.include_router(security_router, prefix=settings.api_prefix)
 app.include_router(realtime_router, prefix=settings.api_prefix)
 app.include_router(workspace_router, prefix=settings.api_prefix)
 app.include_router(workspace_admin_router, prefix=settings.api_prefix)
+app.include_router(mobile_updates_router, prefix=settings.api_prefix)
 
 
 @app.get("/", tags=["meta"])

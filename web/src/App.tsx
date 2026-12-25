@@ -1,5 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { BackgroundStudio } from "./components/BackgroundStudio";
+import { Capacitor } from "@capacitor/core";
+import { Camera, CameraResultType, CameraSource } from "@capacitor/camera";
 import { ModerationQueue } from "./components/ModerationQueue";
 import { StaffPanel } from "./components/StaffPanel";
 import { ReportMessageDialog } from "./components/ReportMessageDialog";
@@ -14,6 +16,23 @@ import { DevelopersPage } from "./components/DevelopersPage";
 import { PublicProfile } from "./components/PublicProfile";
 import { DonationPage } from "./components/DonationPage";
 import { MyReports } from "./components/MyReports";
+
+
+async function captureNativePhoto(): Promise<File> {
+  const photo = await Camera.getPhoto({
+    quality: 86,
+    allowEditing: true,
+    resultType: CameraResultType.Uri,
+    source: CameraSource.Camera,
+  });
+  if (!photo.webPath) throw new Error("La photo n'a pas pu être récupérée.");
+  const response = await fetch(photo.webPath);
+  if (!response.ok) throw new Error("Impossible de lire la photo prise.");
+  const blob = await response.blob();
+  const mime = blob.type || "image/jpeg";
+  const extension = mime.includes("png") ? "png" : "jpg";
+  return new File([blob], `agora-photo-${Date.now()}.${extension}`, { type: mime, lastModified: Date.now() });
+}
 
 const API = import.meta.env.VITE_API_URL ?? window.location.origin;
 const CHARTER_VERSION = "2026-12-20";
@@ -660,7 +679,7 @@ export default function App() {
               <label htmlFor="registration-class">Ta classe</label>
               <select id="registration-class" value={registrationClassId} onChange={e=>setRegistrationClassId(e.target.value)} required><option value="">Choisir ta classe</option>{registrationClasses.map(item=><option key={item.id} value={item.id}>{item.name} · {item.school_year}</option>)}</select>
               <label htmlFor="school-card">Photo de ta carte scolaire</label>
-              <input id="school-card" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setSchoolCardFile(event.target.files?.[0] ?? null)} required />
+              <input id="school-card" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setSchoolCardFile(event.target.files?.[0] ?? null)} />{Capacitor.isNativePlatform() && <button type="button" onClick={() => void captureNativePhoto().then(setSchoolCardFile).catch(cause => setError(cause instanceof Error ? cause.message : "Ouverture de la caméra impossible."))}>Prendre une photo</button>}
               <small>JPEG, PNG ou WebP · 5 Mo maximum. Masque les informations inutiles avant l'envoi.</small>
             </> : <>
               <label htmlFor="requested-role">Ta fonction</label>
@@ -727,7 +746,7 @@ export default function App() {
       {user.account_type === "student" && <>
         <form className="support-composer" onSubmit={submitSchoolCard}>
           <label htmlFor="pending-school-card">Carte scolaire (JPEG, PNG ou WebP · 5 Mo maximum)</label>
-          <input id="pending-school-card" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setSchoolCardFile(event.target.files?.[0] ?? null)} required />
+          <input id="pending-school-card" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setSchoolCardFile(event.target.files?.[0] ?? null)} />{Capacitor.isNativePlatform() && <button type="button" onClick={() => void captureNativePhoto().then(setSchoolCardFile).catch(cause => setError(cause instanceof Error ? cause.message : "Ouverture de la caméra impossible."))}>Prendre une photo</button>}
           <button type="submit">Envoyer la carte scolaire</button>
         </form>
         <small>La carte est privée, consultable uniquement par les administrateurs et supprimée après leur décision. Masque les informations inutiles.</small>
@@ -777,23 +796,35 @@ export default function App() {
   }
 
   return <main className={`shell theme-${theme}${serverSidebarVisible ? "" : " server-sidebar-hidden"}`}>
-    <aside className="rail"><div className="brand-mark" aria-label="AGORA">A</div><nav aria-label="Navigation principale">
-      <button aria-label="Annuaire" title="Annuaire" className={page === "directory" ? "active" : ""} onClick={() => setPage("directory")}><span className="nav-icon">⌕</span><span className="nav-label">Annuaire</span></button>
-      <button aria-label="Mes serveurs" title="Mes serveurs" className={page === "servers" ? "active" : ""} onClick={() => setPage("servers")}><span className="nav-icon">▦</span><span className="nav-label">Serveurs</span></button>
-      <button aria-label="Suggestions" title="Suggestions" className={page === "suggestions" ? "active" : ""} onClick={() => setPage("suggestions")}><span className="nav-icon">✧</span><span className="nav-label">Suggestions</span></button>
-      <button aria-label="Profil" title="Profil" className={page === "profile" ? "active" : ""} onClick={() => setPage("profile")}><span className="nav-icon">◎</span><span className="nav-label">Profil</span></button>
-      <button aria-label="Amis" title="Amis" className={page === "friends" ? "active" : ""} onClick={() => setPage("friends")}><span className="nav-icon">♧</span><span className="nav-label">Amis</span></button>
-      <button aria-label="Messages" title="Messages" className={page === "messages" ? "active" : ""} onClick={() => setPage("messages")}><span className="nav-icon">▤</span><span className="nav-label">Messages</span></button>
-      <button aria-label="Paramètres" title="Paramètres" className={page === "settings" ? "active" : ""} onClick={() => setPage("settings")}><span className="nav-icon">⚙</span><span className="nav-label">Paramètres</span></button>
-      <button aria-label="Classes et outils" title="Classes & outils" className={page === "features" ? "active" : ""} onClick={() => setPage("features")}><span className="nav-icon">▧</span><span className="nav-label">Classes & outils</span></button>
-      <button aria-label="Espace scolaire" title="École & communauté" className={page === "school" ? "active" : ""} onClick={() => setPage("school")}><span className="nav-icon">▤</span><span className="nav-label">École & communauté</span></button>
-      <button aria-label="Mes signalements" title="Mes signalements" className={page === "myreports" ? "active" : ""} onClick={() => setPage("myreports")}><span className="nav-icon">⚑</span><span className="nav-label">Mes signalements</span></button>
-      <button aria-label="Mes recours" title="Mes recours" className={page === "appeal" ? "active" : ""} onClick={() => setPage("appeal")}><span className="nav-icon">⚖</span><span className="nav-label">Mes recours</span></button>
-      <button aria-label="Développeurs" title="Développeurs" className={page === "developers" ? "active" : ""} onClick={() => setPage("developers")}><span className="nav-icon">⌘</span><span className="nav-label">Développeurs</span></button>
-      {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <>
+    <aside className="rail"><div className="brand-mark" aria-label="AGORA">A</div><nav aria-label="Navigation principale" className="rail-navigation">
+      <div className="rail-section">
+        <p className="rail-section-title">Découvrir</p>
+        <button aria-label="Annuaire" title="Annuaire" className={page === "directory" ? "active" : ""} onClick={() => setPage("directory")}><span className="nav-icon">⌕</span><span className="nav-label">Annuaire</span></button>
+        <button aria-label="Mes serveurs" title="Mes serveurs" className={page === "servers" ? "active" : ""} onClick={() => setPage("servers")}><span className="nav-icon">▦</span><span className="nav-label">Serveurs</span></button>
+        <button aria-label="Suggestions" title="Suggestions" className={page === "suggestions" ? "active" : ""} onClick={() => setPage("suggestions")}><span className="nav-icon">✧</span><span className="nav-label">Suggestions</span></button>
+      </div>
+      <details className="rail-section" open={["profile","friends","messages","settings"].includes(page)}>
+        <summary>Mon espace</summary>
+        <button aria-label="Profil" title="Profil" className={page === "profile" ? "active" : ""} onClick={() => setPage("profile")}><span className="nav-icon">◎</span><span className="nav-label">Profil</span></button>
+        <button aria-label="Amis" title="Amis" className={page === "friends" ? "active" : ""} onClick={() => setPage("friends")}><span className="nav-icon">♧</span><span className="nav-label">Amis</span></button>
+        <button aria-label="Messages" title="Messages" className={page === "messages" ? "active" : ""} onClick={() => setPage("messages")}><span className="nav-icon">▤</span><span className="nav-label">Messages</span></button>
+        <button aria-label="Paramètres" title="Paramètres" className={page === "settings" ? "active" : ""} onClick={() => setPage("settings")}><span className="nav-icon">⚙</span><span className="nav-label">Paramètres</span></button>
+      </details>
+      <details className="rail-section" open={["features","school","appeal","developers"].includes(page)}>
+        <summary>Établissement & outils</summary>
+        <button aria-label="Classes et plus" title="Classes & Plus" className={page === "features" ? "active" : ""} onClick={() => setPage("features")}><span className="nav-icon">▧</span><span className="nav-label">Classes & Plus</span></button>
+        <button aria-label="Espace scolaire" title="École & communauté" className={page === "school" ? "active" : ""} onClick={() => setPage("school")}><span className="nav-icon">▤</span><span className="nav-label">École & communauté</span></button>
+        <button aria-label="Mes signalements" title="Mes signalements" className={page === "myreports" ? "active" : ""} onClick={() => setPage("myreports")}><span className="nav-icon">⚑</span><span className="nav-label">Mes signalements</span></button>
+       <button aria-label="Mes recours" title="Mes recours" className={page === "appeal" ? "active" : ""} onClick={() => setPage("appeal")}><span className="nav-icon">⚖</span><span className="nav-label">Mes recours</span></button>
+        <button aria-label="Développeurs" title="Développeurs" className={page === "developers" ? "active" : ""} onClick={() => setPage("developers")}><span className="nav-icon">⌘</span><span className="nav-label">Développeurs</span></button>
+      </details>
+      {user.platform_roles.some((role) => ["moderator", "admin", "founder"].includes(role)) && <details className="rail-section" open={["staff","moderation","support","verification"].includes(page)}>
+        <summary>Administration</summary>
         <button aria-label="Centre du personnel" title="Centre du personnel" className={page === "staff" ? "active" : ""} onClick={() => setPage("staff")}><span className="nav-icon">♙</span><span className="nav-label">Personnel</span></button>
-        {/* Modération, assistance et vérifications sont regroupées dans le Centre du personnel. */}
-      </>}
+        <button aria-label="Modération" title="Modération" className={page === "moderation" ? "active" : ""} onClick={() => setPage("moderation")}><span className="nav-icon">⚑</span><span className="nav-label">Modération</span></button>
+        <button aria-label="Assistance" title="Assistance" className={page === "support" ? "active" : ""} onClick={() => setPage("support")}><span className="nav-icon">?</span><span className="nav-label">Assistance</span></button>
+        {user.platform_roles.some((role) => ["admin", "founder"].includes(role)) && <button aria-label="Vérifications" title="Vérifications" className={page === "verification" ? "active" : ""} onClick={() => setPage("verification")}><span className="nav-icon">✓</span><span className="nav-label">Vérifications</span></button>}
+      </details>}
     </nav><small>AGORA · {user.handle}</small></aside>
     <section className="content">
       <header className="topbar"><div><span className="topbar-kicker">ESPACE COMMUNAUTAIRE</span><strong className="topbar-greeting">Bonjour, {user.username}</strong></div><div className="topbar-actions">{page === "servers" && <button className="sidebar-toggle" type="button" onClick={()=>setServerSidebarVisible(value=>{const next=!value;localStorage.setItem("agora-server-sidebar",next?"visible":"hidden");return next;})} aria-expanded={serverSidebarVisible} aria-controls="agora-server-sidebar">{serverSidebarVisible?"Masquer les salons":"Afficher les salons"}</button>}<button className="theme-toggle" type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Activer le thème clair" : "Activer le thème sombre"}>{theme === "dark" ? "☀︎ Thème clair" : "☾ Thème sombre"}</button><RealtimeNotifications token={token} onNavigate={next=>setPage(next)}/><button type="button" className="topbar-profile" onClick={()=>setPage("profile")} aria-label={`Ouvrir le profil de ${user.username}`}><span className="rail-avatar">{user.username.trim().slice(0,1).toUpperCase()}</span><span>{user.username}</span></button><button type="button" className="topbar-logout" onClick={logout} aria-label="Se déconnecter" title="Se déconnecter">↪</button></div></header>
@@ -877,7 +908,7 @@ export default function App() {
                 <button className="danger" type="button" role="menuitem" onClick={()=>void deleteMessage(messageContextMenu.message)}>⌫ Supprimer le message</button>
               </div>}
               {forwardMessage&&<div className="message-forward-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setForwardMessage(null);}}><section className="message-forward-dialog" role="dialog" aria-modal="true" aria-labelledby="forward-title"><h3 id="forward-title">Transférer le message</h3><p>{forwardMessage.content.slice(0,180)}</p><label>Salon de destination</label><select value={forwardChannelId} onChange={event=>setForwardChannelId(event.target.value)}>{channels.filter(channel=>channel.type==="text").map(channel=><option key={channel.id} value={channel.id}># {channel.name}</option>)}</select><div><button type="button" onClick={()=>setForwardMessage(null)}>Annuler</button><button type="button" disabled={!forwardChannelId} onClick={()=>void forwardMessageToChannel()}>Transférer</button></div></section></div>}
-              <form className="message-composer" onSubmit={sendMessage}>{replyTarget&&<div className="reply-preview">Réponse à : {replyTarget.content.slice(0,90)} <button type="button" onClick={()=>setReplyTarget(null)}>×</button></div>}{messageFile&&<div className="message-file-preview">📎 {messageFile.name}<button type="button" onClick={()=>setMessageFile(null)} aria-label="Retirer la pièce jointe">×</button></div>}<button type="button" className="composer-add" title="Joindre un fichier" onClick={()=>document.getElementById("server-message-file")?.click()}>＋</button>{serverEmojis.length>0&&<span className="composer-emoji-wrap"><button type="button" className="composer-add" title="Émojis du serveur" aria-expanded={composerEmojiOpen} onClick={()=>setComposerEmojiOpen(value=>!value)}>☺</button>{composerEmojiOpen&&<span className="message-reaction-picker" role="group" aria-label="Émojis du serveur">{serverEmojis.map(item=><button type="button" key={item.id} title={`:${item.name}:`} onClick={()=>{setMessageText(value=>value+` :${item.name}:`);setComposerEmojiOpen(false);}}><img src={`${API}${item.url}`} alt={item.name} width={22} height={22}/></button>)}</span>}</span>}<input value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder={`Envoyer un message dans #${channels.find(item=>item.id===selectedChannel)?.name??"salon"}`} maxLength={10000} /><input id="server-message-file" className="composer-file" type="file" aria-label="Joindre un fichier" onChange={e=>setMessageFile(e.target.files?.[0]??null)}/><button type="submit" title="Envoyer">➤</button></form>
+              <form className="message-composer" onSubmit={sendMessage}>{replyTarget&&<div className="reply-preview">Réponse à : {replyTarget.content.slice(0,90)} <button type="button" onClick={()=>setReplyTarget(null)}>×</button></div>}{messageFile&&<div className="message-file-preview">📎 {messageFile.name}<button type="button" onClick={()=>setMessageFile(null)} aria-label="Retirer la pièce jointe">×</button></div>}<button type="button" className="composer-add" title="Joindre un fichier" onClick={()=>document.getElementById("server-message-file")?.click()}>＋</button>{serverEmojis.length>0&&<span className="composer-emoji-wrap"><button type="button" className="composer-add" title="Émojis du serveur" aria-expanded={composerEmojiOpen} onClick={()=>setComposerEmojiOpen(value=>!value)}>☺</button>{composerEmojiOpen&&<span className="message-reaction-picker" role="group" aria-label="Émojis du serveur">{serverEmojis.map(item=><button type="button" key={item.id} title={`:${item.name}:`} onClick={()=>{setMessageText(value=>value+` :${item.name}:`);setComposerEmojiOpen(false);}}><img src={`${API}${item.url}`} alt={item.name} width={22} height={22}/></button>)}</span>}</span>}{Capacitor.isNativePlatform() && <button type="button" className="composer-add" title="Prendre une photo" onClick={() => void captureNativePhoto().then(setMessageFile).catch(cause => setError(cause instanceof Error ? cause.message : "Ouverture de la caméra impossible."))}>📷</button>}<input value={messageText} onChange={(e) => setMessageText(e.target.value)} placeholder={`Envoyer un message dans #${channels.find(item=>item.id===selectedChannel)?.name??"salon"}`} maxLength={10000} /><input id="server-message-file" className="composer-file" type="file" aria-label="Joindre un fichier" onChange={e=>setMessageFile(e.target.files?.[0]??null)}/><button type="submit" title="Envoyer">➤</button></form>
               <button type="button" className="server-settings-entry" onClick={()=>{setServerSettingsOpen(true);window.history.pushState({agora:true},"",`/servers/${selectedServer}/settings`);}}><span className="server-settings-entry-icon">⚙</span><span><strong>Paramètres du serveur</strong><small>Rôles, membres, salons et permissions</small></span><span className="server-settings-entry-arrow">›</span></button>
               </>}
             </>) : <div className="server-home">

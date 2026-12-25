@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     school_card_dir: Path = Path("var/private/school-cards")
     setup_secret: str = ""
     attachment_dir: Path = Path("var/private/attachments")
+    mobile_update_dir: Path = Path("/var/lib/agora/mobile-updates")
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_username: str = ""
