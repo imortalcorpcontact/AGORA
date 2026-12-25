@@ -357,15 +357,17 @@ def delete_account(user_id: str, actor: User = CURRENT_USER_DEPENDENCY, db: Sess
         raise HTTPException(status_code=403, detail="Seuls les fondateurs peuvent supprimer un membre de l’équipe.")
     if target.id == actor.id:
         raise HTTPException(status_code=409, detail="Tu ne peux pas supprimer ton propre compte.")
-    now = datetime.now(UTC)
     user_id = target.id
 
     # Remove user-authored content and personal activity before anonymizing the
     # account. Messages from other users in shared channels remain untouched.
     message_ids = list(db.scalars(select(Message.id).where(Message.author_user_id == user_id)).all())
+    conversation_ids = list(db.scalars(select(DirectConversation.id).where(
+        or_(DirectConversation.user_low_id == user_id, DirectConversation.user_high_id == user_id)
+    )).all())
     direct_message_ids = list(db.scalars(
-        select(DirectMessage.id).where(DirectMessage.sender_id == user_id)
-    ).all())
+        select(DirectMessage.id).where(DirectMessage.conversation_id.in_(conversation_ids))
+    ).all()) if conversation_ids else []
     profile = db.get(UserProfile, user_id)
     profile_keys = []
     if profile is not None:
@@ -396,10 +398,10 @@ def delete_account(user_id: str, actor: User = CURRENT_USER_DEPENDENCY, db: Sess
         or_(MessageTrash.author_user_id == user_id, MessageTrash.deleted_by == user_id)
     ))
     db.execute(delete(Message).where(Message.author_user_id == user_id))
-    db.execute(delete(DirectMessage).where(DirectMessage.sender_id == user_id))
+    db.execute(delete(DirectMessage).where(DirectMessage.id.in_(direct_message_ids))) if direct_message_ids else None
+    db.execute(delete(DirectConversation).where(DirectConversation.id.in_(conversation_ids))) if conversation_ids else None
 
-    # Erase the account's private conversations and support history. Other
-    # participants' messages in direct conversations are retained.
+    # Erase complete private conversation threads and support history.
     db.execute(delete(FriendRequest).where(
         or_(FriendRequest.sender_id == user_id, FriendRequest.recipient_id == user_id)
     ))
@@ -409,6 +411,7 @@ def delete_account(user_id: str, actor: User = CURRENT_USER_DEPENDENCY, db: Sess
     db.execute(delete(ServerJoinRequest).where(ServerJoinRequest.user_id == user_id))
     db.execute(delete(ServerMemberRole).where(ServerMemberRole.user_id == user_id))
     db.execute(delete(ServerMember).where(ServerMember.user_id == user_id))
+    db.execute(delete(ClassEnrollment).where(ClassEnrollment.user_id == user_id))
     db.execute(delete(SuggestionVote).where(SuggestionVote.user_id == user_id))
     db.execute(delete(AppNotification).where(AppNotification.recipient_id == user_id))
     db.execute(delete(ModerationNotification).where(ModerationNotification.recipient_user_id == user_id))
