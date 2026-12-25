@@ -13,9 +13,9 @@ AGORA est destinée en priorité aux élèves de l’établissement. L’accès 
 - **Communautés et serveurs** : espaces publics ou privés, accès sur demande, invitations et organisation par salons.
 - **Scolaire et études supérieures** : espaces par matière, domaine et niveau d'études.
 - **Échanges** : messages dans les serveurs, conversations privées entre amis et pièces jointes.
-- **Vie étudiante** : profils personnalisables, amis, notifications et salons vocaux.
+- **Vie étudiante** : profils personnalisables, amis, notifications et messages vocaux enregistrés.
 - **Organisation** : rôles et permissions configurables selon le serveur.
-- **Sécurité et modération** : comptes élèves vérifiés manuellement à partir d’une carte scolaire privée, signalements avec preuve, outils de modération et double authentification.
+- **Sécurité et modération** : comptes élèves vérifiés à partir d’un justificatif scolaire privé, signalements et outils de modération.
 - **Suggestions** : les membres peuvent proposer des matières, fonctionnalités et améliorations.
 
 ## Clients et plateformes
@@ -126,4 +126,9 @@ Aucune licence open source n'est accordée pour le moment. Tous droits réservé
 - [Registre RGPD — brouillon à compléter](docs/registre-traitements-brouillon.md)
 - [Procédure droits RGPD et violations de données](docs/procedure-droits-et-violations-donnees.md)
 
+- [Conditions d'utilisation — brouillon à valider](docs/conditions-utilisation-brouillon.md)
+- [Mentions légales — modèle à compléter](docs/mentions-legales-a-completer.md)
+- [Règlement de la communauté](docs/reglement-communaute.md)
+- [Guide interne de l'équipe de modération](docs/guide-equipe-moderation-interne.md)
+- [Plan de réponse aux incidents techniques](docs/plan-reponse-incidents-techniques.md)
 - [Politique de signalement des vulnérabilités](SECURITY.md)
