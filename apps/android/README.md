@@ -56,7 +56,7 @@ Puis publie-la avec un jeton de session d'un compte fondateur :
 
 ```bash
 export AGORA_TOKEN="JETON_DE_SESSION_DU_FONDATEUR"
-curl --fail-with-body -X POST "https://agora-pi.tail122df4.ts.net/api/v1/mobile-updates/publish" \
+curl --fail-with-body -X POST "https://agora-pi.tail122df5.ts.net/api/v1/mobile-updates/publish" \
   -H "Authorization: Bearer $AGORA_TOKEN" \
   -F "version=1.0.1" \
   -F "bundle=@ota/agora-android-1.0.1.zip"
