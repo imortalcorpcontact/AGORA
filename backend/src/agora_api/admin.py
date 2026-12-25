@@ -7,23 +7,63 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from agora_api.auth import current_user, require_staff
 from agora_api.database import get_db
 from agora_api.features import ClassEnrollment, Classroom, ServerBoost
 from agora_api.models import (
+    AppNotification,
+    Attachment,
+    CalendarEvent,
+    CommunityEvent,
+    DeletedAccountRecord,
+    DirectMessage,
+    DirectConversation,
+    EmailAction,
+    EventRSVP,
+    FriendRequest,
+    ForumReply,
+    ForumTopic,
+    LoginChallenge,
     Message,
+    MessageDraft,
+    MessagePin,
+    MessageReaction,
     MessageTrash,
+    ModerationAppeal,
+    ModerationNotification,
     PlatformAuditEvent,
     PlatformRole,
     SchoolCardEvidence,
     Server,
+    ServerEmoji,
+    ServerInvite,
+    ServerJoinRequest,
+    ServerMember,
+    ServerMemberRole,
+    SpamEvent,
+    StudyGroup,
+    StudyGroupMembershipSnapshot,
+    StudyQuiz,
+    StudyTask,
+    StudyTaskCompletion,
+    Suggestion,
+    SuggestionVote,
+    SupportMessage,
+    TimetableEntry,
+    TwoFactorSecret,
     User,
+    UserBadge,
+    UserCharterAcceptance,
     UserProfile,
-    UserSanction,
     UserSession,
+    MembershipSnapshot,
+    WorkspacePoll,
+    WorkspacePollVote,
+    VoiceRoom,
+    UserSanction,
 )
 from agora_api.settings import settings
 
@@ -318,34 +358,134 @@ def delete_account(user_id: str, actor: User = CURRENT_USER_DEPENDENCY, db: Sess
     if target.id == actor.id:
         raise HTTPException(status_code=409, detail="Tu ne peux pas supprimer ton propre compte.")
     now = datetime.now(UTC)
-    for session in db.scalars(select(UserSession).where(
-        UserSession.user_id == target.id, UserSession.revoked_at.is_(None)
-    )).all():
-        session.revoked_at = now
-    for role in db.scalars(select(PlatformRole).where(PlatformRole.user_id == target.id)).all():
-        db.delete(role)
-    profile = db.get(UserProfile, target.id)
+    user_id = target.id
+
+    # Remove user-authored content and personal activity before anonymizing the
+    # account. Messages from other users in shared channels remain untouched.
+    message_ids = list(db.scalars(select(Message.id).where(Message.author_user_id == user_id)).all())
+    direct_message_ids = list(db.scalars(
+        select(DirectMessage.id).where(DirectMessage.sender_id == user_id)
+    ).all())
+    profile = db.get(UserProfile, user_id)
+    profile_keys = []
     if profile is not None:
-        profile.bio = ""
-        profile.avatar_key = None
-        profile.banner_key = None
-        profile.pronouns = ""
-    evidence = db.scalar(select(SchoolCardEvidence).where(SchoolCardEvidence.user_id == target.id))
+        profile_keys = [key for key in (profile.avatar_key, profile.banner_key) if key]
+        db.delete(profile)
+
+    attachment_query = select(Attachment.storage_key).where(
+        or_(
+            Attachment.uploader_id == user_id,
+            Attachment.message_id.in_(message_ids) if message_ids else False,
+            Attachment.direct_message_id.in_(direct_message_ids) if direct_message_ids else False,
+        )
+    )
+    attachment_keys = list(db.scalars(attachment_query).all())
+    db.execute(delete(Attachment).where(
+        or_(
+            Attachment.uploader_id == user_id,
+            Attachment.message_id.in_(message_ids) if message_ids else False,
+            Attachment.direct_message_id.in_(direct_message_ids) if direct_message_ids else False,
+        )
+    ))
+
+    # Delete message metadata first, then the actual messages.
+    db.execute(delete(MessageReaction).where(MessageReaction.user_id == user_id))
+    db.execute(delete(MessagePin).where(MessagePin.pinned_by == user_id))
+    db.execute(delete(MessageDraft).where(MessageDraft.user_id == user_id))
+    db.execute(delete(MessageTrash).where(
+        or_(MessageTrash.author_user_id == user_id, MessageTrash.deleted_by == user_id)
+    ))
+    db.execute(delete(Message).where(Message.author_user_id == user_id))
+    db.execute(delete(DirectMessage).where(DirectMessage.sender_id == user_id))
+
+    # Erase the account's private conversations and support history. Other
+    # participants' messages in direct conversations are retained.
+    db.execute(delete(FriendRequest).where(
+        or_(FriendRequest.sender_id == user_id, FriendRequest.recipient_id == user_id)
+    ))
+    db.execute(delete(SupportMessage).where(
+        or_(SupportMessage.conversation_user_id == user_id, SupportMessage.sender_user_id == user_id)
+    ))
+    db.execute(delete(ServerJoinRequest).where(ServerJoinRequest.user_id == user_id))
+    db.execute(delete(ServerMemberRole).where(ServerMemberRole.user_id == user_id))
+    db.execute(delete(ServerMember).where(ServerMember.user_id == user_id))
+    db.execute(delete(SuggestionVote).where(SuggestionVote.user_id == user_id))
+    db.execute(delete(AppNotification).where(AppNotification.recipient_id == user_id))
+    db.execute(delete(ModerationNotification).where(ModerationNotification.recipient_user_id == user_id))
+    db.execute(delete(ModerationAppeal).where(ModerationAppeal.user_id == user_id))
+    db.execute(delete(UserBadge).where(or_(UserBadge.user_id == user_id, UserBadge.awarded_by == user_id)))
+    db.execute(delete(SpamEvent).where(SpamEvent.user_id == user_id))
+    db.execute(delete(MembershipSnapshot).where(MembershipSnapshot.user_id == user_id))
+    db.execute(delete(StudyGroupMembershipSnapshot).where(StudyGroupMembershipSnapshot.user_id == user_id))
+    db.execute(delete(EventRSVP).where(EventRSVP.user_id == user_id))
+    db.execute(delete(WorkspacePollVote).where(WorkspacePollVote.user_id == user_id))
+    db.execute(delete(StudyTaskCompletion).where(StudyTaskCompletion.user_id == user_id))
+    db.execute(delete(TimetableEntry).where(TimetableEntry.user_id == user_id))
+
+    # Remove content created by the account and its dependent activity.
+    db.execute(delete(ForumReply).where(ForumReply.author_id == user_id))
+    db.execute(delete(ForumTopic).where(ForumTopic.author_id == user_id))
+    db.execute(delete(StudyGroup).where(StudyGroup.creator_id == user_id))
+    db.execute(delete(WorkspacePoll).where(WorkspacePoll.creator_id == user_id))
+    db.execute(delete(StudyTask).where(StudyTask.creator_id == user_id))
+    db.execute(delete(StudyQuiz).where(StudyQuiz.creator_id == user_id))
+    db.execute(delete(CalendarEvent).where(CalendarEvent.creator_id == user_id))
+    db.execute(delete(CommunityEvent).where(CommunityEvent.creator_id == user_id))
+    db.execute(delete(Suggestion).where(Suggestion.author_user_id == user_id))
+    db.execute(delete(ServerInvite).where(ServerInvite.creator_id == user_id))
+    db.execute(delete(VoiceRoom).where(VoiceRoom.created_by == user_id))
+    db.execute(delete(ServerEmoji).where(ServerEmoji.creator_user_id == user_id))
+
+    # Clear authentication, verification, membership and account history.
+    db.execute(delete(UserSession).where(UserSession.user_id == user_id))
+    db.execute(delete(PlatformRole).where(PlatformRole.user_id == user_id))
+    db.execute(delete(UserCharterAcceptance).where(UserCharterAcceptance.user_id == user_id))
+    db.execute(delete(EmailAction).where(EmailAction.user_id == user_id))
+    db.execute(delete(LoginChallenge).where(LoginChallenge.user_id == user_id))
+    db.execute(delete(TwoFactorSecret).where(TwoFactorSecret.user_id == user_id))
+    db.execute(delete(PlatformAuditEvent).where(
+        or_(PlatformAuditEvent.actor_user_id == user_id, PlatformAuditEvent.target_user_id == user_id)
+    ))
+    db.execute(delete(DeletedAccountRecord).where(
+        or_(DeletedAccountRecord.user_id == user_id, DeletedAccountRecord.deleted_by == user_id)
+    ))
+    evidence = db.scalar(select(SchoolCardEvidence).where(SchoolCardEvidence.user_id == user_id))
     evidence_key = evidence.storage_key if evidence is not None else None
     if evidence is not None:
         db.delete(evidence)
-    # Keep relational integrity for historical messages and moderation records,
-    # while removing the account's identifying and login information.
+
+    # Keep only moderation records that may be needed for safeguarding or a
+    # legal obligation; the account itself is irreversibly anonymized.
     target.username = "Compte supprimé"
     target.handle = f"deleted_{str(target.id).replace('-', '')[:24]}"
     target.email = f"deleted+{target.id}@accounts.agora.invalid"
     target.password_hash = secrets.token_hex(64)
+    target.school_establishment = ""
+    target.requested_role = None
     target.verification_status = "rejected"
     target.email_verified_at = None
     db.commit()
+
+    def remove_private_file(root, key: str) -> None:
+        base = root.resolve()
+        path = (base / key).resolve()
+        if path.parent == base:
+            path.unlink(missing_ok=True)
+
+    for key in attachment_keys:
+        remove_private_file(settings.attachment_dir, key)
+    for key in profile_keys:
+        remove_private_file(settings.attachment_dir, key)
     if evidence_key:
-        (settings.school_card_dir.resolve() / evidence_key).unlink(missing_ok=True)
-    return {"user_id": str(target.id), "deleted": True, "anonymized": True}
+        remove_private_file(settings.school_card_dir, evidence_key)
+    return {
+        "user_id": str(user_id),
+        "deleted": True,
+        "anonymized": True,
+        "messages_deleted": len(message_ids),
+        "direct_messages_deleted": len(direct_message_ids),
+        "attachments_deleted": len(attachment_keys),
+    }
 
 
 
