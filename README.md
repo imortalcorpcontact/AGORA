@@ -134,4 +134,5 @@ Aucune licence open source n'est accordée pour le moment. Tous droits réservé
 - [Plan de bêta privée](docs/plan-bete-privee.md)
 - [Matrice GO / NO-GO](docs/matrice-go-no-go.md)
 - [Évaluation interne DSA](docs/evaluation-obligations-dsa.md)
+- [Procédure de publication et retour arrière](docs/procedure-publication.md)
 - [Politique de signalement des vulnérabilités](SECURITY.md)
