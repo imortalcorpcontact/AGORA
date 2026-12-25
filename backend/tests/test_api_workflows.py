@@ -1223,7 +1223,7 @@ def test_public_profile_exposes_only_public_identity_badges_and_stats(test_clien
 def test_account_deletion_purges_messages_and_private_conversations(test_client, tmp_path) -> None:
     client, factory = test_client
     admin_token = create_account(client, factory, "purgeadmin@example.test", "purge_admin")
-    target_token = create_account(client, factory, "purgetarget@example.test", "purge_target")
+    create_account(client, factory, "purgetarget@example.test", "purge_target")
     with factory() as db:
         admin = db.scalar(select(User).where(User.email == "purgeadmin@example.test"))
         target = db.scalar(select(User).where(User.email == "purgetarget@example.test"))
