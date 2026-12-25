@@ -16,7 +16,7 @@ on:
       api_url:
         description: "HTTPS base URL of the deployed AGORA site/API"
         required: false
-        default: "https://agora-pi.tail122df4.ts.net"
+        default: "https://agora-pi.tail122df5.ts.net"
         type: string
 
 permissions:
@@ -26,7 +26,7 @@ jobs:
   windows:
     runs-on: windows-latest
     env:
-      VITE_API_URL: ${{ inputs.api_url || 'https://agora-pi.tail122df4.ts.net' }}
+      VITE_API_URL: ${{ inputs.api_url || 'https://agora-pi.tail122df5.ts.net' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -54,7 +54,7 @@ jobs:
   android:
     runs-on: ubuntu-latest
     env:
-      VITE_API_URL: ${{ inputs.api_url || 'https://agora-pi.tail122df4.ts.net' }}
+      VITE_API_URL: ${{ inputs.api_url || 'https://agora-pi.tail122df5.ts.net' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
