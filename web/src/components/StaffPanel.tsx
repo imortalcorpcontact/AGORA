@@ -10,7 +10,7 @@ type ManagedServer = {id:string;name:string;description:string;visibility:string
 type ManagedSuggestion = {id:string;title:string;category:string;description:string;status:string;staff_response:string;votes:number};
 type AuditEvent = {id:string;actor_user_id:string;target_user_id:string|null;target_message_id:string|null;event_type:string;reason:string;details:string;created_at:string};
 type SafetySanction = {id:string;target_user_id:string;type:string;reason:string;expires_at:string|null;revoked:boolean;created_at:string};
-type DeletedAccount = {id:string;username:string;handle:string;email:string;reason:string;deleted_at:string};
+type DeletedAccount = {id:string;username:string;handle:string;avatar_attachment_id:string|null;reason:string;deleted_at:string};
 type TrashItem = {id:string;message_id:string;content:string;reason:string;purge_at:string};
 type Appeal = {id:string;user_id:string;message:string;status:string;created_at:string};
 type SpamItem = {id:string;user_id:string;event_type:string;details:string;created_at:string};
@@ -64,6 +64,7 @@ export function StaffPanel({token,roles,username}:Props) {
   const [messageDeleteReason,setMessageDeleteReason]=useState("");
   const [safetySanctions,setSafetySanctions]=useState<SafetySanction[]>([]);
   const [deletedAccounts,setDeletedAccounts]=useState<DeletedAccount[]>([]);
+  const [deletedAvatars,setDeletedAvatars]=useState<Record<string,string>>({});
   const [trashItems,setTrashItems]=useState<TrashItem[]>([]);
   const [appeals,setAppeals]=useState<Appeal[]>([]);
   const [spamItems,setSpamItems]=useState<SpamItem[]>([]);
@@ -124,6 +125,26 @@ export function StaffPanel({token,roles,username}:Props) {
       const maintenanceResponse=await fetch(`${API}/api/v1/admin/maintenance`,{headers:{Authorization:`Bearer ${token}`}});const maintenanceData=await maintenanceResponse.json();if(maintenanceResponse.ok)setMaintenance(!!maintenanceData.maintenance);
     }catch(e){setError(e instanceof Error?e.message:"Erreur réseau.");}finally{setLoading(false);}
   }
+  useEffect(()=>{
+    let cancelled=false;
+    const urls:string[]=[];
+    async function loadAvatars(){
+      const entries=await Promise.all(deletedAccounts.filter(x=>x.avatar_attachment_id).map(async x=>{
+        try{
+          const r=await fetch(`${API}/api/v1/admin/deleted-accounts/${x.id}/avatar`,{headers:{Authorization:`Bearer ${token}`}});
+          if(!r.ok)return null;
+          const url=URL.createObjectURL(await r.blob());
+          urls.push(url);
+          return [x.id,url] as const;
+        }catch{return null;}
+      }));
+      if(cancelled){urls.forEach(URL.revokeObjectURL);return;}
+      setDeletedAvatars(Object.fromEntries(entries.filter(x=>x!==null)));
+    }
+    void loadAvatars();
+    return ()=>{cancelled=true;urls.forEach(URL.revokeObjectURL);};
+  },[deletedAccounts,token]);
+
   async function createSanction(){
     if(!sanctionTarget.trim()||sanctionReason.trim().length<8){setError("Identifiant du membre et motif obligatoire.");return;}
     setBusy("sanction");setError("");
@@ -284,7 +305,7 @@ export function StaffPanel({token,roles,username}:Props) {
       </div>
       <div className="staff-note"><strong>Attribuer un badge communautaire</strong><label>UUID du membre</label><input className="staff-search" value={badgeTarget} onChange={e=>setBadgeTarget(e.target.value)} placeholder="UUID du compte"/><label>Badge</label><select value={badgeKey} onChange={e=>setBadgeKey(e.target.value)}><option value="entraide">Entraide</option><option value="contribution">Contribution</option><option value="revision">Révisions</option><option value="bienveillance">Bienveillance</option><option value="evenement">Événement</option></select><label>Motif</label><input className="staff-search" value={badgeReason} onChange={e=>setBadgeReason(e.target.value)} placeholder="Pourquoi ce badge ?"/><button disabled={!!busy||!badgeTarget.trim()||!badgeReason.trim()} onClick={()=>void awardBadge()}>Attribuer le badge</button></div>
       <h3>Sanctions actives et historiques</h3>{safetySanctions.map(x=><article className="staff-user" key={x.id}><div><strong>{x.type} · @{x.target_user_id.slice(0,8)}</strong><p>{x.reason}</p><span>{x.revoked?"Levée":x.expires_at?"Expire le "+new Date(x.expires_at).toLocaleString("fr-FR"):"Sans expiration"}</span></div>{!x.revoked&&<button disabled={!!busy} onClick={()=>void revokeSanction(x.id)}>Lever</button>}</article>)}
-      <h3>Comptes supprimés</h3>{deletedAccounts.map(x=><article className="staff-user" key={x.id}><div><strong>{x.username} · @{x.handle}</strong><p>Empreinte e-mail : {x.email.slice(0,24)}…</p><span>{x.reason} · {new Date(x.deleted_at).toLocaleString("fr-FR")}</span></div></article>)}
+      <h3>Comptes supprimés</h3>{deletedAccounts.map(x=><article className="staff-user" key={x.id}>{x.avatar_attachment_id&&deletedAvatars[x.id]&&<img src={deletedAvatars[x.id]} alt={`Ancien avatar de ${x.username}`} className="staff-user-avatar" />}<div><strong>{x.username} · @{x.handle}</strong><p>{x.reason}</p><span>{new Date(x.deleted_at).toLocaleString("fr-FR")}</span></div></article>)}
       <h3>Corbeille de modération (rétention 30 jours)</h3>{trashItems.map(x=><article className="staff-user" key={x.id}><div><strong>{x.content.slice(0,100)}</strong><p>{x.reason}</p><span>Expire le {new Date(x.purge_at).toLocaleString("fr-FR")}</span></div><button disabled={!!busy} onClick={()=>void restoreTrash(x.id)}>Restaurer</button></article>)}
       <h3>Recours de sanctions</h3>{appeals.map(x=><article className="staff-user" key={x.id}><div><strong>Compte {x.user_id.slice(0,8)} · {x.status}</strong><p>{x.message}</p></div>{x.status==="pending"&&<div className="staff-user-actions"><button disabled={!!busy} onClick={()=>void decideAppeal(x.id,"accepted")}>Accepter</button><button className="danger-button" disabled={!!busy} onClick={()=>void decideAppeal(x.id,"rejected")}>Refuser</button></div>}</article>)}
       <h3>Alertes anti-spam</h3>{spamItems.map(x=><article className="staff-user" key={x.id}><div><strong>{x.event_type} · {x.user_id.slice(0,8)}</strong><p>{x.details}</p><span>{new Date(x.created_at).toLocaleString("fr-FR")}</span></div></article>)}

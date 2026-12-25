@@ -493,7 +493,7 @@ class DeletedAccountRecord(Base):
     user_id: Mapped[UUID | None] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     former_username: Mapped[str] = mapped_column(String(40), nullable=False)
     former_handle: Mapped[str] = mapped_column(String(32), nullable=False)
-    former_email: Mapped[str] = mapped_column(String(320), nullable=False)
+    former_avatar_attachment_id: Mapped[UUID | None] = mapped_column(UUIDType(), ForeignKey("attachments.id", ondelete="SET NULL"), nullable=True)
     reason: Mapped[str] = mapped_column(String(1000), nullable=False)
     deleted_by: Mapped[UUID] = mapped_column(UUIDType(), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
     deleted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -16,6 +17,7 @@ from agora_api.auth import current_user, require_staff, require_verified
 from agora_api.database import get_db
 from agora_api.features import StudyResource
 from agora_api.models import (
+    Attachment,
     CalendarEvent,
     CommunityEvent,
     DeletedAccountRecord,
@@ -359,9 +361,10 @@ def archive_deleted_account(user_id: UUID, payload: DeleteAccountInput, actor: U
         raise HTTPException(status_code=404, detail="Compte introuvable.")
     if target.id == actor.id or db.scalar(select(PlatformRole.id).where(PlatformRole.user_id == target.id, PlatformRole.role == "founder")):
         raise HTTPException(status_code=403, detail="Impossible de supprimer un compte fondateur depuis cette interface.")
-    record = DeletedAccountRecord(user_id=target.id, former_username=target.username, former_handle=target.handle,
-        former_email="sha256:" + hashlib.sha256(target.email.casefold().encode()).hexdigest(), reason=payload.reason.strip(), deleted_by=actor.id)
     profile = db.get(UserProfile, target.id)
+    record = DeletedAccountRecord(user_id=target.id, former_username=target.username, former_handle=target.handle,
+        former_avatar_attachment_id=UUID(profile.avatar_key) if profile and profile.avatar_key else None,
+        reason=payload.reason.strip(), deleted_by=actor.id)
     if profile is not None:
         db.delete(profile)
     evidence = db.scalar(select(SchoolCardEvidence).where(SchoolCardEvidence.user_id == target.id))
@@ -400,8 +403,23 @@ def list_deleted_accounts(actor: User = CURRENT, db: Session = DB):
     _staff(actor, db, founder=True)
     rows = db.scalars(select(DeletedAccountRecord).order_by(DeletedAccountRecord.deleted_at.desc()).limit(200)).all()
     return [{"id": str(x.id), "user_id": str(x.user_id) if x.user_id else None,
-             "username": x.former_username, "handle": x.former_handle, "email": x.former_email,
+             "username": x.former_username, "handle": x.former_handle, "avatar_attachment_id": str(x.former_avatar_attachment_id) if x.former_avatar_attachment_id else None,
              "reason": x.reason, "deleted_at": x.deleted_at.isoformat()} for x in rows]
+
+
+@admin_router.get("/deleted-accounts/{record_id}/avatar")
+def get_deleted_account_avatar(record_id: UUID, actor: User = CURRENT, db: Session = DB):
+    _staff(actor, db, founder=True)
+    record = db.get(DeletedAccountRecord, record_id)
+    if record is None or record.former_avatar_attachment_id is None:
+        raise HTTPException(status_code=404, detail="Ancienne photo introuvable.")
+    attachment = db.get(Attachment, record.former_avatar_attachment_id)
+    if attachment is None:
+        raise HTTPException(status_code=404, detail="Ancienne photo indisponible.")
+    path = settings.attachment_dir / attachment.storage_key
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Ancienne photo indisponible.")
+    return FileResponse(path, media_type=attachment.mime_type, headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @admin_router.get("/message-trash")

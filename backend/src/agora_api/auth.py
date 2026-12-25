@@ -15,7 +15,6 @@ from sqlalchemy.orm import Session
 from agora_api.database import get_db
 from agora_api.file_validation import FileValidationError, validate_image
 from agora_api.models import (
-    DeletedAccountRecord,
     EmailAction,
     LoginAttempt,
     LoginChallenge,
@@ -213,9 +212,6 @@ def register(payload: RegisterInput, request: Request, db: Session = DB) -> dict
         db.execute(delete(LoginAttempt).where(LoginAttempt.attempted_at < now - timedelta(days=1)))
     db.add(LoginAttempt(fingerprint=registration_fingerprint, attempted_at=now))
     db.commit()
-    email_fingerprint = "sha256:" + hashlib.sha256(email.encode()).hexdigest()
-    if db.scalar(select(DeletedAccountRecord.id).where(DeletedAccountRecord.former_email == email_fingerprint)) is not None:
-        raise HTTPException(status_code=409, detail="Cette adresse est associée à un compte supprimé et ne peut pas être réutilisée.")
     handle = payload.handle.lower()
     if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
         raise HTTPException(status_code=422, detail="Adresse e-mail invalide.")
