@@ -4749,3 +4749,23 @@ button:disabled { cursor:not-allowed;filter:saturate(.45); }
     min-height: 260px !important;
   }
 }
+
+
+/* Mobile navigation: every desktop destination remains reachable */
+.mobile-bottom-nav,.mobile-more-backdrop{display:none}
+@media(max-width:680px){
+  .shell{display:block;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  .shell>.rail{display:none}
+  .mobile-bottom-nav{position:fixed;z-index:40;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--ag-line);background:rgba(20,19,31,.96);backdrop-filter:blur(18px)}
+  :root[data-theme="light"] .mobile-bottom-nav{background:rgba(255,255,255,.97)}
+  .mobile-bottom-nav button{display:grid;justify-items:center;gap:3px;min-width:0;padding:5px 2px;border:0;border-radius:10px;background:transparent;color:var(--agora-muted);cursor:pointer}
+  .mobile-bottom-nav button>span{font-size:21px;line-height:1.2}
+  .mobile-bottom-nav button small{font-size:10px;white-space:nowrap}
+  .mobile-bottom-nav button.active{background:rgba(169,155,255,.13);color:var(--ag-accent)}
+  .mobile-more-backdrop{position:fixed;z-index:39;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:16px 12px calc(82px + env(safe-area-inset-bottom));background:rgba(5,5,12,.48)}
+  .mobile-more-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:min(100%,520px);max-height:min(65vh,560px);overflow:auto;padding:16px;border:1px solid var(--ag-line);border-radius:20px;background:var(--agora-surface);box-shadow:0 18px 55px rgba(0,0,0,.35)}
+  .mobile-more-menu>strong{grid-column:1/-1;padding:2px 4px 8px;color:var(--agora-text,#eeeafc);font-size:14px}
+  .mobile-more-menu button{display:flex;align-items:center;gap:9px;min-width:0;padding:12px;border:1px solid var(--ag-line);border-radius:11px;background:rgba(255,255,255,.025);color:var(--agora-text,#eeeafc);text-align:left;cursor:pointer}
+  .mobile-more-menu button.active{border-color:var(--ag-accent);background:rgba(169,155,255,.12)}
+  .mobile-more-menu button span{width:22px;color:var(--ag-accent);font-size:17px;text-align:center}
+}
