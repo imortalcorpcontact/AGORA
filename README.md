@@ -131,4 +131,7 @@ Aucune licence open source n'est accordée pour le moment. Tous droits réservé
 - [Règlement de la communauté](docs/reglement-communaute.md)
 - [Guide interne de l'équipe de modération](docs/guide-equipe-moderation-interne.md)
 - [Plan de réponse aux incidents techniques](docs/plan-reponse-incidents-techniques.md)
+- [Plan de bêta privée](docs/plan-bete-privee.md)
+- [Matrice GO / NO-GO](docs/matrice-go-no-go.md)
+- [Évaluation interne DSA](docs/evaluation-obligations-dsa.md)
 - [Politique de signalement des vulnérabilités](SECURITY.md)
