@@ -26,7 +26,7 @@ from sqlalchemy.pool import StaticPool
 from agora_api import account_security
 from agora_api.database import get_db
 from agora_api.main import app
-from agora_api.models import Base, MembershipSnapshot, PlatformRole, Server, ServerMember, User, UserBadge, UserProfile
+from agora_api.models import Attachment, Base, DirectConversation, DirectMessage, MembershipSnapshot, PlatformRole, Server, ServerMember, User, UserBadge, UserProfile
 from agora_api.features import ClassEnrollment, Classroom
 from agora_api.settings import settings
 
@@ -1217,3 +1217,61 @@ def test_public_profile_exposes_only_public_identity_badges_and_stats(test_clien
 
     missing = client.get("/api/v1/profiles/unknown_profile/public", headers=headers)
     assert missing.status_code == 404
+
+
+
+def test_account_deletion_purges_messages_and_private_conversations(test_client, tmp_path) -> None:
+    client, factory = test_client
+    admin_token = create_account(client, factory, "purgeadmin@example.test", "purge_admin")
+    target_token = create_account(client, factory, "purgetarget@example.test", "purge_target")
+    with factory() as db:
+        admin = db.scalar(select(User).where(User.email == "purgeadmin@example.test"))
+        target = db.scalar(select(User).where(User.email == "purgetarget@example.test"))
+        assert admin is not None and target is not None
+        db.add(PlatformRole(user_id=admin.id, role="admin"))
+        low_id, high_id = sorted((admin.id, target.id), key=str)
+        conversation = DirectConversation(user_low_id=low_id, user_high_id=high_id)
+        db.add(conversation)
+        db.flush()
+        target_message = DirectMessage(
+            conversation_id=conversation.id, sender_id=target.id, content="Message personnel à supprimer",
+        )
+        other_message = DirectMessage(
+            conversation_id=conversation.id, sender_id=admin.id, content="Réponse privée",
+        )
+        db.add_all([target_message, other_message])
+        db.flush()
+        attachment = Attachment(
+            uploader_id=target.id,
+            direct_message_id=target_message.id,
+            filename="vocal.ogg",
+            storage_key="purge-test-vocal.ogg",
+            mime_type="audio/ogg",
+            byte_size=4,
+            sha256="a" * 64,
+        )
+        db.add(attachment)
+        db.commit()
+        target_id = str(target.id)
+        attachment_path = settings.attachment_dir / attachment.storage_key
+        attachment_path.parent.mkdir(parents=True, exist_ok=True)
+        attachment_path.write_bytes(b"test")
+
+    response = client.delete(
+        f"/api/v1/admin/accounts/{target_id}",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert response.status_code == 200
+    assert response.json()["direct_messages_deleted"] == 2
+    assert response.json()["attachments_deleted"] == 1
+    assert not attachment_path.exists()
+    with factory() as db:
+        assert db.scalar(select(DirectConversation).where(
+            DirectConversation.user_low_id == target.id
+        ).limit(1)) is None
+        assert db.scalar(select(DirectMessage).where(
+            DirectMessage.content.in_(["Message personnel à supprimer", "Réponse privée"])
+        ).limit(1)) is None
+        deleted = db.get(User, target_id)
+        assert deleted is not None
+        assert deleted.username == "Compte supprimé"
