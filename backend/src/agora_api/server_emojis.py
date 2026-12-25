@@ -21,6 +21,7 @@ from agora_api.social import can
 router = APIRouter(prefix="/servers/{server_id}/emojis", tags=["server-emojis"])
 DB = Depends(get_db)
 VERIFIED = Depends(require_verified)
+EMOJI_UPLOAD = File(...)
 MAX_EMOJIS_PER_SERVER = 50
 MAX_EMOJI_BYTES = 256 * 1024
 ALLOWED_TYPES = {"image/png", "image/jpeg", "image/webp", "image/gif"}
@@ -51,7 +52,7 @@ def list_server_emojis(server_id: UUID, user: User = VERIFIED, db: Session = DB)
 async def create_server_emoji(
     server_id: UUID,
     name: str,
-    file: UploadFile = File(...),
+    file: UploadFile = EMOJI_UPLOAD,
     user: User = VERIFIED,
     db: Session = DB,
 ):
