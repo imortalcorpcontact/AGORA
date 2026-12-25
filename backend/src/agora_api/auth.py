@@ -20,9 +20,9 @@ from agora_api.models import (
     LoginChallenge,
     PlatformRole,
     PlatformSetting,
+    SchoolCardEvidence,
     Server,
     ServerMember,
-    SchoolCardEvidence,
     TwoFactorSecret,
     User,
     UserCharterAcceptance,
@@ -136,10 +136,13 @@ def require_verified(user: User = CURRENT_USER_DEPENDENCY, db: Session = DB) -> 
             help_server_id = UUID(help_setting.value)
         except ValueError:
             help_server_id = None
-        if help_server_id is not None and db.get(Server, help_server_id) is not None:
-            if db.get(ServerMember, (help_server_id, user.id)) is None:
-                db.add(ServerMember(server_id=help_server_id, user_id=user.id, role="member"))
-                db.commit()
+        if (
+            help_server_id is not None
+            and db.get(Server, help_server_id) is not None
+            and db.get(ServerMember, (help_server_id, user.id)) is None
+        ):
+            db.add(ServerMember(server_id=help_server_id, user_id=user.id, role="member"))
+            db.commit()
     return user
 
 
