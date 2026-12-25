@@ -379,6 +379,7 @@ def delete_account(user_id: str, actor: User = CURRENT_USER_DEPENDENCY, db: Sess
             Attachment.uploader_id == user_id,
             Attachment.message_id.in_(message_ids) if message_ids else False,
             Attachment.direct_message_id.in_(direct_message_ids) if direct_message_ids else False,
+            Attachment.id.in_(select(ServerEmoji.attachment_id).where(ServerEmoji.creator_user_id == user_id)),
         )
     )
     attachment_keys = list(db.scalars(attachment_query).all())
@@ -387,6 +388,7 @@ def delete_account(user_id: str, actor: User = CURRENT_USER_DEPENDENCY, db: Sess
             Attachment.uploader_id == user_id,
             Attachment.message_id.in_(message_ids) if message_ids else False,
             Attachment.direct_message_id.in_(direct_message_ids) if direct_message_ids else False,
+            Attachment.id.in_(select(ServerEmoji.attachment_id).where(ServerEmoji.creator_user_id == user_id)),
         )
     ))
 
