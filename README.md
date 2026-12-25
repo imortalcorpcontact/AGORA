@@ -121,5 +121,9 @@ Aucune licence open source n'est accordée pour le moment. Tous droits réservé
 - [Checklist avant ouverture publique](docs/checklist-ouverture-publique.md)
 
 - [Engagements AGORA pour les données des mineurs](docs/engagements-donnees-mineurs.md)
+- [Politique de confidentialité — brouillon à valider](docs/politique-confidentialite-brouillon.md)
+- [Politique de conservation — brouillon à valider](docs/politique-conservation-donnees-brouillon.md)
+- [Registre RGPD — brouillon à compléter](docs/registre-traitements-brouillon.md)
+- [Procédure droits RGPD et violations de données](docs/procedure-droits-et-violations-donnees.md)
 
 - [Politique de signalement des vulnérabilités](SECURITY.md)
